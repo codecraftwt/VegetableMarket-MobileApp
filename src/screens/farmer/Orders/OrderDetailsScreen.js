@@ -134,23 +134,59 @@ const OrderDetailsScreen = ({ navigation, route }) => {
     });
   };
 
+  const formatStatusText = (status) => {
+    if (!status) {
+      return 'N/A';
+    }
+
+    const lowercaseWords = ['and', 'for', 'in', 'of', 'on', 'to'];
+
+    return status
+      .toString()
+      .replace(/[_-]+/g, ' ')
+      .split(' ')
+      .filter(Boolean)
+      .map((word, index) => {
+        const normalizedWord = word.toLowerCase();
+
+        if (normalizedWord === 'cod') {
+          return 'COD';
+        }
+
+        if (index > 0 && lowercaseWords.includes(normalizedWord)) {
+          return normalizedWord;
+        }
+
+        return normalizedWord.charAt(0).toUpperCase() + normalizedWord.slice(1);
+      })
+      .join(' ');
+  };
+
   const getStatusColor = (status) => {
-    switch (status.toLowerCase()) {
+    switch ((status || '').toLowerCase()) {
       case 'pending':
         return '#ffc107';
       case 'delivered':
         return '#28a745';
       case 'canceled':
+      case 'cancelled':
         return '#dc3545';
       case 'in_transit':
+      case 'ready_for_delivery':
         return '#17a2b8';
+      case 'out_for_delivery':
+        return '#019a34';
+      case 'accepted':
+        return '#28a745';
+      case 'rejected':
+        return '#dc3545';
       default:
         return '#6c757d';
     }
   };
 
   const getPaymentStatusColor = (status) => {
-    switch (status.toLowerCase()) {
+    switch ((status || '').toLowerCase()) {
       case 'pending':
         return '#ffc107';
       case 'paid':
@@ -224,18 +260,18 @@ const OrderDetailsScreen = ({ navigation, route }) => {
         <View style={styles.statusRow}>
           <Text style={styles.statusLabel}>Payment Status:</Text>
           <View style={[styles.statusBadge, { backgroundColor: getPaymentStatusColor(selectedOrder.payment_status) }]}>
-            <Text style={styles.statusText}>{selectedOrder.payment_status}</Text>
+            <Text style={styles.statusText}>{formatStatusText(selectedOrder.payment_status)}</Text>
           </View>
         </View>
         <View style={styles.statusRow}>
           <Text style={styles.statusLabel}>Delivery Status:</Text>
           <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedOrder.delivery_status) }]}>
-            <Text style={styles.statusText}>{selectedOrder.delivery_status}</Text>
+            <Text style={styles.statusText}>{formatStatusText(selectedOrder.delivery_status)}</Text>
           </View>
         </View>
         <View style={styles.statusRow}>
           <Text style={styles.statusLabel}>Payment Method:</Text>
-          <Text style={styles.statusValue}>{selectedOrder.payment_method}</Text>
+          <Text style={styles.statusValue}>{formatStatusText(selectedOrder.payment_method)}</Text>
         </View>
       </View>
     </View>
@@ -254,7 +290,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
                 onPress={() => handleItemStatusPress(item)}
                 disabled={item.status !== 'pending'}
               >
-                <Text style={styles.itemStatusText}>{item.status}</Text>
+                <Text style={styles.itemStatusText}>{formatStatusText(item.status)}</Text>
                 {item.status === 'pending' && (
                   <Icon name="chevron-down" size={10} color="#fff" style={styles.statusIcon} />
                 )}

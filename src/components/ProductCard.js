@@ -264,7 +264,7 @@ const ProductCard = ({
         </View>
 
         {/* Product Info */}
-        <View style={styles.productInfo}>
+        <View style={[styles.productInfo, showAddToCart && styles.productInfoWithCartButton]}>
           <View style={styles.productNameContainer}>
             <Text style={styles.productName} numberOfLines={2}>
               {item?.name || 'Unknown Product'}
@@ -382,6 +382,9 @@ const styles = StyleSheet.create({
   productInfo: {
     marginBottom: p(8),
     width: '100%',
+  },
+  productInfoWithCartButton: {
+    paddingRight: p(40),
   },
   productNameContainer: {
     flexDirection: 'row',

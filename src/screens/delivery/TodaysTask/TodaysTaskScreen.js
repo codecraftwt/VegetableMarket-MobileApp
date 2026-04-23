@@ -106,33 +106,59 @@ const TodaysTaskScreen = ({ navigation }) => {
     }
   };
 
+  const normalizeDeliveryStatus = (status) => {
+    const normalizedStatus = status?.toString().toLowerCase() || '';
+
+    switch (normalizedStatus) {
+      case 'accepted':
+      case 'assigned':
+      case 'ready_for_delivery':
+        return 'ready_for_delivery';
+      case 'out_for_delivery':
+      case 'in_progress':
+        return 'out_for_delivery';
+      case 'delivered':
+        return 'delivered';
+      case 'cancelled':
+      case 'canceled':
+        return 'cancelled';
+      default:
+        return normalizedStatus;
+    }
+  };
+
   const getStatusColor = (status) => {
-    switch (status) {
+    switch (normalizeDeliveryStatus(status)) {
       case 'ready_for_delivery':
         return '#ffc107';
-      case 'in_progress':
+      case 'out_for_delivery':
         return '#019a34';
       case 'delivered':
         return '#28a745';
+      case 'cancelled':
+        return '#dc3545';
       default:
         return '#6c757d';
     }
   };
 
   const getStatusText = (status) => {
-    switch (status) {
+    switch (normalizeDeliveryStatus(status)) {
       case 'ready_for_delivery':
         return 'Ready for Delivery';
-      case 'in_progress':
-        return 'In Progress';
+      case 'out_for_delivery':
+        return 'Out for Delivery';
       case 'delivered':
         return 'Delivered';
+      case 'cancelled':
+        return 'Cancelled';
       default:
         return 'Unknown';
     }
   };
 
   const renderTaskCard = (task) => {
+    const normalizedTaskStatus = normalizeDeliveryStatus(task.delivery_status);
     const address = task.delivery_address ? 
       `${task.delivery_address.address_line}, ${task.delivery_address.city}` : 
       'Address not available';
@@ -212,7 +238,7 @@ const TodaysTaskScreen = ({ navigation }) => {
         </View>
 
         {/* Action Buttons */}
-        {task.delivery_status === 'ready_for_delivery' && (
+        {normalizedTaskStatus === 'ready_for_delivery' && (
           <View style={styles.actionButtons}>
             <TouchableOpacity
               style={[styles.actionButton, styles.startButton]}
@@ -224,7 +250,7 @@ const TodaysTaskScreen = ({ navigation }) => {
           </View>
         )}
 
-        {task.delivery_status === 'in_progress' && (
+        {normalizedTaskStatus === 'out_for_delivery' && (
           <View style={styles.actionButtons}>
             <TouchableOpacity
               style={[styles.actionButton, styles.completeButton]}
@@ -236,7 +262,7 @@ const TodaysTaskScreen = ({ navigation }) => {
           </View>
         )}
 
-        {task.delivery_status === 'delivered' && (
+        {normalizedTaskStatus === 'delivered' && (
           <View style={styles.completedIndicator}>
             <Icon name="check-circle" size={p(20)} color="#059669" />
             <Text style={styles.completedText}>Delivery Completed</Text>

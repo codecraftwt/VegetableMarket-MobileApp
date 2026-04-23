@@ -65,6 +65,25 @@ const EditVegetableScreen = ({ navigation, route }) => {
   const unitTypes = ['kg', 'qty', 'bunch', 'packet'];
   const grades = ['A', 'B', 'C'];
 
+  const normalizeUnitTypeForForm = (unitType) => {
+    if (unitType === 'packets') {
+      return 'packet';
+    }
+
+    return unitType || 'kg';
+  };
+
+  const normalizeUnitTypeForSubmit = (unitType) => {
+    // The edit screen exposes "packet", but the create flow and backend payloads
+    // are aligned around quantity-based units. Normalize here to avoid update
+    // validation failures when users choose packet-style units.
+    if (unitType === 'packet' || unitType === 'packets') {
+      return 'qty';
+    }
+
+    return unitType;
+  };
+
   useEffect(() => {
     // Clear any lingering success state when component mounts
     dispatch(clearFarmerVegetablesSuccess());
@@ -85,7 +104,7 @@ const EditVegetableScreen = ({ navigation, route }) => {
         description: selectedVegetable.description || '',
         category_id: selectedVegetable.category_id?.toString() || '',
         price: selectedVegetable.price_per_kg || '',
-        unit_type: selectedVegetable.unit_type || 'kg',
+        unit_type: normalizeUnitTypeForForm(selectedVegetable.unit_type),
         stock: selectedVegetable.stock_kg?.toString() || '',
         availablestock: selectedVegetable.quantity_available?.toString() || '',
         is_organic: selectedVegetable.is_organic?.toString() || '0',
@@ -376,7 +395,7 @@ const EditVegetableScreen = ({ navigation, route }) => {
     submitData.append('description', formData.description);
     submitData.append('category_id', formData.category_id);
     submitData.append('price', formData.price);
-    submitData.append('unit_type', formData.unit_type);
+    submitData.append('unit_type', normalizeUnitTypeForSubmit(formData.unit_type));
     submitData.append('stock', formData.stock);
     submitData.append('availablestock', formData.availablestock);
     submitData.append('is_organic', formData.is_organic);

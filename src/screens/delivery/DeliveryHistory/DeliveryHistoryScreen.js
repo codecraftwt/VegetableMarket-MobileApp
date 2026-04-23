@@ -49,7 +49,11 @@ const DeliveryHistoryScreen = ({ navigation }) => {
 
     // Filter by status
     if (selectedFilter !== 'all') {
-      filtered = filtered.filter(delivery => delivery.delivery_status === selectedFilter);
+      filtered = filtered.filter(delivery => {
+        const status = delivery?.delivery_status?.toLowerCase();
+
+        return status === selectedFilter || (selectedFilter === 'delivered' && status === 'completed');
+      });
     }
 
     // Filter by search query
@@ -79,6 +83,7 @@ const DeliveryHistoryScreen = ({ navigation }) => {
   const getStatusColor = (status) => {
     switch (status) {
       case 'delivered':
+      case 'completed':
         return '#28a745';
       case 'cancelled':
         return '#dc3545';
@@ -92,6 +97,7 @@ const DeliveryHistoryScreen = ({ navigation }) => {
   const getStatusText = (status) => {
     switch (status) {
       case 'delivered':
+      case 'completed':
         return 'Delivered';
       case 'cancelled':
         return 'Cancelled';
@@ -139,7 +145,7 @@ const DeliveryHistoryScreen = ({ navigation }) => {
 
   const renderFilterButtons = () => (
     <View style={styles.filterContainer}>
-      {['all', 'completed', 'cancelled'].map((filter) => (
+      {['all', 'delivered', 'cancelled'].map((filter) => (
         <TouchableOpacity
           key={filter}
           style={[
@@ -246,7 +252,9 @@ const DeliveryHistoryScreen = ({ navigation }) => {
 
   const renderStatsSummary = () => {
     const totalDeliveries = deliveries ? deliveries.length : 0;
-    const completedDeliveries = deliveries ? deliveries.filter(d => d.delivery_status === 'delivered').length : 0;
+    const completedDeliveries = deliveries
+      ? deliveries.filter(d => ['delivered', 'completed'].includes(d?.delivery_status?.toLowerCase())).length
+      : 0;
     const cancelledDeliveries = deliveries ? deliveries.filter(d => d.delivery_status === 'cancelled').length : 0;
     const totalRevenue = deliveries ? deliveries.reduce((sum, d) => sum + parseFloat(d.total_amount || 0), 0) : 0;
 

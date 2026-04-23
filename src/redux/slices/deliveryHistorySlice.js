@@ -49,9 +49,18 @@ const deliveryHistorySlice = createSlice({
         state.error = null;
       })
       .addCase(fetchDeliveryHistory.fulfilled, (state, action) => {
+        const payload = action.payload;
+        const deliveriesData = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload?.data?.data)
+            ? payload.data.data
+            : Array.isArray(payload)
+              ? payload
+              : [];
+
         state.loading = false;
-        state.deliveries = action.payload.data || [];
-        state.success = action.payload.success;
+        state.deliveries = deliveriesData;
+        state.success = payload?.success ?? true;
         state.error = null;
       })
       .addCase(fetchDeliveryHistory.rejected, (state, action) => {

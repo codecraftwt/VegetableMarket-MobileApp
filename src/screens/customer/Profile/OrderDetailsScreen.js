@@ -167,6 +167,11 @@ const OrderDetailsScreen = ({ navigation, route }) => {
   };
 
   const handleAcceptPartialOrder = () => {
+    if (!canAcceptPartialOrder()) {
+      Alert.alert('Error', 'This order is not eligible for partial acceptance.');
+      return;
+    }
+
     setShowAcceptPartialModal(true);
   };
 
@@ -310,6 +315,33 @@ const OrderDetailsScreen = ({ navigation, route }) => {
       default:
         return '#666';
     }
+  };
+
+  const getResolvedItemStatus = (item = {}) => {
+    const itemStatus = normalizeStatus(item.delivery_item_status || item.status);
+    const orderStatus = normalizeStatus(order?.delivery_status);
+
+    // Keep item badges aligned with the final order outcome when the API still
+    // returns an older transitional item status such as "pending".
+    if (
+      (orderStatus === 'delivered' || orderStatus === 'cancelled') &&
+      (!itemStatus || ['pending', 'processing', 'ready for delivery', 'out for delivery'].includes(itemStatus))
+    ) {
+      return orderStatus;
+    }
+
+    return item.delivery_item_status || item.status || order?.delivery_status;
+  };
+
+  const canAcceptPartialOrder = () => {
+    const orderStatus = normalizeStatus(order?.delivery_status);
+
+    return (
+      orderStatus === 'out for delivery' &&
+      !order?.is_canceled &&
+      Array.isArray(order?.items) &&
+      order.items.some(item => normalizeStatus(item.delivery_item_status || item.status) === 'partial')
+    );
   };
 
   // Format delivery address from API structure
@@ -731,47 +763,51 @@ const OrderDetailsScreen = ({ navigation, route }) => {
         <View style={styles.itemsCard}>
           <Text style={styles.sectionTitle}>Order Items</Text>
 
-          {order.items.map((item, index) => (
-            <View key={index} style={[
-              styles.itemCard,
-              index === order.items.length - 1 && styles.lastItem
-            ]}>
-              <View style={styles.itemLeft}>
-                <View style={styles.itemImageContainer}>
-                  {item.images && item.images.length > 0 ? (
-                    <Image
-                      source={{ uri: item.images[0] }}
-                      style={styles.itemImage}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <Icon name="image" size={24} color="#ccc" />
-                  )}
-                </View>
-                <View style={styles.itemDetails}>
-                  <Text style={styles.itemName}>{item.vegetable_name}</Text>
-                  <Text style={styles.itemQuantity}>Quantity: {item.quantity} {item.unit_type}</Text>
-                  <Text style={styles.itemFarmer}>Farmer: {item.farmer.name}</Text>
-                  <Text style={styles.itemUnitPrice}>Unit Price: ₹{item.price_per_kg}</Text>
-                </View>
-              </View>
+          {order.items.map((item, index) => {
+            const itemDisplayStatus = getResolvedItemStatus(item);
 
-              <View style={styles.itemRight}>
-                <Text style={styles.itemTotalPrice}>₹{item.subtotal}</Text>
-                <View style={[
-                  styles.itemStatusBadge,
-                  { backgroundColor: getStatusColor(item.delivery_item_status) + '20' }
-                ]}>
-                  <Text style={[
-                    styles.itemStatusText,
-                    { color: getStatusColor(item.delivery_item_status) }
+            return (
+              <View key={index} style={[
+                styles.itemCard,
+                index === order.items.length - 1 && styles.lastItem
+              ]}>
+                <View style={styles.itemLeft}>
+                  <View style={styles.itemImageContainer}>
+                    {item.images && item.images.length > 0 ? (
+                      <Image
+                        source={{ uri: item.images[0] }}
+                        style={styles.itemImage}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Icon name="image" size={24} color="#ccc" />
+                    )}
+                  </View>
+                  <View style={styles.itemDetails}>
+                    <Text style={styles.itemName}>{item.vegetable_name}</Text>
+                    <Text style={styles.itemQuantity}>Quantity: {item.quantity} {item.unit_type}</Text>
+                    <Text style={styles.itemFarmer}>Farmer: {item.farmer.name}</Text>
+                    <Text style={styles.itemUnitPrice}>Unit Price: ₹{item.price_per_kg}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.itemRight}>
+                  <Text style={styles.itemTotalPrice}>₹{item.subtotal}</Text>
+                  <View style={[
+                    styles.itemStatusBadge,
+                    { backgroundColor: getStatusColor(itemDisplayStatus) + '20' }
                   ]}>
-                    {getFriendlyStatus(item.delivery_item_status, 'item')}
-                  </Text>
+                    <Text style={[
+                      styles.itemStatusText,
+                      { color: getStatusColor(itemDisplayStatus) }
+                    ]}>
+                      {getFriendlyStatus(itemDisplayStatus, 'item')}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         {/* Price Breakdown */}
@@ -859,9 +895,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
         )}
 
         {/* Accept Partial Order Button - Only show for partial orders */}
-        {normalizeStatus(order.delivery_status) === 'out for delivery' &&
-          order.items.some(item => item.delivery_item_status === 'partial' || item.delivery_item_status === 'pending') &&
-          !order.is_canceled && (
+        {canAcceptPartialOrder() && (
             <TouchableOpacity
               style={[styles.acceptPartialButton, acceptPartialLoading && styles.buttonDisabled]}
               onPress={handleAcceptPartialOrder}

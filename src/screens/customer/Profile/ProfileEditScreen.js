@@ -847,6 +847,13 @@ const ProfileEditScreen = ({ navigation, route }) => {
     setAddressData(prev => ({ ...prev, pincode: processedText }));
   }, []);
 
+  const renderRequiredLabel = useCallback((label) => (
+    <Text style={styles.inputLabel}>
+      {label}
+      <Text style={styles.requiredAsterisk}> *</Text>
+    </Text>
+  ), []);
+
   const AddressTab = useMemo(() => {
     return (
       <View style={styles.tabContent}>
@@ -877,7 +884,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         </View>
 
         <View style={[styles.inputGroup, { marginTop: 0 }]}>
-          <Text style={styles.inputLabel}>Address Label</Text>
+          {renderRequiredLabel('Address Label')}
           <TextInput
             style={styles.textInput}
             value={addressData.addressLabel}
@@ -891,7 +898,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.inputLabel}>Address Line</Text>
+          {renderRequiredLabel('Address Line')}
           <TextInput
             style={styles.textInput}
             value={addressData.addressLine}
@@ -907,7 +914,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         {/* Row 1: Country and State */}
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: p(10) }]}>
-            <Text style={styles.inputLabel}>Country</Text>
+            {renderRequiredLabel('Country')}
             <CustomDropdown
               label="Country"
               value={addressData.country}
@@ -917,7 +924,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
             />
           </View>
           <View style={[styles.inputGroup, { flex: 1 }]}>
-            <Text style={styles.inputLabel}>State/Province</Text>
+            {renderRequiredLabel('State/Province')}
             <CustomDropdown
               label="State"
               value={addressData.state}
@@ -935,7 +942,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         {/* Row 2: District and City */}
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: p(10) }]}>
-            <Text style={styles.inputLabel}>District</Text>
+            {renderRequiredLabel('District')}
             <CustomDropdown
               label="District"
               value={addressData.district}
@@ -950,7 +957,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
             />
           </View>
           <View style={[styles.inputGroup, { flex: 1 }]}>
-            <Text style={styles.inputLabel}>City/Village</Text>
+            {renderRequiredLabel('City/Village')}
             <CustomDropdown
               label="City"
               value={addressData.city}
@@ -969,7 +976,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         {/* Row 3: Taluka and Pincode */}
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: p(10) }]}>
-            <Text style={styles.inputLabel}>Taluka</Text>
+            {renderRequiredLabel('Taluka')}
             <TextInput
               style={styles.textInput}
               value={addressData.taluka}
@@ -982,7 +989,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
             />
           </View>
           <View style={[styles.inputGroup, { flex: 1 }]}>
-            <Text style={styles.inputLabel}>Pincode</Text>
+            {renderRequiredLabel('Pincode')}
             <TextInput
               style={styles.textInput}
               value={addressData.pincode}
@@ -1056,7 +1063,8 @@ const ProfileEditScreen = ({ navigation, route }) => {
     availableCountries,
     availableStates,
     availableDistricts,
-    availableCities
+    availableCities,
+    renderRequiredLabel
   ]);
 
   return (
@@ -1257,6 +1265,10 @@ const styles = StyleSheet.create({
     color: '#666',
     marginBottom: p(6),
     fontFamily: 'Poppins-SemiBold',
+  },
+  requiredAsterisk: {
+    color: '#dc3545',
+    fontFamily: 'Poppins-Bold',
   },
   textInput: {
     fontSize: fontSizes.sm,

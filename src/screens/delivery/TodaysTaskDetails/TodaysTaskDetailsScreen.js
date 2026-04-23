@@ -66,11 +66,32 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
     );
   };
 
+  const normalizeDeliveryStatus = (status) => {
+    const normalizedStatus = status?.toString().toLowerCase() || '';
+
+    switch (normalizedStatus) {
+      case 'accepted':
+      case 'assigned':
+      case 'ready_for_delivery':
+        return 'ready_for_delivery';
+      case 'out_for_delivery':
+      case 'in_progress':
+        return 'out_for_delivery';
+      case 'delivered':
+        return 'delivered';
+      case 'cancelled':
+      case 'canceled':
+        return 'cancelled';
+      default:
+        return normalizedStatus;
+    }
+  };
+
   const getStatusColor = (status) => {
-    switch (status) {
+    switch (normalizeDeliveryStatus(status)) {
       case 'ready_for_delivery':
         return '#ffc107';
-      case 'in_progress':
+      case 'out_for_delivery':
         return '#019a34';
       case 'delivered':
         return '#28a745';
@@ -82,11 +103,11 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
   };
 
   const getStatusText = (status) => {
-    switch (status) {
+    switch (normalizeDeliveryStatus(status)) {
       case 'ready_for_delivery':
         return 'Ready for Delivery';
-      case 'in_progress':
-        return 'In Progress';
+      case 'out_for_delivery':
+        return 'Out for Delivery';
       case 'delivered':
         return 'Delivered';
       case 'cancelled':
@@ -98,6 +119,7 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
 
   const renderOrderInfo = () => {
     if (!taskData) return null;
+    const normalizedTaskStatus = normalizeDeliveryStatus(taskData.delivery_status);
     
     return (
       <View style={styles.section}>
@@ -125,8 +147,8 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
           <View style={styles.infoRow}>
             <Icon name="truck" size={p(16)} color="#019a34" />
             <Text style={styles.infoLabel}>Status:</Text>
-            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(taskData.delivery_status) }]}>
-              <Text style={styles.statusText}>{getStatusText(taskData.delivery_status)}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(normalizedTaskStatus) }]}>
+              <Text style={styles.statusText}>{getStatusText(normalizedTaskStatus)}</Text>
             </View>
           </View>
           <View style={styles.infoRow}>
@@ -258,11 +280,12 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
 
   const renderActionButtons = () => {
     if (!taskData) return null;
+    const normalizedTaskStatus = normalizeDeliveryStatus(taskData.delivery_status);
     
     return (
       <View style={styles.section}>
         <View style={styles.actionButtonsContainer}>
-          {taskData.delivery_status === 'ready_for_delivery' && (
+          {normalizedTaskStatus === 'ready_for_delivery' && (
             <TouchableOpacity
               style={[styles.actionButton, styles.startButton]}
               onPress={() => handleStatusChange(taskData.id, 'in_progress')}
@@ -272,7 +295,7 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           )}
           
-          {taskData.delivery_status === 'in_progress' && (
+          {normalizedTaskStatus === 'out_for_delivery' && (
             <TouchableOpacity
               style={[styles.actionButton, styles.completeButton]}
               onPress={() => handleStatusChange(taskData.id, 'delivered')}
@@ -282,7 +305,7 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           )}
 
-          {taskData.delivery_status === 'delivered' && (
+          {normalizedTaskStatus === 'delivered' && (
             <View style={styles.completedIndicator}>
               <Icon name="check-circle" size={p(20)} color="#28a745" />
               <Text style={styles.completedText}>Delivery Completed</Text>
