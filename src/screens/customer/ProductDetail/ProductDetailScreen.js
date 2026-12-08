@@ -29,7 +29,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const { vegetables, loading: vegetablesLoading } = useSelector(state => state.vegetables);
   const { addLoading } = useSelector(state => state.cart);
-  const { items: wishlistItems, loading: wishlistLoading } = useSelector(state => state.wishlist);
+  const { items: wishlistItems, itemStatus, loading: wishlistLoading, toggleLoading } = useSelector(state => state.wishlist);
 
   const [quantity, setQuantity] = useState(1);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -152,7 +152,14 @@ const ProductDetailScreen = ({ navigation, route }) => {
   };
 
   // Check if product is in wishlist
-  const isInWishlist = wishlistItems?.some(item => item.id === completeProduct.id || item.vegetable_id === completeProduct.id) || false;
+  const isInWishlist = React.useMemo(() => {
+    if (Object.prototype.hasOwnProperty.call(itemStatus || {}, completeProduct.id)) {
+      return itemStatus[completeProduct.id];
+    }
+    return wishlistItems?.some(
+      item => item.id === completeProduct.id || item.vegetable_id === completeProduct.id
+    ) || false;
+  }, [completeProduct.id, itemStatus, wishlistItems]);
 
   const handleWishlistToggle = async () => {
     try {
@@ -448,7 +455,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
                   <TouchableOpacity
                     style={styles.wishlistButton}
                     onPress={handleWishlistToggle}
-                    disabled={wishlistLoading}
+                    disabled={wishlistLoading || toggleLoading}
                   >
                     <Icon
                       name={isInWishlist ? "heart" : "heart-o"}

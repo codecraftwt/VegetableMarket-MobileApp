@@ -57,19 +57,18 @@ const TodaysTaskScreen = ({ navigation }) => {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Confirm',
-          onPress: () => {
+          onPress: async () => {
             // Map status to API format
             let apiStatus = newStatus;
             if (newStatus === 'in_progress') {
               apiStatus = 'out_for_delivery';
             }
-            
-            dispatch(updateOrderStatus({ orderId: taskId, status: apiStatus }));
-            
-            if (newStatus === 'delivered') {
-              setCompletedTasks(prev => prev + 1);
-            } else if (newStatus === 'ready_for_delivery') {
-              setCompletedTasks(prev => Math.max(0, prev - 1));
+
+            try {
+              await dispatch(updateOrderStatus({ orderId: taskId, status: apiStatus })).unwrap();
+              await loadTodaysTasks();
+            } catch (error) {
+              Alert.alert('Error', typeof error === 'string' ? error : error?.message || 'Failed to update status');
             }
           },
         },

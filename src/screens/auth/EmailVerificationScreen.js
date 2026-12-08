@@ -1,5 +1,5 @@
 import React, { useEffect, useCallback, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ImageBackground, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ImageBackground, StatusBar, AppState } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { checkEmailVerified, resendVerificationEmail, clearVerificationState, clearAuth } from '../../redux/slices/authSlice';
@@ -29,11 +29,15 @@ const EmailVerificationScreen = () => {
   }, [dispatch, emailVerified, emailSentInitially, user?.email]);
 
   useEffect(() => {
-    // Initial check
+    // Initial check on mount
     pollStatus();
-    // Poll every 5 seconds
-    const interval = setInterval(pollStatus, 5000);
-    return () => clearInterval(interval);
+    // Re-check when returning to the app from email client
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        pollStatus();
+      }
+    });
+    return () => subscription.remove();
   }, [pollStatus]);
 
   useEffect(() => {
@@ -50,6 +54,11 @@ const EmailVerificationScreen = () => {
 
   const handleResend = () => {
     dispatch(resendVerificationEmail());
+  };
+
+  const handleSignOut = () => {
+    dispatch(clearAuth());
+    navigation.replace('Login');
   };
 
   const handleSuccessModalClose = () => {
@@ -93,6 +102,10 @@ const EmailVerificationScreen = () => {
 
           <TouchableOpacity style={styles.secondary} onPress={pollStatus} activeOpacity={0.7}>
             <Text style={styles.secondaryText}>I have verified, Continue</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut} activeOpacity={0.7}>
+            <Text style={styles.signOutText}>Sign out</Text>
           </TouchableOpacity>
           </View>
         </View>
@@ -143,6 +156,8 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontSize: fontSizes.base, fontFamily: 'Poppins-SemiBold' },
   secondary: { alignItems: 'center', marginTop: p(12) },
   secondaryText: { color: '#019a34', fontSize: fontSizes.sm, fontFamily: 'Poppins-SemiBold' },
+  signOutButton: { alignItems: 'center', marginTop: p(14) },
+  signOutText: { color: '#666', fontSize: fontSizes.sm, fontFamily: 'Poppins-Medium' },
   error: { color: '#ff4757', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs },
   message: { color: '#2c7a7b', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs },
 });

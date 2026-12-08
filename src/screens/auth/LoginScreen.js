@@ -38,7 +38,7 @@ const LoginScreen = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
-  const { loading, error, isLoggedIn, user, emailVerified } = useSelector(state => state.auth);
+  const { loading, error, isLoggedIn, user, token, emailVerified } = useSelector(state => state.auth);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,7 +59,21 @@ const LoginScreen = () => {
 
   // Handle successful login navigation and sync guest data
   React.useEffect(() => {
-    if (isLoggedIn && user) {
+    if (user && token) {
+      const isUnverified =
+        emailVerified === false ||
+        user?.email_verified === false ||
+        (user?.email_verified !== true && user?.email_verified_at === null);
+
+      if (isUnverified) {
+        navigation.replace('EmailVerification');
+        return;
+      }
+
+      if (!isLoggedIn) {
+        return;
+      }
+
       // Sync guest cart and wishlist to server
       dispatch(syncGuestCartToServer());
       dispatch(syncGuestWishlistToServer());
@@ -82,7 +96,7 @@ const LoginScreen = () => {
         }
       }
     }
-  }, [isLoggedIn, user, navigation, dispatch]);
+  }, [isLoggedIn, user, token, emailVerified, navigation, dispatch]);
 
   const validateForm = () => {
     const newErrors = {};

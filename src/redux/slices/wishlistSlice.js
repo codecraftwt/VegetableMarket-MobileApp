@@ -129,7 +129,7 @@ export const toggleWishlistItem = createAsyncThunk(
       };
             
       const response = await api.post('/wishlist/toggle', payload);
-      return { ...response.data, vegetableId };
+      return { ...response.data, vegetableId, vegetable };
     } catch (error) {
       // If 401, user might have logged out, handle in guest mode
       if (error.response?.status === 401) {
@@ -426,6 +426,13 @@ const wishlistSlice = createSlice({
         });
         
         state.items = items;
+        state.itemStatus = {};
+        items.forEach(item => {
+          const id = item.id || item.vegetable_id;
+          if (id) {
+            state.itemStatus[id] = true;
+          }
+        });
         state.error = null;
         
         // Save to AsyncStorage if in guest mode
@@ -477,8 +484,18 @@ const wishlistSlice = createSlice({
         } else {
           // For logged-in users, handle state updates normally
           if (wishlisted) {
-            // Item was added - for logged-in users, wait for fetchWishlist
-            // Don't add minimal item here
+            if (vegetable) {
+              const exists = state.items.some(
+                item => item.id === vegetableId || item.vegetable_id === vegetableId
+              );
+              if (!exists) {
+                state.items.push({
+                  ...vegetable,
+                  id: vegetableId,
+                  vegetable_id: vegetableId,
+                });
+              }
+            }
           } else {
             // Item was removed from wishlist - remove it from our state
             state.items = state.items.filter(item => 
@@ -505,7 +522,13 @@ const wishlistSlice = createSlice({
       .addCase(removeWishlistItem.fulfilled, (state, action) => {
         state.removeLoading = false;
         const { vegetableId } = action.payload;
-        state.items = state.items.filter(item => item.id !== vegetableId);
+        if (!state.itemStatus) {
+          state.itemStatus = {};
+        }
+        state.itemStatus[vegetableId] = false;
+        state.items = state.items.filter(
+          item => item.id !== vegetableId && item.vegetable_id !== vegetableId
+        );
         state.removeError = null;
       })
       .addCase(removeWishlistItem.rejected, (state, action) => {

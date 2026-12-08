@@ -308,11 +308,15 @@ const authSlice = createSlice({
       .addCase(loginUser.fulfilled, (state, action) => {
         state.loading = false;
         // Access user and token from the nested data structure
-        state.user = action.payload.data.user;
+        const user = action.payload.data.user;
+        state.user = user;
         state.token = action.payload.data.token;
-        // Tentatively logged in; will be gated by emailVerified check in UI
-        state.isLoggedIn = true;
-        state.emailVerified = action.payload.data.user?.email_verified ?? state.emailVerified;
+        state.emailVerified = user?.email_verified ?? state.emailVerified;
+        // Only mark logged in once email is verified so protected APIs don't fire 403s
+        const isVerified =
+          user?.email_verified === true ||
+          (user?.email_verified !== false && user?.email_verified_at !== null);
+        state.isLoggedIn = isVerified;
         state.error = null;
         // Store token in AsyncStorage with lazy import
         import('@react-native-async-storage/async-storage').then(AsyncStorage => {
@@ -338,10 +342,14 @@ const authSlice = createSlice({
       .addCase(checkAuthStatus.fulfilled, (state, action) => {
         state.loading = false;
         if (action.payload) {
-          state.user = action.payload.user;
+          const user = action.payload.user;
+          state.user = user;
           state.token = action.payload.token;
-          state.isLoggedIn = true;
-          state.emailVerified = action.payload.user?.email_verified ?? state.emailVerified;
+          state.emailVerified = user?.email_verified ?? state.emailVerified;
+          const isVerified =
+            user?.email_verified === true ||
+            (user?.email_verified !== false && user?.email_verified_at !== null);
+          state.isLoggedIn = isVerified;
           state.error = null;
         }
       })
@@ -358,7 +366,8 @@ const authSlice = createSlice({
       })
       .addCase(checkEmailVerified.fulfilled, (state, action) => {
         state.verificationLoading = false;
-        state.emailVerified = action.payload.email_verified === true;
+        state.emailVerified =
+          (action.payload?.email_verified ?? action.payload?.data?.email_verified) === true;
         // Don't set isLoggedIn to true here - let EmailVerificationScreen handle navigation
       })
       .addCase(checkEmailVerified.rejected, (state, action) => {

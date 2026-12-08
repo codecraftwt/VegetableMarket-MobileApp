@@ -142,7 +142,13 @@ const SplashScreen = () => {
             const roleId = user?.role_id;
 
             if (user && roleId) {
-              if (roleId === 2) {
+              const isUnverified =
+                user?.email_verified === false ||
+                (user?.email_verified !== true && user?.email_verified_at === null);
+
+              if (isUnverified) {
+                navigation.replace('EmailVerification');
+              } else if (roleId === 2) {
                 // Farmer
                 navigation.replace('FarmerApp');
               } else if (roleId === 4) {
