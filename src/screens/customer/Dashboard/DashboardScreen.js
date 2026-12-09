@@ -43,7 +43,9 @@ const SectionHeader = ({ title, subtitle, onSeeAll }) => (
 );
 
 const HeroBanner = memo(({ onShopNow }) => (
-  <LinearGradient colors={['#FCE38A', COLORS.yellow]} style={styles.hero}>
+  <View style={styles.hero}>
+    {/* Gradient as a background layer: content inside LinearGradient mis-measures on iOS (new arch) */}
+    <LinearGradient colors={['#FCE38A', COLORS.yellow]} style={StyleSheet.absoluteFill} />
     <View style={styles.heroText}>
       <Text style={styles.heroEyebrow}>FARM FRESH</Text>
       <Text style={styles.heroTitle}>Fresh from farm,{'\n'}at your door.</Text>
@@ -54,7 +56,7 @@ const HeroBanner = memo(({ onShopNow }) => (
       </TouchableOpacity>
     </View>
     <Image source={require('../../../assets/vegiee1.png')} style={styles.heroImage} />
-  </LinearGradient>
+  </View>
 ));
 
 const ValueStrip = memo(() => (
@@ -219,11 +221,12 @@ const DashboardScreen = ({ navigation }) => {
         </View>
 
         {/* Farmer promise banner */}
-        <LinearGradient colors={['#0F9D2B', COLORS.greenDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.promo}>
+        <View style={styles.promo}>
+          <LinearGradient colors={['#0F9D2B', COLORS.greenDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Text style={styles.promoEyebrow}>100% FRESH</Text>
           <Text style={styles.promoTitle}>Directly sourced{'\n'}from local farmers.</Text>
           <Text style={styles.promoSub}>Better for you. Better for farmers.</Text>
-        </LinearGradient>
+        </View>
       </ScrollView>
 
       <SuccessModal
@@ -265,8 +268,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: H_PAD,
     paddingVertical: p(18),
+    overflow: 'hidden',
   },
-  heroText: { flex: 1, paddingRight: p(8) },
+  heroText: { flex: 1, minWidth: 0, paddingRight: p(10) },
   heroEyebrow: { fontSize: p(10), letterSpacing: 1, color: COLORS.green, fontFamily: 'Poppins-Bold' },
   heroTitle: { fontSize: p(22), lineHeight: p(28), color: COLORS.text, fontFamily: 'Poppins-Bold', marginTop: p(4) },
   heroSubtitle: { fontSize: p(11), color: '#4A4A4A', fontFamily: 'Poppins-SemiBold', marginTop: p(4) },
@@ -276,12 +280,12 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     backgroundColor: COLORS.green,
     borderRadius: p(8),
+    height: p(38),
     paddingHorizontal: p(14),
-    paddingVertical: p(8),
     marginTop: p(14),
   },
   heroButtonText: { color: COLORS.white, fontSize: p(12), fontFamily: 'Poppins-Bold', marginRight: p(4) },
-  heroImage: { width: p(130), height: p(130), borderRadius: p(16) },
+  heroImage: { width: p(120), height: p(120), borderRadius: p(16) },
 
   // Value strip
   valueStrip: {
@@ -323,6 +327,7 @@ const styles = StyleSheet.create({
     marginBottom: p(24),
     borderRadius: p(16),
     padding: p(20),
+    overflow: 'hidden',
   },
   promoEyebrow: { fontSize: p(10), letterSpacing: 1, color: '#CFF5D6', fontFamily: 'Poppins-Bold' },
   promoTitle: { fontSize: p(20), lineHeight: p(26), color: COLORS.white, fontFamily: 'Poppins-Bold', marginTop: p(6) },

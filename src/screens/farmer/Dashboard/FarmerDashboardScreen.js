@@ -165,12 +165,13 @@ const FarmerDashboardScreen = ({ navigation }) => {
   const renderEarningsCard = () => {
     const data = dashboardData?.data || {};
     return (
-      <LinearGradient
-        colors={['#10A32D', COLORS.greenDark]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.earningsCard}
-      >
+      <View style={styles.earningsCard}>
+        <LinearGradient
+          colors={['#10A32D', COLORS.greenDark]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
         <View style={styles.earningsTop}>
           <View style={styles.flex1}>
             <Text style={styles.earningsLabel}>Total earnings</Text>
@@ -200,7 +201,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
             <Text style={styles.earningsButtonGhostText}>Sales report</Text>
           </TouchableOpacity>
         </View>
-      </LinearGradient>
+      </View>
     );
   };
 
@@ -368,7 +369,7 @@ const styles = StyleSheet.create({
   headerAvatarImage: { width: '100%', height: '100%' },
 
   // Earnings
-  earningsCard: { borderRadius: p(18), padding: p(18) },
+  earningsCard: { borderRadius: p(18), padding: p(18), overflow: 'hidden' },
   earningsTop: { flexDirection: 'row', alignItems: 'center' },
   earningsLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#CFF5D6' },
   earningsValue: { fontSize: p(30), fontFamily: 'Poppins-Bold', color: COLORS.white, lineHeight: p(38) },
