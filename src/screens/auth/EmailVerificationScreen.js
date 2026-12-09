@@ -1,12 +1,13 @@
 import React, { useEffect, useCallback, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ImageBackground, StatusBar, AppState } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, AppState } from 'react-native';
+import AuthLayout, { authStyles } from '../../components/AuthLayout';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { COLORS } from '../../utils/theme';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { checkEmailVerified, resendVerificationEmail, clearVerificationState, clearAuth } from '../../redux/slices/authSlice';
 import { p } from '../../utils/Responsive';
 import SuccessModal from '../../components/SuccessModal';
-
-const fontSizes = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, '2xl': 24 };
 
 const EmailVerificationScreen = () => {
   const dispatch = useDispatch();
@@ -68,48 +69,86 @@ const EmailVerificationScreen = () => {
     navigation.replace('Login');
   };
 
+  const subtitleText = resendLoading && !emailSentInitially
+    ? 'Sending a verification link to'
+    : emailSentInitially || resendMessage
+      ? 'We sent a verification link to'
+      : "We're sending a verification link to";
+
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#019a34" />
-      <ImageBackground source={require('../../assets/vegebg1.png')} style={styles.container} blurRadius={0.8}>
-        <View style={styles.overlay} />
-        <View style={styles.content}>        
-          <View style={styles.card}>
-          <Text style={styles.title}>Verify your email</Text>
-          <Text style={styles.subtitle}>
-            {resendLoading && !emailSentInitially
-              ? `Sending verification link to ${user?.email}...`
-              : emailSentInitially || resendMessage
-              ? `A verification link has been sent to ${user?.email}. Please check your inbox (and spam folder) and tap the link to continue.`
-              : `We're sending a verification link to ${user?.email}. Please check your inbox and tap the link to continue.`
-            }
+      <AuthLayout>
+        <View style={styles.center}>
+          <View style={styles.mailIcon}>
+            <Ionicons name="mail-unread-outline" size={p(34)} color={COLORS.green} />
+          </View>
+          <Text style={authStyles.title}>Verify your email</Text>
+          <Text style={styles.subtitle}>{subtitleText}</Text>
+          {user?.email ? (
+            <View style={styles.emailChip}>
+              <Ionicons name="mail-outline" size={p(14)} color={COLORS.green} />
+              <Text style={styles.emailChipText} numberOfLines={1}>{user.email}</Text>
+            </View>
+          ) : null}
+          <Text style={styles.helper}>
+            Check your inbox (and spam folder) and tap the link to continue.
           </Text>
-
-          <View style={styles.statusRow}>
-            {verificationLoading ? (
-              <ActivityIndicator color="#019a34" />
-            ) : (
-              <Text style={styles.statusText}>Waiting for verification...</Text>
-            )}
-          </View>
-
-          {!!verificationError && <Text style={styles.error}>{verificationError}</Text>}
-          {!!resendMessage && <Text style={styles.message}>{resendMessage}</Text>}
-
-          <TouchableOpacity style={[styles.button, resendLoading && styles.buttonDisabled]} onPress={handleResend} disabled={resendLoading} activeOpacity={0.8}>
-            {resendLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Resend Email</Text>}
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.secondary} onPress={pollStatus} activeOpacity={0.7}>
-            <Text style={styles.secondaryText}>I have verified, Continue</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut} activeOpacity={0.7}>
-            <Text style={styles.signOutText}>Sign out</Text>
-          </TouchableOpacity>
-          </View>
         </View>
-      </ImageBackground>
+
+        <View style={styles.statusRow}>
+          {verificationLoading ? (
+            <ActivityIndicator color={COLORS.green} size="small" />
+          ) : (
+            <View style={styles.pulseDot} />
+          )}
+          <Text style={styles.statusText}>
+            {verificationLoading ? 'Checking verification…' : 'Waiting for verification…'}
+          </Text>
+        </View>
+
+        {!!verificationError && (
+          <View style={[styles.notice, styles.noticeError]}>
+            <Ionicons name="alert-circle-outline" size={p(16)} color={COLORS.red} />
+            <Text style={[styles.noticeText, { color: COLORS.red }]}>{verificationError}</Text>
+          </View>
+        )}
+        {!!resendMessage && (
+          <View style={[styles.notice, styles.noticeSuccess]}>
+            <Ionicons name="checkmark-circle-outline" size={p(16)} color={COLORS.green} />
+            <Text style={[styles.noticeText, { color: COLORS.green }]}>{resendMessage}</Text>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={[authStyles.primaryButton, styles.mt]}
+          onPress={pollStatus}
+          activeOpacity={0.85}
+        >
+          <Text style={authStyles.primaryButtonText}>I have verified, continue</Text>
+          <Ionicons name="arrow-forward" size={p(18)} color={COLORS.white} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[authStyles.secondaryButton, resendLoading && authStyles.buttonDisabled]}
+          onPress={handleResend}
+          disabled={resendLoading}
+          activeOpacity={0.8}
+        >
+          {resendLoading ? (
+            <ActivityIndicator color={COLORS.green} size="small" />
+          ) : (
+            <>
+              <Ionicons name="refresh" size={p(17)} color={COLORS.green} />
+              <Text style={authStyles.secondaryButtonText}>Resend email</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut} activeOpacity={0.7}>
+          <Ionicons name="log-out-outline" size={p(16)} color={COLORS.textMuted} />
+          <Text style={styles.signOutText}>Sign out</Text>
+        </TouchableOpacity>
+      </AuthLayout>
 
       {/* Success Modal */}
       <SuccessModal
@@ -126,42 +165,70 @@ const EmailVerificationScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: '#019a34' },
-  content: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: p(16) },
-  card: {
-    width: '100%',
-    backgroundColor: '#ffffff',
-    borderRadius: p(24),
-    padding: p(20),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 20 },
-    shadowOpacity: 0.25,
-    shadowRadius: p(30),
-    elevation: 20,
-  },
-  title: { fontSize: fontSizes['2xl'], color: '#019a34', textAlign: 'center', marginBottom: p(8), fontFamily: 'Poppins-Bold' },
-  subtitle: { fontSize: fontSizes.sm, color: '#444', textAlign: 'center', marginBottom: p(16), fontFamily: 'Poppins-Regular' },
-  statusRow: { alignItems: 'center', marginBottom: p(12) },
-  statusText: { fontSize: fontSizes.sm, color: '#019a34', fontFamily: 'Poppins-SemiBold' },
-  button: {
-    backgroundColor: '#019a34',
-    height: p(48),
-    borderRadius: p(14),
-    justifyContent: 'center',
+  center: { alignItems: 'center' },
+  mt: { marginTop: p(18) },
+  mailIcon: {
+    width: p(72),
+    height: p(72),
+    borderRadius: p(36),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    marginTop: p(6),
+    justifyContent: 'center',
+    marginBottom: p(14),
   },
-  buttonDisabled: { backgroundColor: '#7fb892' },
-  buttonText: { color: '#fff', fontSize: fontSizes.base, fontFamily: 'Poppins-SemiBold' },
-  secondary: { alignItems: 'center', marginTop: p(12) },
-  secondaryText: { color: '#019a34', fontSize: fontSizes.sm, fontFamily: 'Poppins-SemiBold' },
-  signOutButton: { alignItems: 'center', marginTop: p(14) },
-  signOutText: { color: '#666', fontSize: fontSizes.sm, fontFamily: 'Poppins-SemiBold' },
-  error: { color: '#ff4757', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs, fontFamily: 'Poppins-Regular' },
-  message: { color: '#2c7a7b', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs, fontFamily: 'Poppins-Regular' },
+  subtitle: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(4), textAlign: 'center' },
+  emailChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(20),
+    paddingHorizontal: p(12),
+    paddingVertical: p(5),
+    marginTop: p(8),
+    maxWidth: '100%',
+  },
+  emailChipText: { flexShrink: 1, fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  helper: {
+    fontSize: p(12),
+    lineHeight: p(18),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    marginTop: p(10),
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+    paddingVertical: p(10),
+    marginTop: p(18),
+  },
+  pulseDot: { width: p(8), height: p(8), borderRadius: p(4), backgroundColor: '#D9822B' },
+  statusText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: p(6),
+    borderRadius: p(12),
+    padding: p(10),
+    marginTop: p(10),
+  },
+  noticeError: { backgroundColor: '#FDECEE' },
+  noticeSuccess: { backgroundColor: COLORS.greenLight },
+  noticeText: { flex: 1, fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular' },
+  signOutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
+    marginTop: p(18),
+    paddingVertical: p(6),
+  },
+  signOutText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
 });
 
 export default EmailVerificationScreen;
-
-

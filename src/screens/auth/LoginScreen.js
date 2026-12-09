@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -9,15 +9,15 @@ import {
   Platform,
   ActivityIndicator,
   ScrollView,
-  StatusBar,
+  Image,
 } from 'react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../utils/Responsive';
 import { COLORS } from '../../utils/theme';
-import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from '../../components/StatusBarSpacer';
+import StatusBarColor from '../../components/StatusBarColor';
 import { loginUser, clearError } from '../../redux/slices/authSlice';
 import { syncGuestCartToServer } from '../../redux/slices/cartSlice';
 import { syncGuestWishlistToServer } from '../../redux/slices/wishlistSlice';
@@ -179,68 +179,44 @@ const LoginScreen = () => {
     navigation.replace('App');
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      const applyGreen = () => {
-        setStatusBarSpacerColor(COLORS.green);
-        StatusBar.setBarStyle('light-content');
-        if (Platform.OS === 'android') {
-          StatusBar.setBackgroundColor(COLORS.green);
-        }
-      };
-
-      applyGreen();
-      const rafId = requestAnimationFrame(applyGreen);
-      const timerId = setTimeout(applyGreen, 50);
-
-      return () => {
-        cancelAnimationFrame(rafId);
-        clearTimeout(timerId);
-        setStatusBarSpacerColor(null);
-        if (Platform.OS === 'android') {
-          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
-        }
-      };
-    }, []),
-  );
-
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.green} />
+      <StatusBarColor color={COLORS.yellow} barStyle="dark-content" />
       <View style={styles.container}>
-        <KeyboardAvoidingView
-          style={styles.content}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-          {/* Top Brand Header */}
-          <View style={styles.topHeader}>
-            <View style={styles.brandRow}>
-              <View style={styles.brandBadge}>
-                <Text style={styles.brandBadgeText}>K</Text>
-              </View>
-              <Text style={styles.brandName}>Kisan Cart</Text>
-            </View>
-          </View>
-
+        <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            bounces={false}
           >
-            <View style={styles.formContainer}>
-              <Text style={styles.title}>Welcome back!</Text>
-              <Text style={styles.subtitle}>
-                Sign in to continue shopping fresh
-              </Text>
+            {/* Yellow brand area */}
+            <View style={styles.hero}>
+              <View style={[styles.blob, styles.blobTop]} />
+              <View style={[styles.blob, styles.blobLeft]} />
+              <View style={styles.logoCard}>
+                <Image source={require('../../assets/logo_color.png')} style={styles.logoImage} resizeMode="contain" />
+              </View>
+              <Image source={require('../../assets/name_logo.png')} style={styles.wordmark} resizeMode="contain" />
+              <Text style={styles.heroTagline}>Fresh from farm, at your door</Text>
+            </View>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Email address</Text>
+            {/* Form sheet */}
+            <View style={styles.sheet}>
+              <Text style={styles.title}>Welcome back!</Text>
+              <Text style={styles.subtitle}>Sign in to continue shopping fresh</Text>
+
+              <Text style={styles.inputLabel}>Email address</Text>
+              <View
+                style={[
+                  styles.inputWrap,
+                  isFocused.email && styles.inputFocused,
+                  errors.email && styles.inputError,
+                ]}
+              >
+                <Ionicons name="mail-outline" size={p(18)} color={isFocused.email ? COLORS.green : COLORS.textMuted} />
                 <TextInput
-                  style={[
-                    styles.input,
-                    isFocused.email && styles.inputFocused,
-                    errors.email && styles.inputError,
-                  ]}
+                  style={styles.input}
                   placeholder="Enter your email"
                   placeholderTextColor={COLORS.textLight}
                   value={email}
@@ -252,78 +228,59 @@ const LoginScreen = () => {
                   autoCorrect={false}
                   editable={!loading}
                 />
-                {errors.email && (
-                  <Text style={styles.errorText}>{errors.email}</Text>
-                )}
               </View>
+              {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Password</Text>
-                <View style={styles.passwordInputWrapper}>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      styles.passwordInput,
-                      isFocused.password && styles.inputFocused,
-                      errors.password && styles.inputError,
-                    ]}
-                    placeholder="Enter your password"
-                    placeholderTextColor={COLORS.textLight}
-                    value={password}
-                    onChangeText={handlePasswordChange}
-                    onFocus={() => handleFocus('password')}
-                    onBlur={() => handleBlur('password')}
-                    secureTextEntry={!showPassword}
-                    editable={!loading}
-                    onSubmitEditing={handleLogin}
-                  />
-                  <TouchableOpacity
-                    style={styles.eyeIcon}
-                    onPress={() => setShowPassword(!showPassword)}
-                    activeOpacity={0.7}
-                  >
-                    <Icon
-                      name={showPassword ? 'eye-slash' : 'eye'}
-                      size={18}
-                      color={COLORS.textMuted}
-                    />
-                  </TouchableOpacity>
-                </View>
-                {errors.password && (
-                  <Text style={styles.errorText}>{errors.password}</Text>
-                )}
-              </View>
-
-              <TouchableOpacity
-                style={styles.forgotPassword}
-                onPress={handleForgotPassword}
-                activeOpacity={0.7}
+              <Text style={[styles.inputLabel, styles.mtField]}>Password</Text>
+              <View
+                style={[
+                  styles.inputWrap,
+                  isFocused.password && styles.inputFocused,
+                  errors.password && styles.inputError,
+                ]}
               >
+                <Ionicons name="lock-closed-outline" size={p(18)} color={isFocused.password ? COLORS.green : COLORS.textMuted} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter your password"
+                  placeholderTextColor={COLORS.textLight}
+                  value={password}
+                  onChangeText={handlePasswordChange}
+                  onFocus={() => handleFocus('password')}
+                  onBlur={() => handleBlur('password')}
+                  secureTextEntry={!showPassword}
+                  editable={!loading}
+                  onSubmitEditing={handleLogin}
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} activeOpacity={0.7} hitSlop={8}>
+                  <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={p(19)} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </View>
+              {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
+
+              <TouchableOpacity style={styles.forgotPassword} onPress={handleForgotPassword} activeOpacity={0.7}>
                 <Text style={styles.linkText}>Forgot password?</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[
-                  styles.loginButton,
-                  loading && styles.loginButtonDisabled,
-                ]}
+                style={[styles.loginButton, loading && styles.loginButtonDisabled]}
                 onPress={handleLogin}
-                activeOpacity={0.8}
+                activeOpacity={0.85}
                 disabled={loading}
               >
                 {loading ? (
                   <ActivityIndicator color={COLORS.white} size="small" />
                 ) : (
-                  <Text style={styles.buttonText}>Sign in</Text>
+                  <>
+                    <Text style={styles.buttonText}>Sign in</Text>
+                    <Ionicons name="arrow-forward" size={p(18)} color={COLORS.white} />
+                  </>
                 )}
               </TouchableOpacity>
 
               <View style={styles.signupContainer}>
                 <Text style={styles.signupText}>New to Kisan Cart?</Text>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => navigation.navigate('Register')}
-                >
+                <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate('Register')}>
                   <Text style={styles.signupLink}> Create account</Text>
                 </TouchableOpacity>
               </View>
@@ -334,18 +291,13 @@ const LoginScreen = () => {
                 <View style={styles.dividerLine} />
               </View>
 
-              <TouchableOpacity
-                style={styles.skipLinkContainer}
-                onPress={handleSkip}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.skipLinkText}>Continue as guest</Text>
+              <TouchableOpacity style={styles.guestButton} onPress={handleSkip} activeOpacity={0.8}>
+                <Ionicons name="basket-outline" size={p(18)} color={COLORS.text} />
+                <Text style={styles.guestButtonText}>Continue as guest</Text>
               </TouchableOpacity>
-            </View>
 
-            <Text style={styles.footerTagline}>
-              Fresh groceries. Fair prices. Fast delivery.
-            </Text>
+              <Text style={styles.footerTagline}>Fresh groceries. Fair prices. Fast delivery.</Text>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </View>
@@ -361,194 +313,113 @@ const LoginScreen = () => {
       />
     </>
   );
-}
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: COLORS.green,
-    },
-    content: {
-      flex: 1,
-    },
-    topHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: p(16),
-      paddingTop: p(10),
-      paddingBottom: p(4),
-    },
-    brandRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    brandBadge: {
-      width: p(26),
-      height: p(26),
-      borderRadius: p(6),
-      backgroundColor: COLORS.yellow,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: p(8),
-    },
-    brandBadgeText: {
-      color: COLORS.text,
-      fontFamily: 'Poppins-Bold',
-      fontSize: p(14),
-      lineHeight: p(18),
-    },
-    brandName: {
-      color: COLORS.white,
-      fontFamily: 'Poppins-Bold',
-      fontSize: p(17),
-    },
-    scrollContent: {
-      flexGrow: 1,
-      justifyContent: 'center',
-      paddingHorizontal: p(16),
-      paddingVertical: p(16),
-    },
-    formContainer: {
-      backgroundColor: COLORS.white,
-      borderRadius: p(22),
-      padding: p(22),
-    },
-    title: {
-      fontSize: p(22),
-      fontFamily: 'Poppins-Bold',
-      color: COLORS.green,
-      marginBottom: p(4),
-      textAlign: 'center',
-    },
-    subtitle: {
-      fontSize: p(12),
-      fontFamily: 'Poppins-Regular',
-      color: COLORS.textMuted,
-      textAlign: 'center',
-      marginBottom: p(22),
-    },
-    inputContainer: {
-      marginBottom: p(14),
-    },
-    inputLabel: {
-      fontSize: p(12),
-      fontFamily: 'Poppins-SemiBold',
-      color: COLORS.green,
-      marginBottom: p(6),
-    },
-    input: {
-      height: p(46),
-      backgroundColor: '#F9FAFB',
-      borderWidth: 1,
-      borderColor: COLORS.border,
-      borderRadius: p(10),
-      paddingHorizontal: p(14),
-      fontSize: p(13),
-      fontFamily: 'Poppins-Regular',
-      color: COLORS.text,
-    },
-    inputFocused: {
-      borderColor: COLORS.green,
-      borderWidth: 1.5,
-      backgroundColor: COLORS.white,
-    },
-    inputError: {
-      borderColor: COLORS.red,
-      borderWidth: 1.5,
-      backgroundColor: '#FFF5F5',
-    },
-    errorText: {
-      color: COLORS.red,
-      fontSize: p(11),
-      fontFamily: 'Poppins-Regular',
-      marginTop: p(4),
-    },
-    passwordInputWrapper: {
-      position: 'relative',
-    },
-    passwordInput: {
-      paddingRight: p(44),
-    },
-    eyeIcon: {
-      position: 'absolute',
-      right: p(12),
-      top: '50%',
-      transform: [{ translateY: -p(10) }],
-      padding: p(4),
-      zIndex: 1,
-    },
-    loginButton: {
-      backgroundColor: COLORS.green,
-      height: p(46),
-      borderRadius: p(10),
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginTop: p(4),
-    },
-    loginButtonDisabled: {
-      backgroundColor: '#7fb892',
-    },
-    buttonText: {
-      color: COLORS.white,
-      fontSize: p(14),
-      fontFamily: 'Poppins-Bold',
-    },
-    forgotPassword: {
-      alignSelf: 'flex-end',
-      marginBottom: p(14),
-    },
-    linkText: {
-      color: COLORS.green,
-      fontFamily: 'Poppins-SemiBold',
-      fontSize: p(12),
-    },
-    signupContainer: {
-      flexDirection: 'row',
-      justifyContent: 'center',
-      marginTop: p(16),
-    },
-    signupText: {
-      color: COLORS.textMuted,
-      fontSize: p(12),
-      fontFamily: 'Poppins-Regular',
-    },
-    signupLink: {
-      color: COLORS.green,
-      fontFamily: 'Poppins-Bold',
-      fontSize: p(12),
-    },
-    dividerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginVertical: p(14),
-    },
-    dividerLine: {
-      flex: 1,
-      height: 1,
-      backgroundColor: COLORS.border,
-    },
-    dividerText: {
-      marginHorizontal: p(10),
-      fontSize: p(11),
-      color: COLORS.textLight,
-      fontFamily: 'Poppins-Regular',
-    },
-    skipLinkContainer: {
-      alignItems: 'center',
-      paddingVertical: p(4),
-    },
-    skipLinkText: {
-      color: COLORS.green,
-      fontFamily: 'Poppins-SemiBold',
-      fontSize: p(13),
-    },
-    footerTagline: {
-      textAlign: 'center',
-      color: 'rgba(255,255,255,0.85)',
-      fontFamily: 'Poppins-Regular',
-      fontSize: p(11),
-      marginTop: p(24),
-    },
-  });
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.yellow },
+  flex1: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+
+  // Hero
+  hero: {
+    alignItems: 'center',
+    paddingTop: p(28),
+    paddingBottom: p(34),
+    overflow: 'hidden',
+  },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.25)' },
+  blobTop: { width: p(220), height: p(220), top: -p(80), right: -p(70) },
+  blobLeft: { width: p(160), height: p(160), bottom: -p(40), left: -p(60) },
+  logoCard: {
+    width: p(96),
+    height: p(96),
+    borderRadius: p(26),
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  logoImage: { width: p(70), height: p(70) },
+  wordmark: { width: p(180), height: p(46), marginTop: p(12) },
+  heroTagline: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: '#5A4A10', marginTop: p(2) },
+
+  // Sheet
+  sheet: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: p(28),
+    borderTopRightRadius: p(28),
+    paddingHorizontal: p(22),
+    paddingTop: p(26),
+    paddingBottom: p(28),
+  },
+  title: { fontSize: p(24), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  subtitle: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginBottom: p(22) },
+  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
+  mtField: { marginTop: p(14) },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    height: p(52),
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: p(14),
+    backgroundColor: '#FAFAFA',
+    paddingHorizontal: p(14),
+  },
+  inputFocused: { borderColor: COLORS.green, backgroundColor: COLORS.white },
+  inputError: { borderColor: COLORS.red, backgroundColor: '#FFF7F8' },
+  input: {
+    flex: 1,
+    fontSize: p(14),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.text,
+    paddingVertical: 0,
+  },
+  errorText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.red, marginTop: p(4) },
+  forgotPassword: { alignSelf: 'flex-end', marginTop: p(10), marginBottom: p(18) },
+  linkText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  loginButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    height: p(52),
+    borderRadius: p(14),
+    backgroundColor: COLORS.green,
+  },
+  loginButtonDisabled: { opacity: 0.7 },
+  buttonText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  signupContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: p(18) },
+  signupText: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  signupLink: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: p(18) },
+  dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
+  dividerText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textLight, marginHorizontal: p(12) },
+  guestButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    height: p(50),
+    borderRadius: p(14),
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+  },
+  guestButtonText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  footerTagline: {
+    fontSize: p(11),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.textLight,
+    textAlign: 'center',
+    marginTop: p(22),
+  },
+});
 
 export default LoginScreen;

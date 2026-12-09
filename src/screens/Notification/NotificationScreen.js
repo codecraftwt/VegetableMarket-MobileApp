@@ -3,15 +3,15 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Alert,
-  RefreshControl
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
-import CommonHeader from '../../components/CommonHeader';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import CustomerHeader from '../../components/CustomerHeader';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { COLORS } from '../../utils/theme';
 import { p } from '../../utils/Responsive';
 import { fontSizes } from '../../utils/fonts';
 import useNotification from '../../hooks/useNotification';
@@ -155,340 +155,168 @@ const NotificationScreen = ({ navigation }) => {
     return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
   };
 
-  // Get notification icon and color based on type
+  // Get notification icon and color based on type (Ionicons + soft background)
   const getNotificationIcon = (notification) => {
-    // Check if it's an OTP notification
     if (notification.message && notification.message.includes('OTP')) {
-      return {
-        icon: 'key',
-        color: '#6f42c1'
-      };
+      return { icon: 'key-outline', color: '#6A1B9A', bg: '#F3E5F5' };
     }
 
-    // Check notification type or title for other icons
     const type = notification.type || '';
     const title = notification.title || '';
 
     if (type.includes('order') || title.includes('Order')) {
-      return {
-        icon: 'shopping-cart',
-        color: '#4CAF50'
-      };
+      return { icon: 'bag-handle-outline', color: COLORS.green, bg: COLORS.greenLight };
     }
-
     if (type.includes('delivery') || title.includes('Delivery') || title.includes('delivery')) {
-      return {
-        icon: 'truck',
-        color: '#2196F3'
-      };
+      return { icon: 'bicycle-outline', color: '#1565C0', bg: '#E3F2FD' };
     }
-
     if (type.includes('payment') || title.includes('Payment')) {
-      return {
-        icon: 'credit-card',
-        color: '#4CAF50'
-      };
+      return { icon: 'card-outline', color: COLORS.green, bg: COLORS.greenLight };
     }
-
     if (type.includes('promo') || title.includes('Offer') || title.includes('Discount')) {
-      return {
-        icon: 'gift',
-        color: '#FF9800'
-      };
+      return { icon: 'gift-outline', color: '#D9822B', bg: '#FFF6E5' };
     }
-
-    // Default icon
-    return {
-      icon: 'bell',
-      color: '#666'
-    };
+    return { icon: 'notifications-outline', color: COLORS.textMuted, bg: COLORS.bg };
   };
 
-  // Notification Item Component
-  const NotificationItem = ({ notification }) => {
+  const renderNotificationItem = (notification) => {
     const iconInfo = getNotificationIcon(notification);
+    const unread = !notification.is_read;
 
     return (
       <TouchableOpacity
-        style={[
-          styles.notificationItem,
-          !notification.is_read && styles.unreadNotification
-        ]}
+        key={notification.id}
+        style={[styles.notificationItem, unread && styles.unreadNotification]}
         onPress={() => handleNotificationPress(notification)}
+        activeOpacity={0.8}
       >
-        <View style={styles.notificationLeft}>
-          <View style={[
-            styles.iconContainer,
-            { backgroundColor: iconInfo.color + '20' }
-          ]}>
-            <Icon
-              name={iconInfo.icon}
-              size={16}
-              color={iconInfo.color}
-            />
-          </View>
-          <View style={styles.notificationContent}>
-            <Text style={[
-              styles.notificationTitle,
-              !notification.is_read && styles.unreadTitle
-            ]}>
+        <View style={[styles.iconContainer, { backgroundColor: iconInfo.bg }]}>
+          <Ionicons name={iconInfo.icon} size={p(19)} color={iconInfo.color} />
+        </View>
+        <View style={styles.notificationContent}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.notificationTitle, unread && styles.unreadTitle]} numberOfLines={1}>
               {notification.title}
             </Text>
-            <Text style={styles.notificationMessage}>
-              {notification.message}
-            </Text>
-            <Text style={styles.notificationTime}>
-              {formatNotificationTime(notification.created_at)}
-            </Text>
+            {unread && <View style={styles.unreadDot} />}
+          </View>
+          <Text style={styles.notificationMessage}>{notification.message}</Text>
+          <View style={styles.timeRow}>
+            <Ionicons name="time-outline" size={p(12)} color={COLORS.textLight} />
+            <Text style={styles.notificationTime}>{formatNotificationTime(notification.created_at)}</Text>
           </View>
         </View>
-
-        {!notification.is_read && (
-          <View style={styles.unreadDot} />
-        )}
       </TouchableOpacity>
     );
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
+  const unreadCount = getUnreadCount();
 
-      <CommonHeader
-        screenName="Notifications"
+  return (
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Notifications"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
+        navigation={navigation}
       />
 
-      {/* Header Actions */}
-      {/* <View style={styles.headerActions}>
-        <View style={styles.notificationCount}>
-          <Text style={styles.countText}>
-            {getUnreadCount()} unread notification{getUnreadCount() !== 1 ? 's' : ''}
-          </Text>
-        </View>
-        <View style={styles.headerButtons}>
-          <TouchableOpacity 
-            style={styles.testNotificationButton} 
-            onPress={handleSendTestNotification}
-          >
-            <Text style={styles.testNotificationText}>Test OTP</Text>
-          </TouchableOpacity>
-          {getUnreadCount() > 0 && (
-            <TouchableOpacity 
-              style={[styles.markAllReadButton, markAllAsReadLoading && styles.buttonDisabled]} 
-              onPress={handleMarkAllAsRead}
-              disabled={markAllAsReadLoading}
-            >
-              <Text style={styles.markAllReadText}>
-                {markAllAsReadLoading ? 'Marking...' : 'Mark all as read'}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View> */}
-
       <ScrollView
-        style={styles.content}
+        style={styles.flex1}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={['#019a34']}
-            tintColor="#019a34"
-            title="Pull to refresh"
-            titleColor="#019a34"
+            colors={[COLORS.green]}
+            tintColor={COLORS.green}
           />
         }
       >
-        {notificationsLoading ? (
-          <View style={styles.loadingContainer}>
-            <Icon name="spinner" size={30} color="#019a34" />
-            <Text style={styles.loadingText}>Loading notifications...</Text>
+        {notificationsLoading && !refreshing ? (
+          <View style={styles.centerState}>
+            <ActivityIndicator size="large" color={COLORS.green} />
+            <Text style={styles.loadingText}>Loading notifications…</Text>
           </View>
         ) : notifications.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Icon name="bell-slash" size={60} color="#ccc" />
-            <Text style={styles.emptyTitle}>No Notifications</Text>
-            <Text style={styles.emptySubtitle}>
-              You're all caught up! Check back later for new updates.
-            </Text>
+          <View style={styles.centerState}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="notifications-off-outline" size={p(38)} color={COLORS.green} />
+            </View>
+            <Text style={styles.emptyTitle}>No notifications</Text>
+            <Text style={styles.emptySubtitle}>You're all caught up! Check back later for new updates.</Text>
           </View>
         ) : (
-          <View style={styles.notificationsList}>
-            {notifications.map((notification) => (
-              <NotificationItem key={notification.id} notification={notification} />
-            ))}
-          </View>
+          <>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryTitle}>Recent</Text>
+              <View style={[styles.summaryChip, unreadCount === 0 && styles.summaryChipMuted]}>
+                <Text style={[styles.summaryChipText, unreadCount === 0 && styles.summaryChipTextMuted]}>
+                  {unreadCount > 0 ? `${unreadCount} unread` : 'All read'}
+                </Text>
+              </View>
+            </View>
+            {notifications.map(renderNotificationItem)}
+          </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: p(16),
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28), gap: p(10), flexGrow: 1 },
 
-  // Header Actions
-  headerActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: p(16),
-    paddingVertical: p(10),
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e9ecef',
-  },
-  notificationCount: {
-    flex: 1,
-  },
-  countText: {
-    fontSize: fontSizes.base,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
-  headerButtons: {
-    flexDirection: 'row',
-    gap: p(8),
-  },
-  testNotificationButton: {
-    paddingHorizontal: p(12),
-    paddingVertical: p(6),
-    backgroundColor: '#6f42c1',
-    borderRadius: p(15),
-  },
-  testNotificationText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  markAllReadButton: {
-    paddingHorizontal: p(12),
-    paddingVertical: p(6),
-    backgroundColor: '#019a34',
-    borderRadius: p(15),
-  },
-  markAllReadText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: p(2) },
+  summaryTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  summaryChip: { backgroundColor: COLORS.greenLight, borderRadius: p(20), paddingHorizontal: p(10), paddingVertical: p(3) },
+  summaryChipMuted: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  summaryChipText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  summaryChipTextMuted: { color: COLORS.textMuted },
 
-  // Loading State
-  loadingContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: p(60),
-  },
-  loadingText: {
-    fontSize: fontSizes.sm,
-    color: '#019a34',
-    marginTop: p(10),
-    fontFamily: 'Poppins-Regular',
-  },
-
-  // Empty State
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: p(60),
-  },
-  emptyTitle: {
-    fontSize: fontSizes.lg,
-    color: '#333',
-    marginTop: p(15),
-    marginBottom: p(8),
-    fontFamily: 'Poppins-Bold',
-  },
-  emptySubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    textAlign: 'center',
-    lineHeight: p(18),
-    fontFamily: 'Poppins-Regular',
-  },
-
-  // Notifications List
-  notificationsList: {
-    paddingTop: p(8),
-  },
-
-  // Notification Item
   notificationItem: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(14),
-    marginBottom: p(10),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  unreadNotification: {
-    borderLeftWidth: 3,
-    borderLeftColor: '#019a34',
-    backgroundColor: '#f8fffe',
-  },
-  notificationLeft: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    flex: 1,
+    gap: p(12),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(12),
   },
+  unreadNotification: { backgroundColor: '#F7FFF8', borderColor: '#CDEBD2' },
   iconContainer: {
-    width: p(40),
-    height: p(40),
-    borderRadius: p(20),
-    justifyContent: 'center',
+    width: p(42),
+    height: p(42),
+    borderRadius: p(12),
     alignItems: 'center',
-    marginRight: p(12),
+    justifyContent: 'center',
   },
-  notificationContent: {
-    flex: 1,
+  notificationContent: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: p(6) },
+  notificationTitle: { flex: 1, fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  unreadTitle: { fontFamily: 'Poppins-Bold' },
+  unreadDot: { width: p(8), height: p(8), borderRadius: p(4), backgroundColor: COLORS.green },
+  notificationMessage: { fontSize: p(12), lineHeight: p(18), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(2) },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: p(4), marginTop: p(6) },
+  notificationTime: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textLight },
+
+  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: p(60), paddingHorizontal: p(24) },
+  loadingText: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(12) },
+  emptyIcon: {
+    width: p(84),
+    height: p(84),
+    borderRadius: p(42),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  notificationTitle: {
-    fontSize: fontSizes.sm,
-    color: '#333',
-    fontFamily: 'Poppins-Bold',
-    marginBottom: p(3),
-  },
-  unreadTitle: {
-    color: '#019a34',
-  },
-  notificationMessage: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    lineHeight: p(16),
-    marginBottom: p(5),
-  },
-  notificationTime: {
-    fontSize: fontSizes.xs,
-    color: '#999',
-    fontFamily: 'Poppins-Regular',
-  },
-  unreadDot: {
-    width: p(8),
-    height: p(8),
-    borderRadius: p(4),
-    backgroundColor: '#019a34',
-  },
+  emptyTitle: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(14) },
+  emptySubtitle: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, textAlign: 'center', marginTop: p(4) },
 });
 
 export default NotificationScreen;

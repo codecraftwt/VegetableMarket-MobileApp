@@ -7,22 +7,26 @@ import {
     Animated,
     Dimensions,
     Image,
-    StatusBar,
     Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import StatusBarColor from '../../components/StatusBarColor';
+import { COLORS } from '../../utils/theme';
+import { p } from '../../utils/Responsive';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // Responsive scaling function
 const scale = (size) => (SCREEN_WIDTH / 375) * size;
 
-// Define Theme Colors
-const THEME_COLOR = '#2E8B57';
-const TEXT_DARK = '#1F2937';
-const TEXT_LIGHT = '#6B7280';
-const TEXT_LIGHTER = '#636363ff';
+// Layout: yellow image area on top, white sheet below
+const THEME_COLOR = COLORS.green;
+const HEADER_HEIGHT = 64;
+const IMAGE_AREA = SCREEN_HEIGHT * 0.4;
+const IMAGE_CARD = Math.min(SCREEN_WIDTH * 0.68, IMAGE_AREA * 0.86);
+const SHEET_TOP = HEADER_HEIGHT + IMAGE_AREA + 8;
 
 const ONBOARDING_DATA = [
     {
@@ -65,12 +69,6 @@ const OnboardingScreen = () => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const scrollX = useRef(new Animated.Value(0)).current;
     const buttonScale = useRef(new Animated.Value(1)).current;
-
-    // Interpolate Background Color for the whole screen
-    const backgroundColor = scrollX.interpolate({
-        inputRange: ONBOARDING_DATA.map((_, i) => i * SCREEN_WIDTH),
-        outputRange: ONBOARDING_DATA.map((item) => item.bgColor),
-    });
 
     const handleNext = () => {
         // Button press animation
@@ -190,20 +188,18 @@ const OnboardingScreen = () => {
             <View key={item.id} style={styles.slide}>
                 {/* Image Section */}
                 <View style={styles.imageContainer}>
-                    {/* Decorative Circle Background */}
-                    <Animated.Image
-                        source={item.image}
+                    <Animated.View
                         style={[
-                            styles.image,
-                            {
-                                transform: [
-                                    { scale: imageScale },
-                                    { translateY: imageTranslateY }
-                                ]
-                            }
+                            styles.imageCard,
+                            { transform: [{ scale: imageScale }, { translateY: imageTranslateY }] },
                         ]}
+                    >
+                    <Image
+                        source={item.image}
+                        style={styles.image}
                         resizeMode="contain"
                     />
+                    </Animated.View>
                 </View>
 
                 {/* Content Section */}
@@ -225,16 +221,24 @@ const OnboardingScreen = () => {
     };
 
     return (
-        <Animated.View style={[styles.container, { backgroundColor }]}>
-            <StatusBar backgroundColor="transparent" barStyle="dark-content" translucent />
+        <View style={styles.container}>
+            <StatusBarColor color={COLORS.yellow} barStyle="dark-content" />
+
+            {/* Static backgrounds: yellow top + white rounded sheet */}
+            <View style={styles.yellowBg}>
+                <View style={[styles.blob, styles.blobTop]} />
+                <View style={[styles.blob, styles.blobLeft]} />
+            </View>
+            <View style={styles.sheetBg} />
 
             {/* Header - Logo & Skip */}
             <View style={styles.header}>
-                <Image
-                    source={require('../../assets/logo1.png')}
-                    style={styles.logo}
-                    resizeMode="contain"
-                />
+                <View style={styles.brandRow}>
+                    <View style={styles.brandCard}>
+                        <Image source={require('../../assets/logo_color.png')} style={styles.brandLogo} resizeMode="contain" />
+                    </View>
+                    <Image source={require('../../assets/name_logo.png')} style={styles.wordmark} resizeMode="contain" />
+                </View>
                 {currentIndex < ONBOARDING_DATA.length - 1 && (
                     <TouchableOpacity onPress={handleSkip} style={styles.skipButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                         <Text style={styles.skipText}>Skip</Text>
@@ -263,144 +267,137 @@ const OnboardingScreen = () => {
                 {renderPagination()}
 
                 <Animated.View style={{ transform: [{ scale: buttonScale }], width: '100%' }}>
-                    <TouchableOpacity
-                        style={styles.nextButton}
-                        onPress={handleNext}
-                        activeOpacity={0.8}
-                    >
+                    <TouchableOpacity style={styles.nextButton} onPress={handleNext} activeOpacity={0.85}>
                         <Text style={styles.nextButtonText}>
-                            {currentIndex === ONBOARDING_DATA.length - 1 ? 'Get Started' : 'Next'}
+                            {currentIndex === ONBOARDING_DATA.length - 1 ? 'Get started' : 'Next'}
                         </Text>
+                        <Ionicons
+                            name={currentIndex === ONBOARDING_DATA.length - 1 ? 'checkmark-circle-outline' : 'arrow-forward'}
+                            size={p(20)}
+                            color={COLORS.white}
+                        />
                     </TouchableOpacity>
                 </Animated.View>
             </View>
-        </Animated.View>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
+    container: { flex: 1, backgroundColor: COLORS.yellow },
+
+    // Backgrounds
+    yellowBg: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: SHEET_TOP + 40,
+        backgroundColor: COLORS.yellow,
+        overflow: 'hidden',
     },
+    blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.25)' },
+    blobTop: { width: 260, height: 260, top: -90, right: -90 },
+    blobLeft: { width: 200, height: 200, top: IMAGE_AREA * 0.55, left: -90 },
+    sheetBg: {
+        position: 'absolute',
+        top: SHEET_TOP,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: COLORS.white,
+        borderTopLeftRadius: 32,
+        borderTopRightRadius: 32,
+    },
+
+    // Header
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginTop: 16,
-        paddingHorizontal: scale(24),
+        height: HEADER_HEIGHT,
+        paddingHorizontal: p(20),
         zIndex: 10,
     },
-    logo: {
-        width: scale(150),
-        height: scale(40),
-    },
-    skipButton: {
-        borderColor: '#F1F5F9',
-        borderWidth: 1.5,
-        borderRadius: scale(14),
-        paddingHorizontal: scale(19),
-        paddingVertical: scale(7),
-        backgroundColor: '#FFFFFF',
-        shadowColor: '#000',
-        shadowOffset: {
-            width: 0,
-            height: 2,
-        },
-        shadowOpacity: 0.08,
-        shadowRadius: 6,
-        elevation: 3,
-    },
-    skipText: {
-        fontSize: scale(14),
-        fontFamily: 'Poppins-SemiBold',
-        color: TEXT_LIGHTER,
-        letterSpacing: 0.3,
-    },
-    scrollView: {
-        flex: 1,
-    },
-    slide: {
-        width: SCREEN_WIDTH,
-        flex: 1,
-        justifyContent: 'flex-start',
+    brandRow: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+    brandCard: {
+        width: p(38),
+        height: p(38),
+        borderRadius: p(12),
+        backgroundColor: COLORS.white,
         alignItems: 'center',
+        justifyContent: 'center',
     },
+    brandLogo: { width: p(28), height: p(28) },
+    wordmark: { width: p(120), height: p(30) },
+    skipButton: {
+        borderRadius: p(20),
+        paddingHorizontal: p(18),
+        paddingVertical: p(7),
+        backgroundColor: 'rgba(255,255,255,0.85)',
+    },
+    skipText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+
+    // Slides
+    scrollView: { flex: 1 },
+    slide: { width: SCREEN_WIDTH, flex: 1, alignItems: 'center' },
     imageContainer: {
         width: SCREEN_WIDTH,
-        height: SCREEN_HEIGHT * 0.5,
+        height: IMAGE_AREA,
         justifyContent: 'center',
         alignItems: 'center',
-        marginTop: scale(-16),
     },
-    image: {
-        width: SCREEN_WIDTH * 0.75,
-        height: SCREEN_WIDTH * 0.75,
-        zIndex: 2,
-        borderRadius: 16,
-    },
-    textContainer: {
-        paddingHorizontal: scale(32),
+    imageCard: {
+        width: IMAGE_CARD,
+        height: IMAGE_CARD,
+        borderRadius: 32,
+        backgroundColor: COLORS.white,
         alignItems: 'center',
-        marginTop: scale(-8),
+        justifyContent: 'center',
+        overflow: 'hidden',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.12,
+        shadowRadius: 18,
+        elevation: 8,
     },
-    title: {
-        fontSize: scale(26),
-        fontFamily: 'Poppins-Bold',
-        color: TEXT_DARK,
-        textAlign: 'center',
-        marginBottom: scale(5),
+    image: { width: IMAGE_CARD * 0.9, height: IMAGE_CARD * 0.9, borderRadius: 24 },
+    textContainer: {
+        paddingHorizontal: p(32),
+        alignItems: 'center',
+        marginTop: SHEET_TOP - HEADER_HEIGHT - IMAGE_AREA + p(30),
     },
-    subtitle: {
-        fontSize: scale(18),
-        fontFamily: 'Poppins-SemiBold',
-        color: THEME_COLOR,
-        textAlign: 'center',
-        marginBottom: scale(20),
-    },
+    title: { fontSize: p(26), fontFamily: 'Poppins-Bold', color: COLORS.text, textAlign: 'center' },
+    subtitle: { fontSize: p(16), fontFamily: 'Poppins-SemiBold', color: COLORS.green, textAlign: 'center', marginBottom: p(12) },
     description: {
-        fontSize: scale(16),
-        lineHeight: scale(24),
-        color: TEXT_LIGHT,
+        fontSize: p(14),
+        lineHeight: p(22),
+        color: COLORS.textMuted,
         textAlign: 'center',
         fontFamily: 'Poppins-Regular',
     },
+
+    // Footer
     footer: {
-        paddingHorizontal: scale(24),
-         paddingBottom: Platform.OS === 'ios' ? scale(40) : scale(70),
+        paddingHorizontal: p(24),
+        paddingBottom: Platform.OS === 'ios' ? p(36) : p(28),
+        paddingTop: p(10),
         alignItems: 'center',
-        justifyContent: 'flex-end',
-        height: SCREEN_HEIGHT * 0.24,
+        backgroundColor: COLORS.white,
     },
-    paginationContainer: {
-        flexDirection: 'row',
-        marginBottom: Platform.OS === 'ios' ? scale(30) : scale(40),
-    },
-    paginationDot: {
-        height: 8,
-        borderRadius: 4,
-        marginHorizontal: 4,
-    },
+    paginationContainer: { flexDirection: 'row', marginBottom: p(22) },
+    paginationDot: { height: 8, borderRadius: 4, marginHorizontal: 4 },
     nextButton: {
-        backgroundColor: THEME_COLOR,
-        borderRadius: scale(18),
-        // height: scale(48),
-        height: Platform.OS === 'ios' ? scale(50) : scale(48),
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
+        gap: p(8),
         width: '100%',
-        shadowColor: THEME_COLOR,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.3,
-        shadowRadius: 15,
-        elevation: 10,
+        height: p(52),
+        borderRadius: p(14),
+        backgroundColor: COLORS.green,
     },
-    nextButtonText: {
-        fontSize: scale(18),
-        fontFamily: 'Poppins-Bold',
-        color: '#FFFFFF',
-        marginRight: scale(8),
-    },
+    nextButtonText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.white },
 });
 
 export default OnboardingScreen;

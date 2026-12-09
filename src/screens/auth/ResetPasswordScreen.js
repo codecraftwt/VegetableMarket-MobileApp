@@ -12,10 +12,12 @@ import {
   ScrollView,
   StatusBar,
 } from 'react-native';
+import AuthLayout, { authStyles } from '../../components/AuthLayout';
+import { COLORS } from '../../utils/theme';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../utils/Responsive';
 import { fontSizes } from '../../utils/fonts';
 import { resetPassword, clearForgotPasswordState } from '../../redux/slices/authSlice';
@@ -225,177 +227,109 @@ const ResetPasswordScreen = () => {
     navigation.replace('Login');
   };
 
+  const renderPasswordField = (field, label, value, onChange, show, onToggle, extraProps) => (
+    <View style={authStyles.fieldBlock}>
+      <Text style={authStyles.inputLabel}>{label}</Text>
+      <View style={[authStyles.inputWrap, isFocused[field] && authStyles.inputFocused, errors[field] && authStyles.inputError]}>
+        <Ionicons
+          name={field === 'password' ? 'lock-closed-outline' : 'shield-checkmark-outline'}
+          size={p(18)}
+          color={isFocused[field] ? COLORS.green : COLORS.textMuted}
+        />
+        <TextInput
+          style={authStyles.input}
+          placeholderTextColor={COLORS.textLight}
+          value={value}
+          onChangeText={onChange}
+          onFocus={() => handleFocus(field)}
+          onBlur={() => handleBlur(field)}
+          secureTextEntry={!show}
+          editable={!resetPasswordLoading}
+          maxLength={50}
+          {...extraProps}
+        />
+        <TouchableOpacity onPress={onToggle} activeOpacity={0.7} hitSlop={8}>
+          <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={p(19)} color={COLORS.textMuted} />
+        </TouchableOpacity>
+      </View>
+      {errors[field] && <Text style={authStyles.errorText}>{errors[field]}</Text>}
+    </View>
+  );
+
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#019a34" />
-      <ImageBackground
-        source={require('../../assets/vegebg1.png')}
-        style={styles.container}
-        blurRadius={0.8}
-      >
-        <View style={styles.overlay} />
-
-        <KeyboardAvoidingView
-          style={styles.content}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.formContainer}>
-              {!showEmailVerified && (
-                <TouchableOpacity
-                  style={[styles.backButton, { top: (insets?.top || 0) + p(10) }]}
-                  onPress={() => navigation.goBack()}
-                  activeOpacity={0.7}
-                >
-                  <Icon name="arrow-left" size={20} color="#019a34" />
-                </TouchableOpacity>
-              )}
-
-              {showEmailVerified ? (
-                // Show "Email verified successfully" message first
-                <View style={styles.verifiedContainer}>
-                  <View style={styles.iconContainer}>
-                    <Icon name="check-circle" size={p(80)} color="#4CAF50" />
-                  </View>
-                  <Text style={styles.verifiedTitle}>Email Verified Successfully!</Text>
-                  <Text style={styles.verifiedSubtitle}>
-                    Your email has been verified. Please set a new password for your account.
-                  </Text>
-                  <ActivityIndicator size="large" color="#019a34" style={styles.loadingIndicator} />
-                </View>
-              ) : showPasswordForm ? (
-                // Show password reset form
-                <>
-                  <Text style={styles.title}>Reset Password</Text>
-                  <Text style={styles.subtitle}>
-                    Enter your new password below
-                  </Text>
-
-                  {/* Email field - hidden but email is stored for API call */}
-                  {email && (
-                    <View style={styles.hiddenEmailContainer}>
-                      <Text style={styles.hiddenEmailText}>Email: {email}</Text>
-                    </View>
-                  )}
-
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>New Password</Text>
-                <View style={styles.passwordInputWrapper}>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      styles.passwordInput,
-                      isFocused.password && styles.inputFocused,
-                      errors.password && styles.inputError,
-                    ]}
-                    placeholder="Enter your new password"
-                    placeholderTextColor="#888"
-                    value={password}
-                    onChangeText={handlePasswordChange}
-                    onFocus={() => handleFocus('password')}
-                    onBlur={() => handleBlur('password')}
-                    secureTextEntry={!showPassword}
-                    editable={!resetPasswordLoading}
-                    returnKeyType="next"
-                    maxLength={50}
-                  />
-                  <TouchableOpacity
-                    style={styles.eyeIcon}
-                    onPress={() => setShowPassword(!showPassword)}
-                    activeOpacity={0.7}
-                  >
-                    <Icon
-                      name={showPassword ? 'eye-slash' : 'eye'}
-                      size={20}
-                      color="#666"
-                    />
-                  </TouchableOpacity>
-                </View>
-                {errors.password && (
-                  <Text style={styles.errorText}>{errors.password}</Text>
-                )}
-              </View>
-
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Confirm Password</Text>
-                <View style={styles.passwordInputWrapper}>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      styles.passwordInput,
-                      isFocused.passwordConfirmation && styles.inputFocused,
-                      errors.passwordConfirmation && styles.inputError,
-                    ]}
-                    placeholder="Confirm your new password"
-                    placeholderTextColor="#888"
-                    value={passwordConfirmation}
-                    onChangeText={handlePasswordConfirmationChange}
-                    onFocus={() => handleFocus('passwordConfirmation')}
-                    onBlur={() => handleBlur('passwordConfirmation')}
-                    secureTextEntry={!showPasswordConfirmation}
-                    editable={!resetPasswordLoading}
-                    returnKeyType="done"
-                    onSubmitEditing={handleResetPassword}
-                    maxLength={50}
-                  />
-                  <TouchableOpacity
-                    style={styles.eyeIcon}
-                    onPress={() => setShowPasswordConfirmation(!showPasswordConfirmation)}
-                    activeOpacity={0.7}
-                  >
-                    <Icon
-                      name={showPasswordConfirmation ? 'eye-slash' : 'eye'}
-                      size={20}
-                      color="#666"
-                    />
-                  </TouchableOpacity>
-                </View>
-                {errors.passwordConfirmation && (
-                  <Text style={styles.errorText}>{errors.passwordConfirmation}</Text>
-                )}
-              </View>
-
-              {errors.token && (
-                <View style={styles.tokenErrorContainer}>
-                  <Text style={styles.tokenErrorText}>{errors.token}</Text>
-                </View>
-              )}
-
-              <TouchableOpacity
-                style={[
-                  styles.resetButton,
-                  resetPasswordLoading && styles.resetButtonDisabled,
-                ]}
-                onPress={handleResetPassword}
-                activeOpacity={0.8}
-                disabled={resetPasswordLoading}
-              >
-                {resetPasswordLoading ? (
-                  <ActivityIndicator color="white" size="small" />
-                ) : (
-                  <Text style={styles.buttonText}>Reset Password</Text>
-                )}
-              </TouchableOpacity>
-
-                  <View style={styles.loginContainer}>
-                    <Text style={styles.loginText}>Remember your password?</Text>
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => navigation.navigate('Login')}
-                    >
-                      <Text style={styles.loginLink}> Sign In</Text>
-                    </TouchableOpacity>
-                  </View>
-                </>
-              ) : null}
+      <AuthLayout onBack={!showEmailVerified ? () => navigation.goBack() : undefined}>
+        {showEmailVerified ? (
+          // Show "Email verified successfully" message first
+          <View style={styles.verifiedContainer}>
+            <View style={styles.verifiedIcon}>
+              <Ionicons name="checkmark" size={p(42)} color={COLORS.white} />
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </ImageBackground>
+            <Text style={styles.verifiedTitle}>Email verified!</Text>
+            <Text style={styles.verifiedSubtitle}>
+              Your email has been verified. Please set a new password for your account.
+            </Text>
+            <ActivityIndicator size="large" color={COLORS.green} style={styles.loadingIndicator} />
+          </View>
+        ) : showPasswordForm ? (
+          // Show password reset form
+          <>
+            <View style={authStyles.iconBadge}>
+              <Ionicons name="lock-open-outline" size={p(24)} color={COLORS.green} />
+            </View>
+            <Text style={authStyles.title}>Reset password</Text>
+            <Text style={authStyles.subtitle}>Create a new password for your account</Text>
+
+            {/* Email is taken from the reset link and used for the API call */}
+            {email ? (
+              <View style={styles.emailChip}>
+                <Ionicons name="mail-outline" size={p(14)} color={COLORS.green} />
+                <Text style={styles.emailChipText} numberOfLines={1}>{email}</Text>
+              </View>
+            ) : null}
+
+            {renderPasswordField('password', 'New password', password, handlePasswordChange, showPassword,
+              () => setShowPassword(!showPassword), { placeholder: 'Enter your new password', returnKeyType: 'next' })}
+            {!errors.password && (
+              <Text style={authStyles.hint}>8+ characters with upper & lowercase, a number and a symbol (@$!%*?&)</Text>
+            )}
+
+            {renderPasswordField('passwordConfirmation', 'Confirm password', passwordConfirmation, handlePasswordConfirmationChange,
+              showPasswordConfirmation, () => setShowPasswordConfirmation(!showPasswordConfirmation),
+              { placeholder: 'Re-enter your new password', returnKeyType: 'done', onSubmitEditing: handleResetPassword })}
+
+            {errors.token && (
+              <View style={styles.tokenErrorContainer}>
+                <Ionicons name="alert-circle-outline" size={p(16)} color={COLORS.red} />
+                <Text style={styles.tokenErrorText}>{errors.token}</Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[authStyles.primaryButton, resetPasswordLoading && authStyles.buttonDisabled]}
+              onPress={handleResetPassword}
+              activeOpacity={0.85}
+              disabled={resetPasswordLoading}
+            >
+              {resetPasswordLoading ? (
+                <ActivityIndicator color={COLORS.white} size="small" />
+              ) : (
+                <>
+                  <Text style={authStyles.primaryButtonText}>Reset password</Text>
+                  <Ionicons name="checkmark-circle-outline" size={p(18)} color={COLORS.white} />
+                </>
+              )}
+            </TouchableOpacity>
+
+            <View style={authStyles.linkRow}>
+              <Text style={authStyles.linkMuted}>Remember your password?</Text>
+              <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate('Login')}>
+                <Text style={authStyles.linkStrong}> Sign in</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : null}
+      </AuthLayout>
 
       {/* Success Modal */}
       <SuccessModal
@@ -406,8 +340,6 @@ const ResetPasswordScreen = () => {
         buttonText="Go to Login"
         onButtonPress={handleCloseSuccessModal}
       />
-
-      {/* Error Modal */}
 
       {/* Error Modal */}
       <ErrorModal
@@ -423,214 +355,51 @@ const ResetPasswordScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#019a34',
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: p(16),
-  },
-  formContainer: {
-    backgroundColor: '#ffffff',
-    borderRadius: p(32),
-    padding: p(24),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 20 },
-    shadowOpacity: 0.25,
-    shadowRadius: p(30),
-    elevation: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.4)',
-    position: 'relative',
-  },
-  backButton: {
-    position: 'absolute',
-    left: p(16),
-    top: p(16),
-    padding: p(8),
-    zIndex: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: p(20),
-    width: p(40),
-    height: p(40),
-    justifyContent: 'center',
+  verifiedContainer: { alignItems: 'center', paddingVertical: p(20) },
+  verifiedIcon: {
+    width: p(84),
+    height: p(84),
+    borderRadius: p(42),
+    backgroundColor: COLORS.green,
+    borderWidth: p(8),
+    borderColor: COLORS.greenLight,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  title: {
-    fontSize: fontSizes['2xl'],
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-    marginBottom: 10,
+  verifiedTitle: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(16) },
+  verifiedSubtitle: {
+    fontSize: p(13),
+    lineHeight: p(19),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
     textAlign: 'center',
-    letterSpacing: 0.4,
-    marginTop: p(40),
-  },
-  subtitle: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: p(16),
-    lineHeight: p(20),
-    paddingHorizontal: p(12),
-  },
-  inputContainer: {
-    marginBottom: p(20),
-  },
-  inputLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-    marginBottom: p(8),
-    marginLeft: p(6),
-  },
-  input: {
-    height: p(52),
-    backgroundColor: '#f8f9fa',
-    borderWidth: 2,
-    borderColor: '#e1e5e9',
-    borderRadius: p(20),
-    paddingHorizontal: p(18),
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-  },
-  inputFocused: {
-    borderColor: '#019a34',
-    borderWidth: 2.5,
-    backgroundColor: '#fff',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  inputError: {
-    borderColor: '#ff4757',
-    borderWidth: 2.5,
-    backgroundColor: '#fff5f5',
-  },
-  inputReadOnly: {
-    backgroundColor: '#f0f0f0',
-    color: '#666',
-  },
-  errorText: {
-    color: '#ff4757',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
     marginTop: p(6),
-    marginLeft: p(6),
   },
-  passwordInputWrapper: {
-    position: 'relative',
+  loadingIndicator: { marginTop: p(22) },
+  emailChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: p(6),
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(20),
+    paddingHorizontal: p(12),
+    paddingVertical: p(5),
+    marginTop: -p(8),
+    marginBottom: p(16),
+    maxWidth: '100%',
   },
-  passwordInput: {
-    paddingRight: p(50),
-  },
-  eyeIcon: {
-    position: 'absolute',
-    right: p(18),
-    top: '50%',
-    transform: [{ translateY: -10 }],
-    padding: p(6),
-    zIndex: 1,
-    paddingTop: p(0),
-  },
+  emailChipText: { flexShrink: 1, fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
   tokenErrorContainer: {
-    backgroundColor: '#fff5f5',
-    borderWidth: 1,
-    borderColor: '#ff4757',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: p(6),
+    backgroundColor: '#FDECEE',
     borderRadius: p(12),
     padding: p(12),
-    marginBottom: p(16),
-  },
-  tokenErrorText: {
-    color: '#ff4757',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    textAlign: 'center',
-  },
-  resetButton: {
-    backgroundColor: '#019a34',
-    height: p(52),
-    borderRadius: p(20),
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: p(10),
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    elevation: 12,
-  },
-  resetButtonDisabled: {
-    backgroundColor: '#7fb892',
-    shadowOpacity: 0.1,
-  },
-  buttonText: {
-    color: 'white',
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    letterSpacing: 0.6,
-  },
-  loginContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: p(16),
-  },
-  loginText: {
-    color: '#666',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-  },
-  loginLink: {
-    color: '#019a34',
-    fontFamily: 'Poppins-SemiBold',
-    fontSize: fontSizes.xs,
-  },
-  verifiedContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: p(40),
-    minHeight: p(300),
-  },
-  iconContainer: {
-    marginBottom: p(24),
-  },
-  verifiedTitle: {
-    fontSize: fontSizes['2xl'],
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
     marginBottom: p(12),
-    textAlign: 'center',
   },
-  verifiedSubtitle: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    paddingHorizontal: p(24),
-    lineHeight: p(22),
-    marginBottom: p(24),
-  },
-  loadingIndicator: {
-    marginTop: p(20),
-  },
-  hiddenEmailContainer: {
-    display: 'none',
-  },
-  hiddenEmailText: {
-    display: 'none',
-  },
+  tokenErrorText: { flex: 1, fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.red },
 });
 
 export default ResetPasswordScreen;
-

@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, StatusBar, View, SafeAreaView } from 'react-native';
 
-export const DEFAULT_STATUS_BAR_COLOR = '#019a34';
+import { COLORS } from '../utils/theme';
+
+// App-wide default: yellow (matches the yellow headers used across the app)
+export const DEFAULT_STATUS_BAR_COLOR = COLORS.yellow;
 
 // Lets a focused screen recolor the global status-bar spacer (e.g. yellow Blinkit header)
 let currentColor = null;

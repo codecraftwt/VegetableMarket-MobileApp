@@ -60,7 +60,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
         cancelAnimationFrame(rafId);
         clearTimeout(timerId);
         setStatusBarSpacerColor(null);
-        StatusBar.setBarStyle('light-content');
+        StatusBar.setBarStyle('dark-content');
         if (Platform.OS === 'android') {
           StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
         }

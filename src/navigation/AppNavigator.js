@@ -33,7 +33,7 @@ import EmailVerificationScreen from '../screens/auth/EmailVerificationScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import { Easing, StatusBar } from 'react-native';
-import StatusBarSpacer from '../components/StatusBarSpacer';
+import StatusBarSpacer, { DEFAULT_STATUS_BAR_COLOR } from '../components/StatusBarSpacer';
 import AddFarmScreen from '../screens/farmer/farm/AddFarmScreen';
 import FarmDetailsScreen from '../screens/farmer/farm/FarmDetailsScreen';
 import EditFarmScreen from '../screens/farmer/farm/EditFarmScreen';
@@ -166,14 +166,14 @@ const AppNavigator = () => {
 
   return (
     <NavigationContainer linking={linking}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <StatusBarSpacer backgroundColor="#019a34" />
+      <StatusBar backgroundColor={DEFAULT_STATUS_BAR_COLOR} barStyle="dark-content" />
+      <StatusBarSpacer />
       <Stack.Navigator
         initialRouteName="Splash"
         screenOptions={{
           headerShown: false,
-          cardStyle: { backgroundColor: '#019a34' },
-          contentStyle: { backgroundColor: '#019a34' },
+          cardStyle: { backgroundColor: '#F5F6F7' },
+          contentStyle: { backgroundColor: '#F5F6F7' },
           transitionSpec: {
             open: {
               animation: 'timing',

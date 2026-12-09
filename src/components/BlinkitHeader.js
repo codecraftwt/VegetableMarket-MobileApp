@@ -13,7 +13,7 @@ let focusedHeaders = 0;
 const applyStatusBar = () => {
   const yellow = focusedHeaders > 0;
   setStatusBarSpacerColor(yellow ? COLORS.yellow : null);
-  StatusBar.setBarStyle(yellow ? 'dark-content' : 'light-content');
+  StatusBar.setBarStyle('dark-content');
   if (Platform.OS === 'android') {
     StatusBar.setBackgroundColor(yellow ? COLORS.yellow : DEFAULT_STATUS_BAR_COLOR);
   }
