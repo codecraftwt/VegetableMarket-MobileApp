@@ -1,22 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   ScrollView,
   StatusBar,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../utils/Responsive';
+import { COLORS } from '../../utils/theme';
+import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from '../../components/StatusBarSpacer';
 import { loginUser, clearError } from '../../redux/slices/authSlice';
 import { syncGuestCartToServer } from '../../redux/slices/cartSlice';
 import { syncGuestWishlistToServer } from '../../redux/slices/wishlistSlice';
@@ -178,29 +179,47 @@ const LoginScreen = () => {
     navigation.replace('App');
   };
 
+  useFocusEffect(
+    useCallback(() => {
+      const applyGreen = () => {
+        setStatusBarSpacerColor(COLORS.green);
+        StatusBar.setBarStyle('light-content');
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(COLORS.green);
+        }
+      };
+
+      applyGreen();
+      const rafId = requestAnimationFrame(applyGreen);
+      const timerId = setTimeout(applyGreen, 50);
+
+      return () => {
+        cancelAnimationFrame(rafId);
+        clearTimeout(timerId);
+        setStatusBarSpacerColor(null);
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
+        }
+      };
+    }, []),
+  );
+
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#019a34" />
-      <ImageBackground
-        source={require('../../assets/vegebg1.png')}
-        style={styles.container}
-        blurRadius={0.8}
-      >
-        <View style={styles.overlay} />
-
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.green} />
+      <View style={styles.container}>
         <KeyboardAvoidingView
           style={styles.content}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          {/* Skip Button */}
-          <View style={[styles.skipContainer, { top: (insets?.top || 0) + p(10) }]}>
-            <TouchableOpacity
-              style={styles.skipButton}
-              onPress={handleSkip}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.skipText}>Skip</Text>
-            </TouchableOpacity>
+          {/* Top Brand Header */}
+          <View style={styles.topHeader}>
+            <View style={styles.brandRow}>
+              <View style={styles.brandBadge}>
+                <Text style={styles.brandBadgeText}>K</Text>
+              </View>
+              <Text style={styles.brandName}>Kisan Cart</Text>
+            </View>
           </View>
 
           <ScrollView
@@ -209,13 +228,13 @@ const LoginScreen = () => {
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.formContainer}>
-              <Text style={styles.title}>Welcome Back!</Text>
+              <Text style={styles.title}>Welcome back!</Text>
               <Text style={styles.subtitle}>
-                Sign in to access your fresh vegetable marketplace
+                Sign in to continue shopping fresh
               </Text>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Email Address</Text>
+                <Text style={styles.inputLabel}>Email address</Text>
                 <TextInput
                   style={[
                     styles.input,
@@ -223,7 +242,7 @@ const LoginScreen = () => {
                     errors.email && styles.inputError,
                   ]}
                   placeholder="Enter your email"
-                  placeholderTextColor="#888"
+                  placeholderTextColor={COLORS.textLight}
                   value={email}
                   onChangeText={handleEmailChange}
                   onFocus={() => handleFocus('email')}
@@ -249,7 +268,7 @@ const LoginScreen = () => {
                       errors.password && styles.inputError,
                     ]}
                     placeholder="Enter your password"
-                    placeholderTextColor="#888"
+                    placeholderTextColor={COLORS.textLight}
                     value={password}
                     onChangeText={handlePasswordChange}
                     onFocus={() => handleFocus('password')}
@@ -265,8 +284,8 @@ const LoginScreen = () => {
                   >
                     <Icon
                       name={showPassword ? 'eye-slash' : 'eye'}
-                      size={20}
-                      color="#666"
+                      size={18}
+                      color={COLORS.textMuted}
                     />
                   </TouchableOpacity>
                 </View>
@@ -274,6 +293,14 @@ const LoginScreen = () => {
                   <Text style={styles.errorText}>{errors.password}</Text>
                 )}
               </View>
+
+              <TouchableOpacity
+                style={styles.forgotPassword}
+                onPress={handleForgotPassword}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.linkText}>Forgot password?</Text>
+              </TouchableOpacity>
 
               <TouchableOpacity
                 style={[
@@ -285,28 +312,26 @@ const LoginScreen = () => {
                 disabled={loading}
               >
                 {loading ? (
-                  <ActivityIndicator color="white" size="small" />
+                  <ActivityIndicator color={COLORS.white} size="small" />
                 ) : (
-                  <Text style={styles.buttonText}>Sign In</Text>
+                  <Text style={styles.buttonText}>Sign in</Text>
                 )}
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.forgotPassword}
-                onPress={handleForgotPassword}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.linkText}>Forgot Password?</Text>
-              </TouchableOpacity>
-
               <View style={styles.signupContainer}>
-                <Text style={styles.signupText}>Don't have an account?</Text>
+                <Text style={styles.signupText}>New to Kisan Cart?</Text>
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={() => navigation.navigate('Register')}
                 >
-                  <Text style={styles.signupLink}> Sign Up</Text>
+                  <Text style={styles.signupLink}> Create account</Text>
                 </TouchableOpacity>
+              </View>
+
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
               </View>
 
               <TouchableOpacity
@@ -314,12 +339,16 @@ const LoginScreen = () => {
                 onPress={handleSkip}
                 activeOpacity={0.7}
               >
-                <Text style={styles.skipLinkText}>Continue as Guest</Text>
+                <Text style={styles.skipLinkText}>Continue as guest</Text>
               </TouchableOpacity>
             </View>
+
+            <Text style={styles.footerTagline}>
+              Fresh groceries. Fair prices. Fast delivery.
+            </Text>
           </ScrollView>
         </KeyboardAvoidingView>
-      </ImageBackground>
+      </View>
 
       {/* Error Modal */}
       <ErrorModal
@@ -336,183 +365,189 @@ const LoginScreen = () => {
   const styles = StyleSheet.create({
     container: {
       flex: 1,
-    },
-    overlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: '#019a34',
+      backgroundColor: COLORS.green,
     },
     content: {
       flex: 1,
     },
+    topHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: p(16),
+      paddingTop: p(10),
+      paddingBottom: p(4),
+    },
+    brandRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    brandBadge: {
+      width: p(26),
+      height: p(26),
+      borderRadius: p(6),
+      backgroundColor: COLORS.yellow,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: p(8),
+    },
+    brandBadgeText: {
+      color: COLORS.text,
+      fontFamily: 'Poppins-Bold',
+      fontSize: p(14),
+      lineHeight: p(18),
+    },
+    brandName: {
+      color: COLORS.white,
+      fontFamily: 'Poppins-Bold',
+      fontSize: p(17),
+    },
     scrollContent: {
       flexGrow: 1,
       justifyContent: 'center',
-      padding: p(16),
+      paddingHorizontal: p(16),
+      paddingVertical: p(16),
     },
     formContainer: {
-      backgroundColor: '#ffffff',
-      borderRadius: p(32),
-      padding: p(24),
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 20 },
-      shadowOpacity: 0.25,
-      shadowRadius: p(30),
-      elevation: 20,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.4)',
+      backgroundColor: COLORS.white,
+      borderRadius: p(22),
+      padding: p(22),
     },
     title: {
-      fontSize: fontSizes['2xl'],
-      fontFamily: 'Montserrat-Bold',
-      color: '#019a34',
-      marginBottom: 10,
+      fontSize: p(22),
+      fontFamily: 'Poppins-Bold',
+      color: COLORS.green,
+      marginBottom: p(4),
       textAlign: 'center',
-      letterSpacing: 0.4,
     },
     subtitle: {
-      fontSize: fontSizes.xs,
+      fontSize: p(12),
       fontFamily: 'Poppins-Regular',
-      color: '#666',
+      color: COLORS.textMuted,
       textAlign: 'center',
-      marginBottom: p(16),
-      lineHeight: p(20),
-      paddingHorizontal: p(12),
+      marginBottom: p(22),
     },
     inputContainer: {
-      marginBottom: p(20),
+      marginBottom: p(14),
     },
     inputLabel: {
-      fontSize: fontSizes.xs,
+      fontSize: p(12),
       fontFamily: 'Poppins-SemiBold',
-      color: '#019a34',
-      marginBottom: p(8),
-      marginLeft: p(6),
+      color: COLORS.green,
+      marginBottom: p(6),
     },
     input: {
-      height: p(52),
-      backgroundColor: '#f8f9fa',
-      borderWidth: 2,
-      borderColor: '#e1e5e9',
-      borderRadius: p(20),
-      paddingHorizontal: p(18),
-      fontSize: fontSizes.sm,
+      height: p(46),
+      backgroundColor: '#F9FAFB',
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      borderRadius: p(10),
+      paddingHorizontal: p(14),
+      fontSize: p(13),
       fontFamily: 'Poppins-Regular',
-      color: '#333',
-      position: 'relative',
+      color: COLORS.text,
     },
     inputFocused: {
-      borderColor: '#019a34',
-      borderWidth: 2.5,
-      backgroundColor: '#fff',
-      shadowColor: '#019a34',
-      shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.2,
-      shadowRadius: 12,
-      elevation: 8,
+      borderColor: COLORS.green,
+      borderWidth: 1.5,
+      backgroundColor: COLORS.white,
     },
     inputError: {
-      borderColor: '#ff4757',
-      borderWidth: 2.5,
-      backgroundColor: '#fff5f5',
+      borderColor: COLORS.red,
+      borderWidth: 1.5,
+      backgroundColor: '#FFF5F5',
     },
     errorText: {
-      color: '#ff4757',
-      fontSize: fontSizes.xs,
+      color: COLORS.red,
+      fontSize: p(11),
       fontFamily: 'Poppins-Regular',
-      marginTop: p(6),
-      marginLeft: p(6),
+      marginTop: p(4),
     },
     passwordInputWrapper: {
       position: 'relative',
     },
     passwordInput: {
-      paddingRight: p(50),
+      paddingRight: p(44),
     },
     eyeIcon: {
       position: 'absolute',
-      right: p(18),
+      right: p(12),
       top: '50%',
-      transform: [{ translateY: -10 }],
-      padding: p(6),
+      transform: [{ translateY: -p(10) }],
+      padding: p(4),
       zIndex: 1,
-      paddingTop: p(0),
     },
     loginButton: {
-      backgroundColor: '#019a34',
-      height: p(52),
-      borderRadius: p(20),
+      backgroundColor: COLORS.green,
+      height: p(46),
+      borderRadius: p(10),
       justifyContent: 'center',
       alignItems: 'center',
-      marginTop: p(10),
-      shadowColor: '#019a34',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.35,
-      shadowRadius: 18,
-      elevation: 12,
+      marginTop: p(4),
     },
     loginButtonDisabled: {
       backgroundColor: '#7fb892',
-      shadowOpacity: 0.1,
     },
     buttonText: {
-      color: 'white',
-      fontSize: fontSizes.base,
-      fontFamily: 'Poppins-SemiBold',
-      letterSpacing: 0.6,
+      color: COLORS.white,
+      fontSize: p(14),
+      fontFamily: 'Poppins-Bold',
     },
-
     forgotPassword: {
       alignSelf: 'flex-end',
-      marginVertical: p(16),
+      marginBottom: p(14),
     },
     linkText: {
-      color: '#019a34',
-      fontFamily: 'Poppins-Medium',
-      fontSize: fontSizes.xs,
+      color: COLORS.green,
+      fontFamily: 'Poppins-SemiBold',
+      fontSize: p(12),
     },
     signupContainer: {
       flexDirection: 'row',
       justifyContent: 'center',
+      marginTop: p(16),
     },
     signupText: {
-      color: '#666',
-      fontSize: fontSizes.xs,
+      color: COLORS.textMuted,
+      fontSize: p(12),
       fontFamily: 'Poppins-Regular',
     },
     signupLink: {
-      color: '#019a34',
-      fontFamily: 'Poppins-SemiBold',
-      fontSize: fontSizes.xs,
+      color: COLORS.green,
+      fontFamily: 'Poppins-Bold',
+      fontSize: p(12),
     },
-    skipContainer: {
-      position: 'absolute',
-      right: p(16),
-      zIndex: 10,
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginVertical: p(14),
     },
-    skipButton: {
-      paddingVertical: p(8),
-      paddingHorizontal: p(16),
-      borderRadius: p(20),
-      backgroundColor: 'rgba(255, 255, 255, 0.9)',
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.5)',
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: COLORS.border,
     },
-    skipText: {
-      color: '#019a34',
-      fontFamily: 'Poppins-SemiBold',
-      fontSize: fontSizes.sm,
-      letterSpacing: 0.5,
+    dividerText: {
+      marginHorizontal: p(10),
+      fontSize: p(11),
+      color: COLORS.textLight,
+      fontFamily: 'Poppins-Regular',
     },
     skipLinkContainer: {
-      marginTop: p(16),
       alignItems: 'center',
-      paddingVertical: p(8),
+      paddingVertical: p(4),
     },
     skipLinkText: {
-      color: '#019a34',
-      fontFamily: 'Poppins-Medium',
-      fontSize: fontSizes.sm,
-      textDecorationLine: 'none',
+      color: COLORS.green,
+      fontFamily: 'Poppins-SemiBold',
+      fontSize: p(13),
+    },
+    footerTagline: {
+      textAlign: 'center',
+      color: 'rgba(255,255,255,0.85)',
+      fontFamily: 'Poppins-Regular',
+      fontSize: p(11),
+      marginTop: p(24),
     },
   });
 

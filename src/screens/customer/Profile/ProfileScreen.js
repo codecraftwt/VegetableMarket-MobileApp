@@ -3,17 +3,17 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
   Platform,
-  Alert
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
-import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal, SkeletonLoader } from '../../../components';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
+import { COLORS } from '../../../utils/theme';
+import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal, SkeletonLoader } from '../../../components';
 import { p } from '../../../utils/Responsive';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
@@ -436,214 +436,113 @@ const ProfileScreen = ({ navigation }) => {
   //   }
   // };
 
-  const ProfileHeader = () => (
-    <View style={styles.profileHeader}>
-      <View style={styles.avatarContainer}>
-        <TouchableOpacity style={styles.avatar} onPress={handleCameraPress}>
-          {profile?.profile_picture ? (
-            <Image
-              source={{ uri: `https://kisancart.in/storage/${profile.profile_picture}` }}
-              style={styles.profileImage}
-            />
-          ) : (
-            <Icon name="user" size={40} color="#019a34" />
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.cameraIconOverlay, isProcessingImage && styles.cameraIconDisabled]}
-          onPress={handleCameraPress}
-          disabled={isProcessingImage}
-        >
-          {isProcessingImage ? (
-            <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-          ) : (
-            <Icon name="camera" size={16} color="#fff" />
-          )}
-        </TouchableOpacity>
+  const MenuRow = ({ icon, title, subtitle, onPress, danger, last, right }) => (
+    <TouchableOpacity
+      style={[styles.menuRow, !last && styles.menuRowBorder]}
+      onPress={onPress}
+      activeOpacity={0.7}
+      disabled={!onPress}
+    >
+      <View style={[styles.menuIcon, danger && styles.menuIconDanger]}>
+        <Icon name={icon} size={p(16)} color={danger ? COLORS.red : COLORS.green} />
       </View>
-      <Text style={styles.userName}>{user?.name || 'Loading...'}</Text>
-      <Text style={styles.userEmail}>{user?.email || 'Loading...'}</Text>
+      <View style={styles.menuContent}>
+        <Text style={[styles.menuTitle, danger && styles.menuTitleDanger]}>{title}</Text>
+        {subtitle ? <Text style={styles.menuSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+      {right || <Icon name="chevron-right" size={p(13)} color={COLORS.textLight} />}
+    </TouchableOpacity>
+  );
+
+  const favouritesSubtitle = `${wishlistItems?.length || 0} saved item${wishlistItems?.length === 1 ? '' : 's'}`;
+  const addressSubtitle = address
+    ? [address.address_label, address.city].filter(Boolean).join(', ')
+    : 'Add a delivery address';
+
+  const ProfileHeader = () => (
+    <View style={styles.userCard}>
+      <TouchableOpacity style={styles.userAvatar} onPress={handleCameraPress} disabled={isProcessingImage}>
+        {profile?.profile_picture ? (
+          <Image
+            source={{ uri: `https://kisancart.in/storage/${profile.profile_picture}` }}
+            style={styles.userAvatarImage}
+          />
+        ) : (
+          <Icon name="user" size={p(26)} color={COLORS.green} />
+        )}
+        <View style={styles.userCameraBadge}>
+          {isProcessingImage ? (
+            <ActivityIndicator size={10} color={COLORS.white} />
+          ) : (
+            <Icon name="camera" size={p(9)} color={COLORS.white} />
+          )}
+        </View>
+      </TouchableOpacity>
+      <Text style={styles.userCardName} numberOfLines={1}>{user?.name || 'Loading...'}</Text>
+      <Text style={styles.userCardMeta} numberOfLines={1}>{user?.phone || user?.email || ''}</Text>
     </View>
   );
 
   const GuestProfileHeader = () => (
-    <View style={styles.profileHeader}>
-      <View style={styles.avatarContainer}>
-        <View style={styles.avatar}>
-          <Icon name="user-circle" size={60} color="#019a34" />
-        </View>
+    <View style={styles.userCard}>
+      <View style={styles.userAvatar}>
+        <Icon name="user" size={p(26)} color={COLORS.green} />
       </View>
-      <Text style={styles.userName}>Guest User</Text>
-      <Text style={styles.userEmail}>Login to access your profile</Text>
+      <Text style={styles.userCardName}>Guest</Text>
+      <Text style={styles.userCardMeta}>Login to access your account</Text>
+      <TouchableOpacity style={[styles.loginPill, { marginTop: p(12) }]} onPress={handleLoginPress}>
+        <Text style={styles.loginPillText}>Login</Text>
+      </TouchableOpacity>
     </View>
   );
 
   const GuestActionsSection = () => (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>My Favorites</Text>
-
-      <TouchableOpacity
-        style={styles.actionItem}
-        onPress={handleFavoritesPress}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="heart" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Favorites</Text>
-          <Text style={styles.actionSubtitle}>
-            {wishlistItems?.length > 0 
-              ? `${wishlistItems.length} saved item${wishlistItems.length !== 1 ? 's' : ''}`
-              : 'Your saved items'}
-          </Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.actionItem, styles.loginActionItem]}
-        onPress={handleLoginPress}
-      >
-        <View style={[styles.actionIcon, styles.loginIcon]}>
-          <Icon name="sign-in" size={20} color="#fff" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={[styles.actionTitle, styles.loginTitle]}>Login or Register</Text>
-          <Text style={styles.actionSubtitle}>Sign in to access all features</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#019a34" />
-      </TouchableOpacity>
-    </View>
+    <>
+      <View style={styles.menuCard}>
+        <MenuRow icon="heart" title="Your favourites" subtitle={favouritesSubtitle} onPress={handleFavoritesPress} />
+        <MenuRow icon="sign-in" title="Login or Register" subtitle="Sign in to access all features" onPress={handleLoginPress} last />
+      </View>
+      <Text style={styles.footerNote}>Kisan Cart • Made for fresh living</Text>
+    </>
   );
 
   const QuickActionsSection = () => (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
+    <>
+      <View style={styles.menuCard}>
+        <MenuRow icon="shopping-bag" title="Your orders" subtitle="View order history" onPress={handleMyOrdersPress} />
+        <MenuRow icon="heart" title="Your favourites" subtitle={favouritesSubtitle} onPress={handleFavoritesPress} />
+        <MenuRow icon="map-marker" title="Addresses" subtitle={addressSubtitle} onPress={() => navigation.navigate('AllAddresses')} />
+        <MenuRow icon="user" title="Profile details" subtitle="Name, email & phone" onPress={handleEditPress} />
+        <MenuRow icon="money" title="Your refunds" subtitle="Track refund requests" onPress={handleMyRefundsPress} last />
+      </View>
 
-      <TouchableOpacity style={styles.actionItem} onPress={handleEditPress}>
-        <View style={styles.actionIcon}>
-          <Icon name="user" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Manage Profile</Text>
-          <Text style={styles.actionSubtitle}>
-            Edit personal information & address
-          </Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
+      <View style={styles.menuCard}>
+        <MenuRow icon="life-ring" title="Help & support" subtitle="FAQs and customer care" onPress={handleHelpCenterPress} />
+        <MenuRow icon="lock" title="Change password" subtitle="Update your account password" onPress={handleChangePasswordPress} last />
+      </View>
 
-      <TouchableOpacity
-        style={styles.actionItem}
-        onPress={handleChangePasswordPress}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="lock" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Change Password</Text>
-          <Text style={styles.actionSubtitle}>
-            Update your account password
-          </Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
+      <View style={styles.menuCard}>
+        <MenuRow icon="sign-out" title="Log out" onPress={handleLogout} danger />
+        <MenuRow
+          icon="trash"
+          title={deleteProfileLoading ? 'Deleting account...' : 'Delete account'}
+          onPress={deleteProfileLoading ? undefined : handleDeleteAccount}
+          danger
+          last
+          right={deleteProfileLoading ? <ActivityIndicator size={14} color={COLORS.red} /> : undefined}
+        />
+      </View>
 
-      <TouchableOpacity style={styles.actionItem} onPress={handleMyOrdersPress}>
-        <View style={styles.actionIcon}>
-          <Icon name="shopping-bag" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>My Orders</Text>
-          <Text style={styles.actionSubtitle}>View your order history</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={handleMyRefundsPress}>
-        <View style={styles.actionIcon}>
-          <Icon name="money" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>My Refunds</Text>
-          <Text style={styles.actionSubtitle}>Track your refund requests</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.actionItem}
-        onPress={handleFavoritesPress}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="heart" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Favorites</Text>
-          <Text style={styles.actionSubtitle}>Your saved items</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.actionItem}
-        onPress={handleHelpCenterPress}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="life-ring" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Help Center</Text>
-          <Text style={styles.actionSubtitle}>Get support and help</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      {/* Delete Account Button */}
-      <TouchableOpacity
-        style={[styles.actionItem, deleteProfileLoading && styles.actionItemDisabled]}
-        onPress={handleDeleteAccount}
-        disabled={deleteProfileLoading}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="trash" size={20} color="#dc3545" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={[styles.actionTitle, styles.logoutTitle]}>
-            {deleteProfileLoading ? 'Deleting Account...' : 'Delete Account'}
-          </Text>
-          <Text style={[styles.actionSubtitle]}>
-            Delete your account
-          </Text>
-        </View>
-        {deleteProfileLoading ? (
-          <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-        ) : (
-          <Icon name="chevron-right" size={16} color="#999" />
-        )}
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.actionItem} onPress={handleLogout}>
-        <View style={[styles.actionIcon, styles.logoutIcon]}>
-          <Icon name="sign-out" size={20} color="#dc3545" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={[styles.actionTitle, styles.logoutTitle]}>Logout</Text>
-          <Text style={styles.actionSubtitle}>Sign out of your account</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-    </View>
+      <Text style={styles.footerNote}>Kisan Cart • Made for fresh living</Text>
+    </>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Profile"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Profile"
         showBackButton={false}
-        showNotification={true}
-        onNotificationPress={handleNotificationPress}
+        showNotification={false}
         navigation={navigation}
       />
 
@@ -731,40 +630,126 @@ const ProfileScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showLogoutModal}
         onClose={() => setShowLogoutModal(false)}
-        title="Confirm Logout"
-        message="Are you sure you want to logout?"
-        confirmText="Logout"
+        title="Log out?"
+        message="You will need to sign in again to continue."
+        confirmText="Log out"
         cancelText="Cancel"
         onConfirm={handleConfirmLogout}
         onCancel={() => setShowLogoutModal(false)}
-        type="warning"
+        type="danger"
+        icon="logout"
       />
 
       {/* Delete Account Confirmation Modal */}
       <ConfirmationModal
         visible={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
-        title="Delete Account"
-        message="Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently lost."
-        confirmText={deleteProfileLoading ? "Deleting..." : "Delete Account"}
+        title="Delete account?"
+        message="Your account and data will be permanently removed. This cannot be undone."
+        confirmText={deleteProfileLoading ? "Deleting…" : "Delete"}
         cancelText="Cancel"
         onConfirm={handleConfirmDelete}
         onCancel={() => setShowDeleteModal(false)}
         type="danger"
         confirmDisabled={deleteProfileLoading}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
+  },
+  // Blinkit-style account UI
+  userCard: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: p(18),
+    paddingHorizontal: p(14),
+    marginTop: p(14),
+    marginBottom: p(14),
+  },
+  userAvatar: {
+    width: p(68),
+    height: p(68),
+    borderRadius: p(34),
+    backgroundColor: COLORS.greenLight,
+    borderWidth: 1,
+    borderColor: '#D6EEDB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: p(10),
+  },
+  userAvatarImage: { width: '100%', height: '100%', borderRadius: p(34) },
+  userCameraBadge: {
+    position: 'absolute',
+    right: -p(2),
+    bottom: -p(2),
+    width: p(22),
+    height: p(22),
+    borderRadius: p(11),
+    backgroundColor: COLORS.green,
+    borderWidth: 2,
+    borderColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userCardName: { fontSize: p(18), color: COLORS.text, fontFamily: 'Poppins-Bold', textAlign: 'center' },
+  userCardMeta: { fontSize: p(12), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', textAlign: 'center', marginTop: p(2) },
+  loginPill: {
+    backgroundColor: COLORS.green,
+    borderRadius: p(8),
+    paddingHorizontal: p(16),
+    paddingVertical: p(8),
+  },
+  loginPillText: { color: COLORS.white, fontSize: p(12), fontFamily: 'Poppins-Bold' },
+  menuCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: p(14),
+    overflow: 'hidden',
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: p(12),
+    paddingVertical: p(12),
+  },
+  menuRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+  menuIcon: {
+    width: p(36),
+    height: p(36),
+    borderRadius: p(18),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(12),
+  },
+  menuIconDanger: { backgroundColor: '#FDECEE' },
+  menuContent: { flex: 1 },
+  menuTitle: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  menuTitleDanger: { color: COLORS.red },
+  menuSubtitle: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  footerNote: {
+    textAlign: 'center',
+    fontSize: p(11),
+    color: COLORS.textLight,
+    fontFamily: 'Poppins-Regular',
+    marginTop: p(6),
+    marginBottom: p(28),
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
 
   // Profile Header

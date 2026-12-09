@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Dimensions,
@@ -12,15 +10,17 @@ import {
   Platform,
   Alert,
   PermissionsAndroid,
+  ActivityIndicator,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { LineChart } from 'react-native-chart-kit';
-import CommonHeader from '../../../components/CommonHeader';
+import DualAxisChart from '../../../components/DualAxisChart';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SkeletonLoader } from '../../../components';
 import SuccessModal from '../../../components/SuccessModal';
 import ErrorModal from '../../../components/ErrorModal';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -583,84 +583,145 @@ const SalesReportScreen = ({ navigation }) => {
   };
 
   const formatDate = (dateString) => {
+    if (!dateString) return '';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
+  const formatAmount = (value) => {
+    const num = parseFloat(value) || 0;
+    return num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  };
+
+  const RANGES = [
+    { key: 'Last 7 Days', label: '7 days' },
+    { key: 'Last 30 Days', label: '30 days' },
+    { key: 'Last 90 Days', label: '90 days' },
+  ];
+
   const renderDateSelector = () => (
-    <View style={styles.topSection}>
-      <View style={styles.dateAndExportRow}>
+    <View style={styles.card}>
+      <View style={styles.rangeRow}>
+        {RANGES.map(range => {
+          const active = selectedRange === range.key;
+          return (
+            <TouchableOpacity
+              key={range.key}
+              style={[styles.rangeChip, active && styles.rangeChipActive]}
+              onPress={() => handleDateRangeSelect(range.key)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.rangeChipText, active && styles.rangeChipTextActive]}>{range.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
         <TouchableOpacity
-          style={styles.dateRangeButton}
+          style={[styles.rangeChip, selectedRange === 'Custom Range' && styles.rangeChipActive]}
           onPress={() => setShowDateModal(true)}
+          activeOpacity={0.8}
         >
-          <Icon name="calendar" size={16} color="#019a34" />
-          <Text style={styles.dateRangeText}>
-            {formatDate(startDate)} to {formatDate(endDate)}
-          </Text>
-          <Icon name="chevron-down" size={12} color="#666" />
+          <Ionicons
+            name="calendar-outline"
+            size={p(13)}
+            color={selectedRange === 'Custom Range' ? COLORS.white : COLORS.text}
+          />
+          <Text style={[styles.rangeChipText, selectedRange === 'Custom Range' && styles.rangeChipTextActive]}>Custom</Text>
         </TouchableOpacity>
+      </View>
 
-        <View style={styles.exportButtons}>
-          <TouchableOpacity
-            style={[styles.pdfButton, isExportingPDF && styles.exportButtonDisabled]}
-            onPress={handleExportPDF}
-            disabled={isExportingPDF || isExportingExcel}
-          >
-            {isExportingPDF ? (
-              <Icon name="spinner" size={16} color="#dc3545" />
-            ) : (
-              <Icon name="file-pdf-o" size={16} color="#dc3545" />
-            )}
-          </TouchableOpacity>
+      <View style={styles.periodRow}>
+        <Ionicons name="time-outline" size={p(14)} color={COLORS.textMuted} />
+        <Text style={styles.periodText}>
+          {formatDate(startDate)} – {formatDate(endDate)}
+        </Text>
+      </View>
 
-          <TouchableOpacity
-            style={[styles.excelButton, isExportingExcel && styles.exportButtonDisabled]}
-            onPress={handleExportExcel}
-            disabled={isExportingPDF || isExportingExcel}
-          >
-            {isExportingExcel ? (
-              <Icon name="spinner" size={16} color="#fff" />
-            ) : (
-              <Icon name="file-excel-o" size={16} color="#fff" />
-            )}
-          </TouchableOpacity>
-        </View>
+      <View style={styles.exportRow}>
+        <TouchableOpacity
+          style={[styles.exportButton, (isExportingPDF || isExportingExcel) && styles.disabled]}
+          onPress={handleExportPDF}
+          disabled={isExportingPDF || isExportingExcel}
+          activeOpacity={0.8}
+        >
+          {isExportingPDF ? (
+            <ActivityIndicator size="small" color={COLORS.red} />
+          ) : (
+            <Ionicons name="document-text-outline" size={p(16)} color={COLORS.red} />
+          )}
+          <Text style={[styles.exportText, { color: COLORS.red }]}>{isExportingPDF ? 'Exporting…' : 'Export PDF'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.exportButton, (isExportingPDF || isExportingExcel) && styles.disabled]}
+          onPress={handleExportExcel}
+          disabled={isExportingPDF || isExportingExcel}
+          activeOpacity={0.8}
+        >
+          {isExportingExcel ? (
+            <ActivityIndicator size="small" color={COLORS.green} />
+          ) : (
+            <Ionicons name="grid-outline" size={p(16)} color={COLORS.green} />
+          )}
+          <Text style={[styles.exportText, { color: COLORS.green }]}>{isExportingExcel ? 'Exporting…' : 'Export Excel'}</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
 
   const renderStatsCards = () => {
-    const totalOrders = salesReport?.total_orders || 0;
-    const totalRevenue = salesReport?.total_revenue || 0;
+    const totalOrders = Number(salesReport?.total_orders) || 0;
+    const totalRevenue = parseFloat(salesReport?.total_revenue) || 0;
+    const avgOrder = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
     return (
-      <View style={styles.statsContainer}>
-        <View style={styles.statCard}>
-          <View style={styles.statIcon}>
-            <Icon name="shopping-cart" size={20} color="#019a34" />
+      <View style={styles.card}>
+        <View style={styles.summaryTop}>
+          <View style={styles.summaryIcon}>
+            <Ionicons name="wallet-outline" size={p(18)} color={COLORS.green} />
           </View>
-          <Text style={styles.statValue}>{totalOrders}</Text>
-          <Text style={styles.statLabel}>Total Orders</Text>
+          <Text style={styles.summaryLabel}>Total revenue</Text>
+          <Text style={styles.periodBadge}>{RANGES.find(r => r.key === selectedRange)?.label || 'Custom'}</Text>
         </View>
+        <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
+          ₹{formatAmount(totalRevenue)}
+        </Text>
 
-        <View style={styles.statCard}>
-          <View style={styles.statIcon}>
-            <Icon name="rupee" size={20} color="#019a34" />
+        <View style={styles.summaryStats}>
+          <View style={styles.summaryStat}>
+            <View style={[styles.summaryStatIcon, { backgroundColor: '#FFF6E5' }]}>
+              <Ionicons name="receipt-outline" size={p(15)} color="#D9822B" />
+            </View>
+            <View>
+              <Text style={styles.summaryStatValue}>{totalOrders}</Text>
+              <Text style={styles.summaryStatLabel}>Orders</Text>
+            </View>
           </View>
-          <Text style={styles.statValue}>₹{totalRevenue}</Text>
-          <Text style={styles.statLabel}>Total Revenue</Text>
+          <View style={styles.summaryStat}>
+            <View style={[styles.summaryStatIcon, { backgroundColor: '#E3F2FD' }]}>
+              <Ionicons name="trending-up-outline" size={p(15)} color="#1565C0" />
+            </View>
+            <View>
+              <Text style={styles.summaryStatValue}>₹{formatAmount(avgOrder.toFixed(0))}</Text>
+              <Text style={styles.summaryStatLabel}>Avg. per order</Text>
+            </View>
+          </View>
         </View>
       </View>
     );
   };
 
+  const CardHeader = ({ icon, title, subtitle }) => (
+    <View style={styles.cardHeader}>
+      <View style={styles.cardIcon}>
+        <Ionicons name={icon} size={p(16)} color={COLORS.green} />
+      </View>
+      <View style={styles.flex1}>
+        <Text style={styles.cardTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.cardSubtitle}>{subtitle}</Text> : null}
+      </View>
+    </View>
+  );
+
   const renderChart = () => {
-    // Check if we have data and if it's not all zeros
     const hasData = salesReport?.daily_revenue && salesReport?.daily_orders;
     const hasNonZeroData = hasData && (
       Object.values(salesReport.daily_revenue).some(val => Number(val) > 0) ||
@@ -669,251 +730,150 @@ const SalesReportScreen = ({ navigation }) => {
 
     if (!hasData || !hasNonZeroData) {
       return (
-        <View style={styles.chartContainer}>
-          <Text style={styles.chartTitle}>Sales Trend</Text>
+        <View style={styles.card}>
+          <CardHeader icon="analytics-outline" title="Sales trend" />
           <View style={styles.noDataContainer}>
-            <Icon name="bar-chart" size={p(60)} color="#ccc" />
-            <Text style={styles.noDataText}>No sales data available for the selected period</Text>
+            <View style={styles.noDataIcon}>
+              <Ionicons name="bar-chart-outline" size={p(30)} color={COLORS.textLight} />
+            </View>
+            <Text style={styles.noDataText}>No sales in this period</Text>
+            <Text style={styles.noDataSubtext}>Try a longer date range</Text>
           </View>
         </View>
       );
     }
 
-    const revenueData = Object.entries(salesReport.daily_revenue);
-    const ordersData = Object.entries(salesReport.daily_orders);
+    // Align both series by date (sorted), not by array position
+    const allDates = Array.from(
+      new Set([...Object.keys(salesReport.daily_revenue), ...Object.keys(salesReport.daily_orders)]),
+    ).sort();
 
-    const labels = revenueData.map(([date]) => {
+    // Like the web report: skip the empty days before the first sale,
+    // keeping one zero day before it so the line rises from the baseline
+    const firstActive = allDates.findIndex(
+      (d) => Number(salesReport.daily_revenue[d]) > 0 || Number(salesReport.daily_orders[d]) > 0,
+    );
+    const dates = allDates.slice(Math.max(0, firstActive - 1));
+
+    const labels = dates.map((date) => {
       const d = new Date(date);
-      return `${d.getMonth() + 1}/${d.getDate()}`;
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     });
-
-    const revenueValues = revenueData.map(([, value]) => Number(value) || 0);
-    const orderValues = ordersData.map(([, value]) => Number(value) || 0);
-
-    const chartData = {
-      labels: labels,
-      datasets: [
-        {
-          data: revenueValues,
-          color: (opacity = 1) => `rgba(1, 154, 52, ${opacity})`, // Green color
-          strokeWidth: 3,
-        },
-        {
-          data: orderValues,
-          color: (opacity = 1) => `rgba(40, 167, 69, ${opacity})`, // Light green color
-          strokeWidth: 3,
-        },
-      ],
-    };
-
-    const chartConfig = {
-      backgroundColor: '#ffffff',
-      backgroundGradientFrom: '#ffffff',
-      backgroundGradientTo: '#ffffff',
-      decimalPlaces: 0,
-      color: (opacity = 1) => `rgba(1, 154, 52, ${opacity})`,
-      labelColor: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
-      style: {
-        borderRadius: 16,
-      },
-      propsForDots: {
-        r: '4',
-        strokeWidth: '2',
-        stroke: '#019a34',
-      },
-    };
-
-    // Calculate chart width based on number of data points
-    const minWidth = Dimensions.get('window').width - 80;
-    const dataPoints = labels.length;
-    const chartWidth = Math.max(minWidth, dataPoints * 60);
+    const revenueValues = dates.map((d) => Number(salesReport.daily_revenue[d]) || 0);
+    const orderValues = dates.map((d) => Number(salesReport.daily_orders[d]) || 0);
 
     return (
-      <View style={styles.chartContainer}>
-        <Text style={styles.chartTitle}>Sales Trend</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={true}
-          contentContainerStyle={styles.chartScrollContainer}
-          style={styles.chartScrollView}
-        >
-          <LineChart
-            data={chartData}
-            width={chartWidth}
-            height={220}
-            chartConfig={chartConfig}
-            bezier
-            style={styles.chart}
-            withInnerLines={false}
-            withOuterLines={true}
-            withVerticalLines={true}
-            withHorizontalLines={true}
-            withDots={true}
-            withShadow={false}
-            withScrollableDot={false}
-          />
-        </ScrollView>
-        <View style={styles.chartLegend}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendColor, { backgroundColor: '#019a34' }]} />
-            <Text style={styles.legendText}>Revenue (₹)</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendColor, { backgroundColor: '#28a745' }]} />
-            <Text style={styles.legendText}>Orders</Text>
-          </View>
-        </View>
-        {dataPoints > 5 && (
-          <Text style={styles.scrollHint}>
-            ← Swipe horizontally to view all dates →
-          </Text>
-        )}
+      <View style={styles.card}>
+        <CardHeader
+          icon="analytics-outline"
+          title="Sales trend"
+          subtitle="Revenue and orders per day"
+        />
+        <DualAxisChart
+          labels={labels}
+          left={{ label: 'Revenue (₹)', color: COLORS.green, values: revenueValues, prefix: '₹' }}
+          right={{ label: 'Orders', color: '#D9822B', values: orderValues }}
+        />
       </View>
     );
   };
 
   const renderTopVegetables = () => {
-    const hasVegetableData = salesReport?.top_vegetables && salesReport.top_vegetables.length > 0;
+    const items = salesReport?.top_vegetables || [];
+    const maxEarnings = Math.max(...items.map(v => parseFloat(v.total_earnings) || 0), 1);
 
     return (
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Icon name="star" size={20} color="#019a34" />
-          <Text style={styles.sectionTitle}>Top Vegetables Sold</Text>
-        </View>
-
-        {hasVegetableData ? (
-          <>
-            <View style={styles.tableHeader}>
-              <Text style={styles.tableHeaderText}>Vegetable</Text>
-              <Text style={styles.tableHeaderText}>Quantity Sold</Text>
-              <Text style={styles.tableHeaderText}>Total Earnings</Text>
-            </View>
-
-            {salesReport.top_vegetables.map((vegetable, index) => (
-              <View key={index} style={styles.tableRow}>
-                <Text style={styles.vegetableName}>{vegetable.name}</Text>
-                <Text style={styles.vegetableQuantity}>
-                  {vegetable.total_quantity} {vegetable.unit_type}
-                </Text>
-                <Text style={styles.vegetableEarnings}>₹{vegetable.total_earnings}</Text>
+      <View style={styles.card}>
+        <CardHeader icon="trophy-outline" title="Top vegetables" subtitle={items.length ? 'By earnings in this period' : undefined} />
+        {items.length > 0 ? (
+          items.map((vegetable, index) => {
+            const earnings = parseFloat(vegetable.total_earnings) || 0;
+            return (
+              <View key={index} style={[styles.vegRow, index > 0 && styles.vegRowBorder]}>
+                <View style={[styles.rankBadge, index === 0 && styles.rankBadgeFirst]}>
+                  <Text style={[styles.rankText, index === 0 && styles.rankTextFirst]}>{index + 1}</Text>
+                </View>
+                <View style={styles.flex1}>
+                  <View style={styles.vegTop}>
+                    <Text style={styles.vegetableName} numberOfLines={1}>{vegetable.name}</Text>
+                    <Text style={styles.vegetableEarnings}>₹{formatAmount(earnings)}</Text>
+                  </View>
+                  <Text style={styles.vegetableQuantity}>
+                    {vegetable.total_quantity} {vegetable.unit_type} sold
+                  </Text>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${Math.max(4, (earnings / maxEarnings) * 100)}%` }]} />
+                  </View>
+                </View>
               </View>
-            ))}
-          </>
+            );
+          })
         ) : (
           <View style={styles.noDataContainer}>
-            <Icon name="leaf" size={p(40)} color="#ccc" />
-            <Text style={styles.noDataText}>No vegetable sales data available</Text>
+            <View style={styles.noDataIcon}>
+              <Ionicons name="leaf-outline" size={p(28)} color={COLORS.textLight} />
+            </View>
+            <Text style={styles.noDataText}>No vegetables sold yet</Text>
           </View>
         )}
       </View>
     );
   };
 
+  const formatPickerDate = (date) =>
+    date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
   const renderDateModal = () => (
-    <Modal
-      visible={showDateModal}
-      transparent={true}
-      animationType="fade"
-      onRequestClose={() => setShowDateModal(false)}
-    >
+    <Modal visible={showDateModal} transparent animationType="slide" onRequestClose={() => setShowDateModal(false)}>
       <View style={styles.modalOverlay}>
-        <View style={styles.dateModalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Select Date Range</Text>
-            <TouchableOpacity onPress={() => setShowDateModal(false)}>
-              <Icon name="times" size={20} color="#666" />
+        <TouchableOpacity style={styles.flex1} activeOpacity={1} onPress={() => setShowDateModal(false)} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHandle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Custom date range</Text>
+            <TouchableOpacity onPress={() => setShowDateModal(false)} hitSlop={8}>
+              <Ionicons name="close" size={p(22)} color={COLORS.textMuted} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.quickRanges}>
-            <Text style={styles.quickRangeTitle}>Quick Range</Text>
-            {['Last 7 Days', 'Last 30 Days', 'Last 90 Days'].map((range) => (
-              <TouchableOpacity
-                key={range}
-                style={[styles.quickRangeButton, selectedRange === range && styles.activeQuickRange]}
-                onPress={() => handleDateRangeSelect(range)}
-              >
-                <Text style={[styles.quickRangeText, selectedRange === range && styles.activeQuickRangeText]}>
-                  {range}
-                </Text>
+          <View style={styles.dateInputs}>
+            <View style={styles.flex1}>
+              <Text style={styles.dateInputLabel}>From</Text>
+              <TouchableOpacity style={styles.datePickerButton} onPress={() => setShowStartDatePicker(true)} activeOpacity={0.8}>
+                <Ionicons name="calendar-outline" size={p(16)} color={COLORS.green} />
+                <Text style={styles.datePickerText}>{formatPickerDate(tempStartDate)}</Text>
               </TouchableOpacity>
-            ))}
+            </View>
+            <View style={styles.flex1}>
+              <Text style={styles.dateInputLabel}>To</Text>
+              <TouchableOpacity style={styles.datePickerButton} onPress={() => setShowEndDatePicker(true)} activeOpacity={0.8}>
+                <Ionicons name="calendar-outline" size={p(16)} color={COLORS.green} />
+                <Text style={styles.datePickerText}>{formatPickerDate(tempEndDate)}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <View style={styles.customRange}>
-            <Text style={styles.customRangeTitle}>Custom Range</Text>
-            <View style={styles.dateInputs}>
-              <View style={styles.dateInputContainer}>
-                <Text style={styles.dateInputLabel}>Start Date</Text>
-                <TouchableOpacity
-                  style={styles.datePickerButton}
-                  onPress={() => setShowStartDatePicker(true)}
-                >
-                  <Icon name="calendar" size={16} color="#019a34" />
-                  <Text style={styles.datePickerText}>
-                    {tempStartDate.toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric'
-                    })}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.dateInputContainer}>
-                <Text style={styles.dateInputLabel}>End Date</Text>
-                <TouchableOpacity
-                  style={styles.datePickerButton}
-                  onPress={() => setShowEndDatePicker(true)}
-                >
-                  <Icon name="calendar" size={16} color="#019a34" />
-                  <Text style={styles.datePickerText}>
-                    {tempEndDate.toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric'
-                    })}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            <TouchableOpacity style={styles.submitButton} onPress={handleCustomDateSubmit}>
-              <Text style={styles.submitButtonText}>Apply</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity style={styles.applyButton} onPress={handleCustomDateSubmit} activeOpacity={0.85}>
+            <Text style={styles.applyButtonText}>Apply</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </Modal>
   );
 
   const renderSkeletonLoader = () => (
-    <View style={styles.skeletonContainer}>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="40%" borderRadius={p(4)} />
-        <View style={styles.skeletonStats}>
-          {[1, 2].map((index) => (
-            <View key={index} style={styles.skeletonStatCard}>
-              <SkeletonLoader height={p(40)} width={p(40)} borderRadius={p(20)} />
-              <View style={styles.skeletonStatContent}>
-                <SkeletonLoader height={p(16)} width="80%" borderRadius={p(4)} />
-                <SkeletonLoader height={p(12)} width="60%" borderRadius={p(4)} />
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(200)} width="100%" borderRadius={p(8)} />
-      </View>
-
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="50%" borderRadius={p(4)} />
+    <View style={styles.content}>
+      <SkeletonLoader height={p(110)} width="100%" borderRadius={p(16)} />
+      <SkeletonLoader height={p(130)} width="100%" borderRadius={p(18)} />
+      <SkeletonLoader height={p(260)} width="100%" borderRadius={p(16)} />
+      <View style={styles.skeletonCard}>
         {[1, 2, 3].map((index) => (
-          <View key={index} style={styles.skeletonVegetableItem}>
-            <SkeletonLoader height={p(16)} width="40%" borderRadius={p(4)} />
-            <SkeletonLoader height={p(12)} width="60%" borderRadius={p(4)} />
+          <View key={index} style={styles.skeletonRow}>
+            <SkeletonLoader height={p(28)} width={p(28)} borderRadius={p(14)} />
+            <View style={styles.skeletonLines}>
+              <SkeletonLoader height={p(14)} width="60%" borderRadius={p(4)} />
+              <SkeletonLoader height={p(8)} width="100%" borderRadius={p(4)} />
+            </View>
           </View>
         ))}
       </View>
@@ -921,10 +881,9 @@ const SalesReportScreen = ({ navigation }) => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Sales Report"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Sales Report"
         showBackButton={true}
         showNotification={true}
         onBackPress={() => navigation.goBack()}
@@ -935,7 +894,7 @@ const SalesReportScreen = ({ navigation }) => {
       {loading ? (
         renderSkeletonLoader()
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.flex1} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {renderDateSelector()}
           {renderStatsCards()}
           {renderChart()}
@@ -943,10 +902,8 @@ const SalesReportScreen = ({ navigation }) => {
         </ScrollView>
       )}
 
-      {/* Date Selection Modal */}
       {renderDateModal()}
 
-      {/* Date Pickers */}
       {showStartDatePicker && (
         <DateTimePicker
           value={tempStartDate}
@@ -992,430 +949,214 @@ const SalesReportScreen = ({ navigation }) => {
         buttonText="OK"
         onButtonPress={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    flex: 1,
-    padding: p(16),
-  },
-  topSection: {
-    marginBottom: p(24),
-  },
-  dateAndExportRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: p(8),
-  },
-  dateRangeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: p(16),
-    paddingVertical: p(12),
-    borderRadius: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-    gap: p(8),
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-    flex: 1,
-  },
-  dateRangeText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    flex: 1,
-  },
-  exportButtons: {
-    flexDirection: 'row',
-    gap: p(6),
-  },
-  refreshButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: p(16),
-    paddingVertical: p(12),
-    borderRadius: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-    gap: p(6),
-    borderWidth: 1,
-    borderColor: '#019a34',
-    flex: 1,
-  },
-  refreshButtonText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28), gap: p(14) },
+  disabled: { opacity: 0.6 },
 
-  pdfButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-    width: p(36),
-    height: p(36),
-    borderRadius: p(6),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
     borderWidth: 1,
-    borderColor: '#dc3545',
-  },
-  excelButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#28a745',
-    width: p(36),
-    height: p(36),
-    borderRadius: p(6),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  exportButtonDisabled: {
-    opacity: 0.6,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: p(16),
-    marginBottom: p(24),
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    borderColor: COLORS.border,
     padding: p(16),
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#e9ecef',
   },
-  statIcon: {
-    width: p(40),
+  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: p(12) },
+  cardIcon: {
+    width: p(32),
+    height: p(32),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(10),
+  },
+  cardTitle: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  cardSubtitle: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
+
+  // Range + export
+  rangeRow: { flexDirection: 'row', gap: p(6) },
+  rangeChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(4),
+    height: p(36),
+    borderRadius: p(10),
+    backgroundColor: COLORS.bg,
+  },
+  rangeChipActive: { backgroundColor: COLORS.green },
+  rangeChipText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  rangeChipTextActive: { color: COLORS.white },
+  periodRow: { flexDirection: 'row', alignItems: 'center', gap: p(6), marginTop: p(12) },
+  periodText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  exportRow: {
+    flexDirection: 'row',
+    gap: p(10),
+    marginTop: p(12),
+    paddingTop: p(12),
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
+  },
+  exportButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
     height: p(40),
-    borderRadius: p(20),
-    backgroundColor: '#019a3420',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: p(8),
-  },
-  statContent: {
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: p(24),
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-    marginBottom: p(2),
-  },
-  statLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  chartContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(20),
-    marginBottom: p(24),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    borderRadius: p(10),
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
   },
-  chartTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(16),
-  },
-  chart: {
-    marginVertical: p(8),
-    borderRadius: p(16),
-  },
+  exportText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold' },
 
-  chartScrollView: {
-    maxHeight: p(240),
-  },
-  chartScrollContainer: {
-    paddingRight: p(20),
-  },
-  scrollHint: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    marginTop: p(8),
-    fontStyle: 'italic',
-  },
-  chartLegend: {
-    flexDirection: 'row',
+  // Summary
+  summaryTop: { flexDirection: 'row', alignItems: 'center' },
+  summaryIcon: {
+    width: p(32),
+    height: p(32),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: p(20),
-    marginTop: p(16),
+    marginRight: p(10),
   },
-  legendItem: {
+  summaryLabel: { flex: 1, fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  periodBadge: {
+    fontSize: p(11),
+    fontFamily: 'Poppins-SemiBold',
+    color: COLORS.text,
+    backgroundColor: COLORS.yellow,
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(3),
+    overflow: 'hidden',
+  },
+  summaryValue: {
+    fontSize: p(30),
+    lineHeight: p(38),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
+    marginTop: p(10),
+  },
+  summaryStats: { flexDirection: 'row', gap: p(10), marginTop: p(14) },
+  summaryStat: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: p(6),
-  },
-  legendColor: {
-    width: p(12),
-    height: p(12),
-    borderRadius: p(2),
-  },
-  legendText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  section: {
-    backgroundColor: '#fff',
+    gap: p(10),
+    backgroundColor: COLORS.bg,
     borderRadius: p(12),
-    padding: p(20),
-    marginBottom: p(24),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: '#e9ecef',
+    padding: p(10),
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(16),
-    gap: p(8),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-  },
-  tableHeader: {
-    flexDirection: 'row',
-    paddingVertical: p(12),
-    borderBottomWidth: 2,
-    borderBottomColor: '#019a34',
-    marginBottom: p(8),
-  },
-  tableHeaderText: {
-    flex: 1,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-    textAlign: 'center',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    alignItems: 'center',
-  },
-  vegetableName: {
-    flex: 1,
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    textAlign: 'center',
-  },
-  vegetableQuantity: {
-    flex: 1,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-  },
-  vegetableEarnings: {
-    flex: 1,
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-    textAlign: 'center',
-  },
-  noDataText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    paddingVertical: p(20),
-  },
-  noDataContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: p(40),
-  },
-  // Modal styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dateModalContainer: {
-    backgroundColor: '#fff',
+  summaryStatIcon: {
+    width: p(32),
+    height: p(32),
     borderRadius: p(16),
-    width: '90%',
-    maxWidth: p(400),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: p(20),
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    justifyContent: 'center',
   },
-  modalTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
+  summaryStatValue: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  summaryStatLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Chart
+  noDataContainer: { alignItems: 'center', paddingVertical: p(24) },
+  noDataIcon: {
+    width: p(60),
+    height: p(60),
+    borderRadius: p(30),
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  quickRanges: {
-    padding: p(20),
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+  noDataText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginTop: p(10) },
+  noDataSubtext: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Top vegetables
+  vegRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: p(10) },
+  vegRowBorder: { borderTopWidth: 1, borderTopColor: '#F0F0F0' },
+  rankBadge: {
+    width: p(28),
+    height: p(28),
+    borderRadius: p(14),
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(12),
   },
-  quickRangeTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
+  rankBadgeFirst: { backgroundColor: COLORS.yellow },
+  rankText: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.textMuted },
+  rankTextFirst: { color: COLORS.text },
+  vegTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  vegetableName: { flex: 1, fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginRight: p(8) },
+  vegetableEarnings: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  vegetableQuantity: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  barTrack: { height: p(6), borderRadius: p(3), backgroundColor: COLORS.bg, marginTop: p(6), overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: p(3), backgroundColor: COLORS.green },
+
+  // Custom range sheet
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: p(22),
+    borderTopRightRadius: p(22),
+    paddingHorizontal: p(18),
+    paddingTop: p(10),
+    paddingBottom: p(24),
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: p(40),
+    height: p(4),
+    borderRadius: p(2),
+    backgroundColor: '#DDD',
     marginBottom: p(12),
   },
-  quickRangeButton: {
-    paddingVertical: p(12),
-    paddingHorizontal: p(16),
-    borderRadius: p(8),
-    marginBottom: p(8),
-  },
-  activeQuickRange: {
-    backgroundColor: '#019a34',
-  },
-  quickRangeText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-  },
-  activeQuickRangeText: {
-    color: '#fff',
-  },
-  customRange: {
-    padding: p(20),
-  },
-  customRangeTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(12),
-  },
-  dateInputs: {
-    gap: p(12),
-    marginBottom: p(16),
-  },
-  dateInputContainer: {
-    gap: p(6),
-  },
-  dateInputLabel: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#666',
-  },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: p(16) },
+  sheetTitle: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  dateInputs: { flexDirection: 'row', gap: p(12) },
+  dateInputLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted, marginBottom: p(6) },
   datePickerButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
-    padding: p(12),
     gap: p(8),
-  },
-  datePickerText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-    flex: 1,
-  },
-  submitButton: {
-    backgroundColor: '#019a34',
-    paddingVertical: p(12),
-    borderRadius: p(8),
-    alignItems: 'center',
-  },
-  submitButtonText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
-  // Skeleton styles
-  skeletonContainer: {
-    padding: p(16),
-    gap: p(16),
-  },
-  skeletonSection: {
-    backgroundColor: '#fff',
+    height: p(46),
     borderRadius: p(12),
-    padding: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: '#FAFAFA',
+    paddingHorizontal: p(12),
   },
-  skeletonStats: {
-    flexDirection: 'row',
-    gap: p(12),
-    marginTop: p(16),
-  },
-  skeletonStatCard: {
-    flex: 1,
-    flexDirection: 'row',
+  datePickerText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  applyButton: {
+    height: p(48),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    padding: p(12),
-    borderRadius: p(8),
+    justifyContent: 'center',
+    marginTop: p(20),
   },
-  skeletonStatContent: {
-    flex: 1,
-    marginLeft: p(12),
-    gap: p(8),
-  },
-  skeletonVegetableItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    gap: p(12),
-  },
+  applyButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
 
+  // Skeleton
+  skeletonCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
+    gap: p(14),
+  },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: p(12) },
+  skeletonLines: { flex: 1, gap: p(6) },
 });
 
 export default SalesReportScreen;

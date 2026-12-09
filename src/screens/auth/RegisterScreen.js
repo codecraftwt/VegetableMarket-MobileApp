@@ -1,23 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   ScrollView,
   StatusBar,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { registerUser, clearError, ROLES, resendVerificationEmail } from '../../redux/slices/authSlice';
 import { fontSizes } from '../../utils/fonts';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../utils/Responsive';
+import { COLORS } from '../../utils/theme';
+import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from '../../components/StatusBarSpacer';
 import SuccessModal from '../../components/SuccessModal';
 import ErrorModal from '../../components/ErrorModal';
 
@@ -217,42 +218,70 @@ const RegisterScreen = () => {
     setErrorMessage('');
   };
 
+  useFocusEffect(
+    useCallback(() => {
+      const applyGreen = () => {
+        setStatusBarSpacerColor(COLORS.green);
+        StatusBar.setBarStyle('light-content');
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(COLORS.green);
+        }
+      };
+
+      applyGreen();
+      const rafId = requestAnimationFrame(applyGreen);
+      const timerId = setTimeout(applyGreen, 50);
+
+      return () => {
+        cancelAnimationFrame(rafId);
+        clearTimeout(timerId);
+        setStatusBarSpacerColor(null);
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
+        }
+      };
+    }, []),
+  );
+
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#019a34" />
-      <ImageBackground
-        source={require('../../assets/vegebg1.png')}
-        style={styles.container}
-        blurRadius={0.8}
-      >
-        <View style={styles.overlay} />
-
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.green} />
+      <View style={styles.container}>
         <KeyboardAvoidingView
           style={styles.content}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
+          {/* Top Brand Header */}
+          <View style={styles.topHeader}>
+            <View style={styles.brandRow}>
+              <View style={styles.brandBadge}>
+                <Text style={styles.brandBadgeText}>K</Text>
+              </View>
+              <Text style={styles.brandName}>Kisan Cart</Text>
+            </View>
+          </View>
+
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.formContainer}>
-              <Text style={styles.title}>Register</Text>
+              <Text style={styles.title}>Create your account</Text>
               <Text style={styles.subtitle}>
-                Create your account to access the fresh vegetable marketplace
+                Join Kisan Cart for farm-fresh groceries delivered fast
               </Text>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Name</Text>
+                <Text style={styles.inputLabel}>Full name</Text>
                 <TextInput
                   style={[
                     styles.input,
                     isFocused.name && styles.inputFocused,
                     errors.name && styles.inputError,
-                    //  { paddingTop: 4 },
                   ]}
                   placeholder="Enter your full name"
-                  placeholderTextColor="#888"
+                  placeholderTextColor={COLORS.textLight}
                   value={formData.name}
                   onChangeText={(text) => handleInputChange('name', text)}
                   onFocus={() => handleFocus('name')}
@@ -260,9 +289,6 @@ const RegisterScreen = () => {
                   autoCapitalize="words"
                   autoCorrect={false}
                   editable={!loading}
-                  // returnKeyType="next"
-                  // maxLength={50}
-                  // textAlignVertical="center"
                 />
                 {errors.name && (
                   <Text style={styles.errorText}>{errors.name}</Text>
@@ -270,16 +296,15 @@ const RegisterScreen = () => {
               </View>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Email Address</Text>
+                <Text style={styles.inputLabel}>Email address</Text>
                 <TextInput
                   style={[
                     styles.input,
                     isFocused.email && styles.inputFocused,
                     errors.email && styles.inputError,
-                    // { paddingTop: 4 },
                   ]}
                   placeholder="Enter your email"
-                  placeholderTextColor="#888"
+                  placeholderTextColor={COLORS.textLight}
                   value={formData.email}
                   onChangeText={(text) => handleInputChange('email', text)}
                   onFocus={() => handleFocus('email')}
@@ -288,9 +313,6 @@ const RegisterScreen = () => {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
-                  // returnKeyType="next"
-                  // maxLength={100}
-                  // textAlignVertical="center"
                 />
                 {errors.email && (
                   <Text style={styles.errorText}>{errors.email}</Text>
@@ -298,25 +320,22 @@ const RegisterScreen = () => {
               </View>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Phone</Text>
+                <Text style={styles.inputLabel}>Phone number</Text>
                 <TextInput
                   style={[
                     styles.input,
                     isFocused.phone && styles.inputFocused,
                     errors.phone && styles.inputError,
-                    // { paddingTop: 4 },
                   ]}
                   placeholder="Enter your phone number"
-                  placeholderTextColor="#888"
+                  placeholderTextColor={COLORS.textLight}
                   value={formData.phone}
                   onChangeText={(text) => handleInputChange('phone', text)}
                   onFocus={() => handleFocus('phone')}
                   onBlur={() => handleBlur('phone')}
                   keyboardType="phone-pad"
                   editable={!loading}
-                  // returnKeyType="next"
                   maxLength={10}
-                  // textAlignVertical="center"
                 />
                 {errors.phone && (
                   <Text style={styles.errorText}>{errors.phone}</Text>
@@ -324,7 +343,7 @@ const RegisterScreen = () => {
               </View>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Register As</Text>
+                <Text style={styles.inputLabel}>Register as</Text>
                 <TouchableOpacity
                   style={[
                     styles.input,
@@ -339,12 +358,12 @@ const RegisterScreen = () => {
                     styles.roleText,
                     !formData.role && styles.placeholderText
                   ]}>
-                    {formData.role || '-- Select Role --'}
+                    {formData.role || 'Select your role'}
                   </Text>
                   <Icon
                     name={showRoleDropdown ? 'chevron-up' : 'chevron-down'}
-                    size={16}
-                    color="#666"
+                    size={14}
+                    color={COLORS.textMuted}
                   />
                 </TouchableOpacity>
                 {showRoleDropdown && (
@@ -375,19 +394,15 @@ const RegisterScreen = () => {
                       styles.passwordInput,
                       isFocused.password && styles.inputFocused,
                       errors.password && styles.inputError,
-                      //  { alignSelf:'center' },
                     ]}
                     placeholder="Enter your password"
-                    placeholderTextColor="#888"
+                    placeholderTextColor={COLORS.textLight}
                     value={formData.password}
                     onChangeText={(text) => handleInputChange('password', text)}
                     onFocus={() => handleFocus('password')}
                     onBlur={() => handleBlur('password')}
                     secureTextEntry={!showPassword}
                     editable={!loading}
-                    // returnKeyType="next"
-                    // maxLength={50}
-                    // textAlignVertical="center"
                   />
                   <TouchableOpacity
                     style={styles.eyeIcon}
@@ -396,8 +411,8 @@ const RegisterScreen = () => {
                   >
                     <Icon
                       name={showPassword ? 'eye-slash' : 'eye'}
-                      size={20}
-                      color="#666"
+                      size={18}
+                      color={COLORS.textMuted}
                     />
                   </TouchableOpacity>
                 </View>
@@ -408,7 +423,7 @@ const RegisterScreen = () => {
 
               {formData.password.length >= 5 && (
                 <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Confirm Password</Text>
+                  <Text style={styles.inputLabel}>Confirm password</Text>
                   <View style={styles.passwordInputWrapper}>
                     <TextInput
                       style={[
@@ -418,7 +433,7 @@ const RegisterScreen = () => {
                         errors.confirmPassword && styles.inputError,
                       ]}
                       placeholder="Confirm your password"
-                      placeholderTextColor="#888"
+                      placeholderTextColor={COLORS.textLight}
                       value={formData.confirmPassword}
                       onChangeText={(text) => handleInputChange('confirmPassword', text)}
                       onFocus={() => handleFocus('confirmPassword')}
@@ -436,8 +451,8 @@ const RegisterScreen = () => {
                     >
                       <Icon
                         name={showConfirmPassword ? 'eye-slash' : 'eye'}
-                        size={20}
-                        color="#666"
+                        size={18}
+                        color={COLORS.textMuted}
                       />
                     </TouchableOpacity>
                   </View>
@@ -457,9 +472,9 @@ const RegisterScreen = () => {
                 disabled={loading}
               >
                 {loading ? (
-                  <ActivityIndicator color="white" size="small" />
+                  <ActivityIndicator color={COLORS.white} size="small" />
                 ) : (
-                  <Text style={styles.buttonText}>Register</Text>
+                  <Text style={styles.buttonText}>Create account</Text>
                 )}
               </TouchableOpacity>
 
@@ -469,13 +484,17 @@ const RegisterScreen = () => {
                   activeOpacity={0.7}
                   onPress={() => navigation.navigate('Login')}
                 >
-                  <Text style={styles.loginLink}> Sign In</Text>
+                  <Text style={styles.loginLink}> Sign in</Text>
                 </TouchableOpacity>
               </View>
             </View>
+
+            <Text style={styles.footerTagline}>
+              Fresh groceries. Fair prices. Fast delivery.
+            </Text>
           </ScrollView>
         </KeyboardAvoidingView>
-      </ImageBackground>
+      </View>
 
       {/* Success Modal */}
       <SuccessModal
@@ -503,92 +522,104 @@ const RegisterScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
   },
   content: {
     flex: 1,
   },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: p(16),
+    paddingTop: p(10),
+    paddingBottom: p(4),
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandBadge: {
+    width: p(26),
+    height: p(26),
+    borderRadius: p(6),
+    backgroundColor: COLORS.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(8),
+  },
+  brandBadgeText: {
+    color: COLORS.text,
+    fontFamily: 'Poppins-Bold',
+    fontSize: p(14),
+    lineHeight: p(18),
+  },
+  brandName: {
+    color: COLORS.white,
+    fontFamily: 'Poppins-Bold',
+    fontSize: p(17),
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: p(16),
+    paddingHorizontal: p(16),
+    paddingVertical: p(14),
   },
   formContainer: {
-    backgroundColor: 'rgba(255, 255, 255, 0.97)',
-    borderRadius: p(24),
-    padding: p(20),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 20 },
-    shadowOpacity: 0.25,
-    shadowRadius: p(30),
-    elevation: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.4)',
+    backgroundColor: COLORS.white,
+    borderRadius: p(22),
+    padding: p(22),
   },
   title: {
-    fontSize: fontSizes['2xl'],
-    fontFamily: 'Montserrat-Bold',
-    color: '#019a34',
-    marginBottom: 10,
+    fontSize: p(22),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.green,
+    marginBottom: p(4),
     textAlign: 'center',
-    letterSpacing: 0.4,
   },
   subtitle: {
-    fontSize: fontSizes.xs,
+    fontSize: p(12),
     fontFamily: 'Poppins-Regular',
-    color: '#666',
+    color: COLORS.textMuted,
     textAlign: 'center',
-    marginBottom: p(16),
+    marginBottom: p(20),
     lineHeight: p(18),
-    paddingHorizontal: p(8),
   },
   inputContainer: {
     marginBottom: p(14),
   },
   inputLabel: {
-    fontSize: fontSizes.xs,
+    fontSize: p(12),
     fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-    marginBottom: p(5),
-    marginLeft: p(4),
+    color: COLORS.green,
+    marginBottom: p(6),
   },
   input: {
-    height: p(51),
-    backgroundColor: '#f8f9fa',
-    borderWidth: 2,
-    borderColor: '#e1e5e9',
-    borderRadius: p(14),
-    paddingHorizontal: p(16),
-    fontSize: fontSizes.sm,
+    height: p(46),
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(10),
+    paddingHorizontal: p(14),
+    fontSize: p(13),
     fontFamily: 'Poppins-Regular',
-    color: '#333',
-    position: 'relative',
-    // textAlignVertical: 'center',
+    color: COLORS.text,
   },
   inputFocused: {
-    borderColor: '#019a34',
-    borderWidth: 2.5,
-    backgroundColor: '#fff',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: p(12),
-    elevation: 8,
+    borderColor: COLORS.green,
+    borderWidth: 1.5,
+    backgroundColor: COLORS.white,
   },
   inputError: {
-    borderColor: '#ff4757',
-    borderWidth: 2.5,
-    backgroundColor: '#fff5f5',
+    borderColor: COLORS.red,
+    borderWidth: 1.5,
+    backgroundColor: '#FFF5F5',
   },
   errorText: {
-    color: '#ff4757',
-    fontSize: fontSizes.xs,
+    color: COLORS.red,
+    fontSize: p(11),
     fontFamily: 'Poppins-Regular',
     marginTop: p(4),
-    marginLeft: p(4),
   },
   roleInput: {
     flexDirection: 'row',
@@ -596,73 +627,62 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   roleText: {
-    fontSize: fontSizes.sm,
+    fontSize: p(13),
     fontFamily: 'Poppins-Regular',
-    color: '#333',
+    color: COLORS.text,
     flex: 1,
   },
   placeholderText: {
-    color: '#888',
+    color: COLORS.textLight,
   },
   dropdown: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.white,
     borderRadius: p(10),
-    marginTop: p(3),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: p(8),
-    elevation: 4,
+    marginTop: p(4),
+    borderWidth: 1,
+    borderColor: COLORS.border,
     zIndex: 1000,
   },
   dropdownItem: {
-    paddingVertical: p(8),
-    paddingHorizontal: p(16),
+    paddingVertical: p(10),
+    paddingHorizontal: p(14),
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#F0F0F0',
   },
   dropdownItemText: {
-    fontSize: fontSizes.sm,
+    fontSize: p(13),
     fontFamily: 'Poppins-Regular',
-    color: '#333',
+    color: COLORS.text,
   },
   passwordInputWrapper: {
     position: 'relative',
   },
   passwordInput: {
-    paddingRight: p(48),
+    paddingRight: p(44),
   },
   eyeIcon: {
     position: 'absolute',
-    right: p(16),
+    right: p(12),
     top: '50%',
     transform: [{ translateY: -p(10) }],
-    padding: p(6),
-    paddingTop: p(0),
+    padding: p(4),
     zIndex: 1,
   },
   registerButton: {
-    backgroundColor: '#019a34',
-    height: p(48),
-    borderRadius: p(14),
+    backgroundColor: COLORS.green,
+    height: p(46),
+    borderRadius: p(10),
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: p(6),
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: p(16),
-    elevation: 12,
   },
   registerButtonDisabled: {
     backgroundColor: '#7fb892',
-    shadowOpacity: 0.1,
   },
   buttonText: {
-    color: 'white',
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    letterSpacing: 0.6,
+    color: COLORS.white,
+    fontSize: p(14),
+    fontFamily: 'Poppins-Bold',
   },
   loginContainer: {
     flexDirection: 'row',
@@ -670,14 +690,21 @@ const styles = StyleSheet.create({
     marginTop: p(16),
   },
   loginText: {
-    color: '#666',
-    fontSize: fontSizes.xs,
+    color: COLORS.textMuted,
+    fontSize: p(12),
     fontFamily: 'Poppins-Regular',
   },
   loginLink: {
-    color: '#019a34',
-    fontFamily: 'Poppins-SemiBold',
-    fontSize: fontSizes.xs,
+    color: COLORS.green,
+    fontFamily: 'Poppins-Bold',
+    fontSize: p(12),
+  },
+  footerTagline: {
+    textAlign: 'center',
+    color: 'rgba(255,255,255,0.85)',
+    fontFamily: 'Poppins-Regular',
+    fontSize: p(11),
+    marginTop: p(20),
   },
 });
 

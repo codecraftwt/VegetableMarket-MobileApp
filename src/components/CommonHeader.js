@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: fontSizes.lg,
     letterSpacing: 0.3,
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
   },
   rightContainer: {
     width: p(32),

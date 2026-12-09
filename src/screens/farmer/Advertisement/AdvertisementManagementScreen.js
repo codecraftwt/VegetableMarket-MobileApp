@@ -3,18 +3,18 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
   RefreshControl,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import SkeletonLoader from '../../../components/SkeletonLoader';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { 
   fetchAdvertisements, 
@@ -63,7 +63,7 @@ const AdvertisementManagementScreen = ({ navigation }) => {
   }, [error, dispatch]);
 
   const handleNotificationPress = () => {
-    console.log('Advertisement Management notification pressed');
+    navigation.navigate('Notification');
   };
 
   const handleBackPress = () => {
@@ -104,185 +104,156 @@ const AdvertisementManagementScreen = ({ navigation }) => {
   };
 
   const formatDate = (dateString) => {
+    if (!dateString) return '—';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    if (isNaN(date.getTime())) return String(dateString);
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  const getStatusColor = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'pending':
-        return '#FF9800';
-      case 'approved':
-        return '#4CAF50';
-      case 'rejected':
-        return '#F44336';
-      case 'active':
-        return '#2196F3';
-      case 'expired':
-        return '#9E9E9E';
-      default:
-        return '#FF9800';
-    }
+  // Soft status pill: [text, background, icon]
+  const STATUS = {
+    pending: ['#B7791F', '#FFF6E5', 'time-outline'],
+    approved: [COLORS.green, COLORS.greenLight, 'checkmark-circle-outline'],
+    active: ['#1565C0', '#E3F2FD', 'play-circle-outline'],
+    rejected: [COLORS.red, '#FDECEE', 'close-circle-outline'],
+    expired: [COLORS.textMuted, '#EFEFEF', 'stop-circle-outline'],
+  };
+  const getStatus = (status) => STATUS[(status || 'pending').toLowerCase()] || STATUS.pending;
+  const prettyStatus = (status) => {
+    const s = status || 'pending';
+    return s.charAt(0).toUpperCase() + s.slice(1);
   };
 
-  const getStatusIcon = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'pending':
-        return 'clock-o';
-      case 'approved':
-        return 'check-circle';
-      case 'rejected':
-        return 'times-circle';
-      case 'active':
-        return 'play-circle';
-      case 'expired':
-        return 'stop-circle';
-      default:
-        return 'clock-o';
-    }
+  const StatusPill = ({ status, floating }) => {
+    const [color, bg, icon] = getStatus(status);
+    return (
+      <View style={[styles.statusPill, { backgroundColor: bg }, floating && styles.statusPillFloating]}>
+        <Ionicons name={icon} size={p(12)} color={color} />
+        <Text style={[styles.statusText, { color }]}>{prettyStatus(status)}</Text>
+      </View>
+    );
   };
 
-  const AdvertisementCard = ({ advertisement }) => (
-    <View style={styles.advertisementCard}>
-      <View style={styles.cardHeader}>
-        <View style={styles.titleContainer}>
-          <Text style={styles.advertisementTitle} numberOfLines={2}>
-            {advertisement.title}
-          </Text>
-          <Text style={styles.advertisementId}>#{advertisement.id}</Text>
-        </View>
-        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(advertisement.status) + '15' }]}>
-          <Icon 
-            name={getStatusIcon(advertisement.status)} 
-            size={12} 
-            color={getStatusColor(advertisement.status)} 
-            style={styles.statusIcon}
+  const renderAdvertisementCard = (advertisement) => (
+    <View key={advertisement.id} style={styles.adCard}>
+      {advertisement.image ? (
+        <View>
+          <Image
+            source={{ uri: `https://kisancart.in/storage/${advertisement.image}` }}
+            style={styles.adImage}
+            resizeMode="cover"
           />
-          <Text style={[styles.statusText, { color: getStatusColor(advertisement.status) }]}>
-            {advertisement.status?.toUpperCase() || 'PENDING'}
+          <View style={styles.imageOverlayRow}>
+            <StatusPill status={advertisement.status} floating />
+            <Text style={styles.idBadge}>#{advertisement.id}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={styles.adBody}>
+        {!advertisement.image && (
+          <View style={styles.inlineStatusRow}>
+            <StatusPill status={advertisement.status} />
+            <Text style={styles.idText}>#{advertisement.id}</Text>
+          </View>
+        )}
+
+        <Text style={styles.adTitle} numberOfLines={2}>{advertisement.title}</Text>
+        {advertisement.message ? (
+          <Text style={styles.adMessage} numberOfLines={3}>{advertisement.message}</Text>
+        ) : null}
+
+        <View style={styles.dateRow}>
+          <Ionicons name="calendar-outline" size={p(14)} color={COLORS.green} />
+          <Text style={styles.dateText}>
+            {formatDate(advertisement.from)}  →  {formatDate(advertisement.to)}
           </Text>
         </View>
-      </View>
 
-      <Text style={styles.advertisementMessage} numberOfLines={3}>
-        {advertisement.message}
-      </Text>
+        {advertisement.rejection_reason ? (
+          <View style={styles.rejectionBox}>
+            <Ionicons name="information-circle-outline" size={p(16)} color={COLORS.red} />
+            <Text style={styles.rejectionText}>
+              <Text style={styles.rejectionLabel}>Rejected: </Text>
+              {advertisement.rejection_reason}
+            </Text>
+          </View>
+        ) : null}
 
-      {advertisement.image && (
-        <Image
-          source={{ uri: `https://kisancart.in/storage/${advertisement.image}` }}
-          style={styles.advertisementImage}
-          resizeMode="cover"
-        />
-      )}
-
-      <View style={styles.dateContainer}>
-        <View style={styles.dateItem}>
-          <Icon name="calendar" size={12} color="#666" />
-          <Text style={styles.dateLabel}>From:</Text>
-          <Text style={styles.dateText}>{formatDate(advertisement.from)}</Text>
+        <View style={styles.cardActions}>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.editButton]}
+            onPress={() => handleEditAdvertisement(advertisement)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="create-outline" size={p(16)} color={COLORS.green} />
+            <Text style={[styles.actionText, { color: COLORS.green }]}>Edit</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.deleteButton, deleting && styles.disabled]}
+            onPress={() => handleDeleteAdvertisement(advertisement)}
+            disabled={deleting}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="trash-outline" size={p(16)} color={COLORS.red} />
+            <Text style={[styles.actionText, { color: COLORS.red }]}>{deleting ? 'Deleting…' : 'Delete'}</Text>
+          </TouchableOpacity>
         </View>
-        <View style={styles.dateItem}>
-          <Icon name="calendar" size={12} color="#666" />
-          <Text style={styles.dateLabel}>To:</Text>
-          <Text style={styles.dateText}>{formatDate(advertisement.to)}</Text>
-        </View>
-      </View>
-
-      {advertisement.rejection_reason && (
-        <View style={styles.rejectionContainer}>
-          <Icon name="exclamation-triangle" size={14} color="#F44336" />
-          <Text style={styles.rejectionText}>{advertisement.rejection_reason}</Text>
-        </View>
-      )}
-
-      <View style={styles.cardActions}>
-        <TouchableOpacity 
-          style={styles.actionButton}
-          onPress={() => handleEditAdvertisement(advertisement)}
-        >
-          <Icon name="edit" size={16} color="#019a34" />
-          <Text style={styles.actionButtonText}>Edit</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={[styles.actionButton, styles.deleteButton, deleting && styles.actionButtonDisabled]}
-          onPress={() => handleDeleteAdvertisement(advertisement)}
-          disabled={deleting}
-        >
-          <Icon name="trash" size={16} color="#F44336" />
-          <Text style={[styles.actionButtonText, styles.deleteButtonText]}>
-            {deleting ? 'Deleting...' : 'Delete'}
-          </Text>
-        </TouchableOpacity>
       </View>
     </View>
   );
 
-  const EmptyState = () => (
-    <View style={styles.emptyContainer}>
-      <Icon name="bullhorn" size={64} color="#ccc" />
-      <Text style={styles.emptyTitle}>No Advertisements</Text>
-      <Text style={styles.emptySubtitle}>
-        You haven't created any advertisements yet.{'\n'}
-        Create your first advertisement to promote your products.
-      </Text>
-      <TouchableOpacity style={styles.createButton} onPress={handleCreateAdvertisement}>
-        <Icon name="plus" size={20} color="#fff" />
-        <Text style={styles.createButtonText}>Create Advertisement</Text>
+  const renderEmptyState = () => (
+    <View style={styles.centerState}>
+      <View style={styles.stateIcon}>
+        <Ionicons name="megaphone-outline" size={p(40)} color={COLORS.green} />
+      </View>
+      <Text style={styles.stateTitle}>No advertisements yet</Text>
+      <Text style={styles.stateText}>Promote your produce to more customers with your first advertisement.</Text>
+      <TouchableOpacity style={styles.primaryButton} onPress={handleCreateAdvertisement} activeOpacity={0.85}>
+        <Ionicons name="add" size={p(18)} color={COLORS.white} />
+        <Text style={styles.primaryButtonText}>Create advertisement</Text>
       </TouchableOpacity>
     </View>
   );
 
-  const LoadingSkeleton = () => (
-    <View style={styles.skeletonContainer}>
-      {[1, 2, 3].map((item) => (
-        <View key={item} style={styles.skeletonCard}>
-          <View style={styles.skeletonHeader}>
-            <View style={styles.skeletonTitle} />
-            <View style={styles.skeletonBadge} />
-          </View>
-          <View style={styles.skeletonMessage} />
-          <View style={styles.skeletonImage} />
-          <View style={styles.skeletonDates}>
-            <View style={styles.skeletonDate} />
-            <View style={styles.skeletonDate} />
-          </View>
-          <View style={styles.skeletonActions}>
-            <View style={styles.skeletonAction} />
-            <View style={styles.skeletonAction} />
+  const renderLoadingSkeleton = () => (
+    <View style={styles.content}>
+      {[1, 2].map((item) => (
+        <View key={item} style={styles.adCard}>
+          <SkeletonLoader width="100%" height={p(150)} borderRadius={0} />
+          <View style={styles.skeletonBody}>
+            <SkeletonLoader width="65%" height={p(18)} borderRadius={p(4)} />
+            <SkeletonLoader width="90%" height={p(12)} borderRadius={p(4)} />
+            <SkeletonLoader width="50%" height={p(12)} borderRadius={p(4)} />
+            <View style={styles.cardActions}>
+              <SkeletonLoader width="48%" height={p(40)} borderRadius={p(10)} />
+              <SkeletonLoader width="48%" height={p(40)} borderRadius={p(10)} />
+            </View>
           </View>
         </View>
       ))}
     </View>
   );
 
-  const ErrorState = () => (
-    <View style={styles.errorContainer}>
-      <Icon name="exclamation-triangle" size={64} color="#F44336" />
-      <Text style={styles.errorTitle}>Failed to Load Advertisements</Text>
-      <Text style={styles.errorSubtitle}>
-        {error || "Something went wrong. Please try again."}
-      </Text>
-      <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchAdvertisements())}>
-        <Icon name="refresh" size={20} color="#fff" />
-        <Text style={styles.retryButtonText}>Retry</Text>
+  const renderErrorState = () => (
+    <View style={styles.centerState}>
+      <View style={[styles.stateIcon, { backgroundColor: '#FDECEE' }]}>
+        <Ionicons name="cloud-offline-outline" size={p(40)} color={COLORS.red} />
+      </View>
+      <Text style={styles.stateTitle}>Couldn't load advertisements</Text>
+      <Text style={styles.stateText}>{error || 'Something went wrong. Please try again.'}</Text>
+      <TouchableOpacity style={styles.primaryButton} onPress={() => dispatch(fetchAdvertisements())} activeOpacity={0.85}>
+        <Ionicons name="refresh" size={p(18)} color={COLORS.white} />
+        <Text style={styles.primaryButtonText}>Retry</Text>
       </TouchableOpacity>
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      
-      <CommonHeader
-        screenName="Advertisement Management"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Advertisements"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -290,50 +261,43 @@ const AdvertisementManagementScreen = ({ navigation }) => {
         navigation={navigation}
       />
 
-      {loading ? (
-        <LoadingSkeleton />
+      {loading && !refreshing ? (
+        renderLoadingSkeleton()
       ) : error && !error.includes('FarmerAdvertisementController') ? (
-        <ErrorState />
+        renderErrorState()
       ) : advertisements.length === 0 ? (
-        <EmptyState />
+        renderEmptyState()
       ) : (
-        <ScrollView 
-          style={styles.content}
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={['#019a34']}
-              tintColor="#019a34"
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} tintColor={COLORS.green} />
           }
         >
-          <View style={styles.headerSection}>
-            <View style={styles.headerInfo}>
-              <Text style={styles.headerTitle}>Your Advertisements</Text>
-              <Text style={styles.headerSubtitle}>
-                {advertisements.length} advertisement{advertisements.length !== 1 ? 's' : ''}
-              </Text>
-            </View>
-            <TouchableOpacity style={styles.fabButton} onPress={handleCreateAdvertisement}>
-              <Icon name="plus" size={20} color="#fff" />
-            </TouchableOpacity>
+          <View style={styles.listHeader}>
+            <Text style={styles.listTitle}>Your advertisements</Text>
+            <Text style={styles.listSubtitle}>
+              {advertisements.length} advertisement{advertisements.length !== 1 ? 's' : ''}
+            </Text>
           </View>
-
-          <View style={styles.advertisementsList}>
-            {advertisements.map((advertisement) => (
-              <AdvertisementCard key={advertisement.id} advertisement={advertisement} />
-            ))}
-          </View>
+          {advertisements.map(renderAdvertisementCard)}
         </ScrollView>
+      )}
+
+      {advertisements.length > 0 && !loading && (
+        <TouchableOpacity style={styles.fab} onPress={handleCreateAdvertisement} activeOpacity={0.85}>
+          <Ionicons name="add" size={p(22)} color={COLORS.white} />
+          <Text style={styles.fabText}>New advertisement</Text>
+        </TouchableOpacity>
       )}
 
       {/* Success Modal - Only for delete operations */}
       <SuccessModal
         visible={showSuccessModal}
         onClose={() => setShowSuccessModal(false)}
-        title="Success"
+        title="Advertisement deleted"
         message={message || "Advertisement deleted successfully"}
         buttonText="OK"
       />
@@ -355,8 +319,8 @@ const AdvertisementManagementScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showDeleteConfirmationModal}
         onClose={cancelDeleteAdvertisement}
-        title="Delete Advertisement"
-        message={`Are you sure you want to delete "${advertisementToDelete?.title}"? This action cannot be undone.`}
+        title="Delete advertisement?"
+        message={`"${advertisementToDelete?.title}" will be permanently removed.`}
         confirmText="Delete"
         cancelText="Cancel"
         onConfirm={confirmDeleteAdvertisement}
@@ -364,325 +328,160 @@ const AdvertisementManagementScreen = ({ navigation }) => {
         confirmButtonStyle="destructive"
         icon="delete-alert"
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    flex: 1,
-    padding: p(16),
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(96), gap: p(14) },
+  disabled: { opacity: 0.6 },
 
-  // Header Section
-  headerSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(20),
-  },
-  headerInfo: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: fontSizes.xl,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
-  },
-  headerSubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
-  fabButton: {
-    backgroundColor: '#019a34',
-    width: p(48),
-    height: p(48),
-    borderRadius: p(24),
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
+  listHeader: { marginBottom: -p(2) },
+  listTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  listSubtitle: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
 
-  // Advertisement Card
-  advertisementsList: {
-    gap: p(16),
-  },
-  advertisementCard: {
-    backgroundColor: '#fff',
+  // Card
+  adCard: {
+    backgroundColor: COLORS.white,
     borderRadius: p(16),
-    padding: p(20),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
   },
-  cardHeader: {
+  adImage: { width: '100%', height: p(160), backgroundColor: '#EFEFEF' },
+  imageOverlayRow: {
+    position: 'absolute',
+    top: p(10),
+    left: p(10),
+    right: p(10),
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: p(12),
-  },
-  titleContainer: {
-    flex: 1,
-    marginRight: p(12),
-  },
-  advertisementTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
-  },
-  advertisementId: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
-  statusBadge: {
-    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: p(12),
-    paddingVertical: p(6),
-    borderRadius: p(20),
   },
-  statusIcon: {
-    marginRight: p(4),
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Bold',
-  },
-  advertisementMessage: {
-    fontSize: fontSizes.base,
-    color: '#333',
-    fontFamily: 'Poppins-Regular',
-    lineHeight: p(22),
-    marginBottom: p(12),
-  },
-  advertisementImage: {
-    width: '100%',
-    height: p(120),
-    borderRadius: p(12),
-    marginBottom: p(12),
-  },
-  dateContainer: {
-    marginBottom: p(12),
-  },
-  dateItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(4),
-  },
-  dateLabel: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    marginLeft: p(6),
-    marginRight: p(8),
-  },
-  dateText: {
-    fontSize: fontSizes.sm,
-    color: '#333',
+  idBadge: {
+    fontSize: p(11),
     fontFamily: 'Poppins-SemiBold',
+    color: COLORS.white,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: p(20),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
+    overflow: 'hidden',
   },
-  rejectionContainer: {
+  adBody: { padding: p(14) },
+  inlineStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: p(8) },
+  idText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.textLight },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: p(4),
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
+  },
+  statusPillFloating: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+  adTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  adMessage: { fontSize: p(13), lineHeight: p(19), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(4) },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(8),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
+    paddingHorizontal: p(10),
+    paddingVertical: p(8),
+    marginTop: p(12),
+  },
+  dateText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  rejectionBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#ffebee',
-    padding: p(12),
-    borderRadius: p(8),
-    marginBottom: p(12),
+    gap: p(6),
+    backgroundColor: '#FDECEE',
+    borderRadius: p(10),
+    padding: p(10),
+    marginTop: p(10),
   },
-  rejectionText: {
-    fontSize: fontSizes.sm,
-    color: '#F44336',
-    fontFamily: 'Poppins-Regular',
-    marginLeft: p(8),
-    flex: 1,
-  },
-  cardActions: {
-    flexDirection: 'row',
-    gap: p(12),
-  },
+  rejectionLabel: { fontFamily: 'Poppins-SemiBold', color: COLORS.red },
+  rejectionText: { flex: 1, fontSize: p(12), fontFamily: 'Poppins-Regular', color: '#8E1C24' },
+  cardActions: { flexDirection: 'row', gap: p(10), marginTop: p(14) },
   actionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(10),
-    paddingHorizontal: p(16),
-    borderRadius: p(8),
+    gap: p(6),
+    height: p(40),
+    borderRadius: p(10),
     borderWidth: 1,
-    borderColor: '#019a34',
-    backgroundColor: '#f0f8f0',
   },
-  actionButtonText: {
-    fontSize: fontSizes.sm,
-    color: '#019a34',
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(6),
-  },
-  deleteButton: {
-    borderColor: '#F44336',
-    backgroundColor: '#ffebee',
-  },
-  deleteButtonText: {
-    color: '#F44336',
-  },
-  actionButtonDisabled: {
-    opacity: 0.6,
-  },
+  editButton: { borderColor: '#CDEBD2', backgroundColor: '#F7FFF8' },
+  deleteButton: { borderColor: '#F3B8BE', backgroundColor: '#FFF7F8' },
+  actionText: { fontSize: p(13), fontFamily: 'Poppins-Bold' },
 
-  // Empty State
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  // Empty / error
+  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(32) },
+  stateIcon: {
+    width: p(92),
+    height: p(92),
+    borderRadius: p(46),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    padding: p(40),
+    justifyContent: 'center',
   },
-  emptyTitle: {
-    fontSize: fontSizes.xl,
-    color: '#333',
-    fontFamily: 'Poppins-Bold',
-    marginTop: p(16),
-    marginBottom: p(8),
-  },
-  emptySubtitle: {
-    fontSize: fontSizes.base,
-    color: '#666',
+  stateTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(16), textAlign: 'center' },
+  stateText: {
+    fontSize: p(13),
+    lineHeight: p(19),
     fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: p(22),
-    marginBottom: p(32),
+    marginTop: p(4),
   },
-  createButton: {
+  primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#019a34',
+    gap: p(6),
+    backgroundColor: COLORS.green,
+    borderRadius: p(12),
+    paddingHorizontal: p(22),
     paddingVertical: p(12),
-    paddingHorizontal: p(24),
-    borderRadius: p(8),
+    marginTop: p(20),
   },
-  createButtonText: {
-    fontSize: fontSizes.base,
-    color: '#fff',
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(8),
-  },
+  primaryButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
 
-  // Skeleton Loader
-  skeletonContainer: {
-    padding: p(16),
-    gap: p(16),
-  },
-  skeletonCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(16),
-    padding: p(20),
+  // Skeleton
+  skeletonBody: { padding: p(14), gap: p(8) },
+
+  // Floating button
+  fab: {
+    position: 'absolute',
+    right: p(16),
+    bottom: p(20),
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    backgroundColor: COLORS.green,
+    borderRadius: p(28),
+    paddingHorizontal: p(18),
+    height: p(50),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  skeletonHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(12),
-  },
-  skeletonTitle: {
-    height: p(20),
-    backgroundColor: '#e0e0e0',
-    borderRadius: p(4),
-    width: '60%',
-  },
-  skeletonBadge: {
-    height: p(24),
-    backgroundColor: '#e0e0e0',
-    borderRadius: p(12),
-    width: p(80),
-  },
-  skeletonMessage: {
-    height: p(16),
-    backgroundColor: '#e0e0e0',
-    borderRadius: p(4),
-    width: '100%',
-    marginBottom: p(8),
-  },
-  skeletonImage: {
-    height: p(120),
-    backgroundColor: '#e0e0e0',
-    borderRadius: p(12),
-    marginBottom: p(12),
-  },
-  skeletonDates: {
-    marginBottom: p(12),
-  },
-  skeletonDate: {
-    height: p(14),
-    backgroundColor: '#e0e0e0',
-    borderRadius: p(4),
-    width: '70%',
-    marginBottom: p(4),
-  },
-  skeletonActions: {
-    flexDirection: 'row',
-    gap: p(12),
-  },
-  skeletonAction: {
-    flex: 1,
-    height: p(40),
-    backgroundColor: '#e0e0e0',
-    borderRadius: p(8),
-  },
-
-  // Error State
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: p(40),
-  },
-  errorTitle: {
-    fontSize: fontSizes.xl,
-    color: '#F44336',
-    fontFamily: 'Poppins-Bold',
-    marginTop: p(16),
-    marginBottom: p(8),
-  },
-  errorSubtitle: {
-    fontSize: fontSizes.base,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    textAlign: 'center',
-    lineHeight: p(22),
-    marginBottom: p(32),
-  },
-  retryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#019a34',
-    paddingVertical: p(12),
-    paddingHorizontal: p(24),
-    borderRadius: p(8),
-  },
-  retryButtonText: {
-    fontSize: fontSizes.base,
-    color: '#fff',
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(8),
-  },
+  fabText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
 });
 
 export default AdvertisementManagementScreen;

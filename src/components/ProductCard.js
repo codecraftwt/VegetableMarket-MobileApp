@@ -10,17 +10,15 @@ import {
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/FontAwesome';
-import Icon1 from 'react-native-vector-icons/Feather';
-import SkeletonLoader from './SkeletonLoader';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
 import { p } from '../utils/Responsive';
-import { fontSizes } from '../utils/fonts';
+import { COLORS, IMAGE_BASE_URL } from '../utils/theme';
 import { addToCart } from '../redux/slices/cartSlice';
 import { toggleWishlistItem } from '../redux/slices/wishlistSlice';
 
 // Constants
-const IMAGE_BASE_URL = 'https://kisancart.in/storage/';
 const DEFAULT_IMAGE = require('../assets/vegebg.png');
 const MODAL_TITLES = {
   WISHLIST_UPDATED: 'Wishlist Updated!',
@@ -32,9 +30,9 @@ const ALERT_TITLES = {
   ADD_TO_CART_FAILED: 'Add to Cart Failed',
 };
 const CARD_SIZES = {
-  small: { width: 120, height: 184, imageHeight: 80 },
-  medium: { width: 162, height: 221, imageHeight: 120 },
-  large: { width: 200, height: 284, imageHeight: 160 },
+  small: { width: 130, imageHeight: 100 },
+  medium: { width: 162, imageHeight: 124 },
+  large: { width: 200, imageHeight: 160 },
 };
 
 const ProductCard = ({
@@ -52,7 +50,7 @@ const ProductCard = ({
 }) => {
   const dispatch = useDispatch();
   const { items: wishlistItems, itemStatus } = useSelector(state => state.wishlist);
-  
+
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -61,7 +59,6 @@ const ProductCard = ({
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [isTogglingWishlist, setIsTogglingWishlist] = useState(false);
 
-  // Memoized helper functions
   const productImage = useMemo(() => {
     if (item?.images?.length > 0) {
       return { uri: `${IMAGE_BASE_URL}${item.images[0].image_path}` };
@@ -69,12 +66,19 @@ const ProductCard = ({
     return DEFAULT_IMAGE;
   }, [item?.images]);
 
-  const priceDisplay = useMemo(() => {
-    if (item?.price_per_kg) {
-      return `₹${parseFloat(item.price_per_kg).toFixed(2)}`;
-    }
-    return item?.price || '₹0.00';
-  }, [item?.price_per_kg, item?.price]);
+  const priceValue = useMemo(
+    () => parseFloat(item?.price_per_kg ?? item?.price ?? 0) || 0,
+    [item?.price_per_kg, item?.price],
+  );
+
+  // Show MRP / discount only when the API actually provides a higher MRP
+  const mrpValue = useMemo(() => {
+    const mrp = parseFloat(item?.mrp ?? item?.original_price ?? item?.market_price);
+    return mrp && mrp > priceValue ? mrp : null;
+  }, [item?.mrp, item?.original_price, item?.market_price, priceValue]);
+
+  const discountPercent = mrpValue ? Math.round(((mrpValue - priceValue) / mrpValue) * 100) : 0;
+  const priceDisplay = `₹${Number.isInteger(priceValue) ? priceValue : priceValue.toFixed(2)}`;
 
   const productUnit = useMemo(() => {
     return item?.unit_type || item?.unit || 'kg';
@@ -90,7 +94,6 @@ const ProductCard = ({
     );
   }, [item?.quantity_available]);
 
-  // Check if item is in wishlist
   const isInWishlist = useMemo(() => {
     if (itemStatus?.hasOwnProperty(item?.id)) {
       return itemStatus[item.id];
@@ -98,14 +101,35 @@ const ProductCard = ({
     return wishlistItems.some(wishlistItem => wishlistItem.id === item?.id);
   }, [item?.id, itemStatus, wishlistItems]);
 
-  // Handle wishlist toggle
+  // Helper function to extract error message from various error structures
+  const extractErrorMessage = useCallback((error) => {
+    if (!error) {
+      return 'Failed to add item to cart. Please try again.';
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    if (typeof error === 'object') {
+      if (error?.message && typeof error.message === 'string') {
+        return error.message;
+      }
+      if (error?.error && typeof error.error === 'string') {
+        return error.error;
+      }
+      if (error?.data?.message && typeof error.data.message === 'string') {
+        return error.data.message;
+      }
+    }
+    return 'This product is temporarily out of stock. Please check back later.';
+  }, []);
+
   const handleWishlistToggle = useCallback(async (e) => {
     e.stopPropagation();
     try {
       setIsTogglingWishlist(true);
       const result = await dispatch(toggleWishlistItem({
         vegetableId: item.id,
-        vegetable: item
+        vegetable: item,
       })).unwrap();
 
       setSuccessTitle(MODAL_TITLES.WISHLIST_UPDATED);
@@ -123,33 +147,8 @@ const ProductCard = ({
     }
   }, [dispatch, item, extractErrorMessage]);
 
-  // Helper function to extract error message from various error structures
-  const extractErrorMessage = useCallback((error) => {
-    if (!error) {
-      return 'Failed to add item to cart. Please try again.';
-    }
-
-    if (typeof error === 'string') {
-      return error;
-    }
-
-    if (typeof error === 'object') {
-      if (error?.message && typeof error.message === 'string') {
-        return error.message;
-      }
-      if (error?.error && typeof error.error === 'string') {
-        return error.error;
-      }
-      if (error?.data?.message && typeof error.data.message === 'string') {
-        return error.data.message;
-      }
-    }
-
-    return 'This product is temporarily out of stock. Please check back later.';
-  }, []);
-
   const handleAddToCart = useCallback(async (e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
 
     if (isOutOfStock) {
       Alert.alert(
@@ -172,13 +171,7 @@ const ProductCard = ({
     } else {
       try {
         setIsAddingToCart(true);
-        await dispatch(
-          addToCart({
-            vegetable_id: item.id,
-            quantity: 1,
-          })
-        ).unwrap();
-
+        await dispatch(addToCart({ vegetable_id: item.id, quantity: 1 })).unwrap();
         setSuccessTitle(MODAL_TITLES.ADDED_TO_CART);
         setSuccessMessage(`${item.name} added to cart successfully!`);
         setShowSuccessModal(true);
@@ -195,14 +188,8 @@ const ProductCard = ({
     }
   }, [isOutOfStock, onAddToCart, item, dispatch, extractErrorMessage]);
 
-  // Modal handlers
-  const handleSuccessModalClose = useCallback(() => {
-    setShowSuccessModal(false);
-  }, []);
-
-  const handleErrorModalClose = useCallback(() => {
-    setShowErrorModal(false);
-  }, []);
+  const handleSuccessModalClose = useCallback(() => setShowSuccessModal(false), []);
+  const handleErrorModalClose = useCallback(() => setShowErrorModal(false), []);
 
   const handleViewWishlist = useCallback(() => {
     setShowSuccessModal(false);
@@ -214,36 +201,28 @@ const ProductCard = ({
     navigation?.navigate('App', { screen: 'CartTab' });
   }, [navigation]);
 
-  // Memoized card dimensions
   const cardDimensions = useMemo(() => {
     const sizeConfig = CARD_SIZES[size] || CARD_SIZES.medium;
-    return {
-      width: p(sizeConfig.width),
-      height: p(sizeConfig.height),
-      imageHeight: p(sizeConfig.imageHeight),
-    };
+    return { width: p(sizeConfig.width), imageHeight: p(sizeConfig.imageHeight) };
   }, [size]);
 
   return (
     <>
       <TouchableOpacity
-        style={[
-          styles.productCard,
-          { width: cardDimensions.width, height: cardDimensions.height },
-          isHighlighted && styles.highlightedCard
-        ]}
+        style={[styles.productCard, { width: cardDimensions.width }, isHighlighted && styles.highlightedCard]}
         onPress={onPress}
-        activeOpacity={0.8}
+        activeOpacity={0.85}
       >
         {/* Product Image */}
         <View style={[styles.imageContainer, { height: cardDimensions.imageHeight }]}>
-          <Image
-            source={productImage}
-            style={styles.productImage}
-            defaultSource={DEFAULT_IMAGE}
-          />
+          <Image source={productImage} style={styles.productImage} defaultSource={DEFAULT_IMAGE} />
 
-          {/* Wishlist Heart Icon */}
+          {discountPercent > 0 && (
+            <View style={styles.discountBadge}>
+              <Text style={styles.discountText}>{discountPercent}% OFF</Text>
+            </View>
+          )}
+
           {showWishlist && (
             <TouchableOpacity
               style={[styles.wishlistButton, isTogglingWishlist && styles.wishlistButtonDisabled]}
@@ -251,68 +230,73 @@ const ProductCard = ({
               disabled={isTogglingWishlist}
             >
               {isTogglingWishlist ? (
-                <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
+                <ActivityIndicator size={12} color={COLORS.red} />
               ) : (
-                <Icon
-                  name={isInWishlist ? "heart" : "heart-o"}
-                  size={16}
-                  color={isInWishlist ? "#dc3545" : "#666"}
+                <Ionicons
+                  name={isInWishlist ? 'heart' : 'heart-outline'}
+                  size={p(16)}
+                  color={isInWishlist ? COLORS.red : COLORS.text}
                 />
               )}
             </TouchableOpacity>
           )}
-        </View>
-
-        {/* Product Info */}
-        <View style={[styles.productInfo, showAddToCart && styles.productInfoWithCartButton]}>
-          <View style={styles.productNameContainer}>
-            <Text style={styles.productName} numberOfLines={2}>
-              {item?.name || 'Unknown Product'}
-            </Text>
-            {showDeleteButton && (
-              <TouchableOpacity
-                style={[styles.deleteButton, isDeleteLoading && styles.deleteButtonDisabled]}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  onDelete && onDelete(item);
-                }}
-                disabled={isDeleteLoading}
-              >
-                {isDeleteLoading ? (
-                  <ActivityIndicator size={14} color="#dc3545" />
-                ) : (
-                  <Icon name="trash" size={14} color="#dc3545" />
-                )}
-              </TouchableOpacity>
-            )}
-          </View>
-          <Text style={styles.productPrice}>
-            {priceDisplay}/{productUnit}
-          </Text>
 
           {isOutOfStock && (
-            <Text style={styles.stockText}>Out of stock</Text>
+            <View style={styles.outOfStockOverlay}>
+              <Text style={styles.outOfStockText}>Out of stock</Text>
+            </View>
           )}
-
         </View>
 
-        {/* Add to Cart Button */}
-        {showAddToCart && (
-          <TouchableOpacity
-            style={styles.addToCartButton}
-            onPress={handleAddToCart}
-            disabled={isAddingToCart}
-          >
-            {isAddingToCart ? (
-              <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-            ) : (
-              <Icon1 name="plus" size={16} color="#fff" />
-            )}
-          </TouchableOpacity>
-        )}
+        {/* Name */}
+        <View style={styles.productNameContainer}>
+          <Text style={styles.productName} numberOfLines={2}>
+            {item?.name || 'Unknown Product'}
+          </Text>
+          {showDeleteButton && (
+            <TouchableOpacity
+              style={[styles.deleteButton, isDeleteLoading && styles.deleteButtonDisabled]}
+              onPress={(e) => {
+                e.stopPropagation();
+                onDelete && onDelete(item);
+              }}
+              disabled={isDeleteLoading}
+            >
+              {isDeleteLoading ? (
+                <ActivityIndicator size={14} color={COLORS.red} />
+              ) : (
+                <Icon name="trash" size={14} color={COLORS.red} />
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+        <Text style={styles.unitText}>per {productUnit}</Text>
+
+        {/* Price + ADD */}
+        <View style={styles.footerRow}>
+          <View style={styles.priceBlock}>
+            <Text style={styles.productPrice}>{priceDisplay}</Text>
+            {mrpValue ? <Text style={styles.mrpText}>₹{mrpValue.toFixed(0)}</Text> : null}
+          </View>
+          {showAddToCart && (
+            <TouchableOpacity
+              style={[styles.addButton, isOutOfStock && styles.addButtonDisabled]}
+              onPress={handleAddToCart}
+              disabled={isAddingToCart}
+              activeOpacity={0.7}
+            >
+              {isAddingToCart ? (
+                <ActivityIndicator size={14} color={COLORS.green} />
+              ) : (
+                <Text style={[styles.addButtonText, isOutOfStock && styles.addButtonTextDisabled]}>
+                  ADD
+                </Text>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
       </TouchableOpacity>
 
-      {/* Success Modal */}
       <SuccessModal
         visible={showSuccessModal}
         onClose={handleSuccessModalClose}
@@ -325,7 +309,6 @@ const ProductCard = ({
         onSecondaryButtonPress={successTitle === MODAL_TITLES.WISHLIST_UPDATED ? handleViewWishlist : handleViewCart}
       />
 
-      {/* Error Modal */}
       <ErrorModal
         visible={showErrorModal}
         onClose={handleErrorModalClose}
@@ -342,131 +325,109 @@ const ProductCard = ({
 
 const styles = StyleSheet.create({
   productCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(12),
     padding: p(8),
-    marginRight: p(12),
-    marginBottom: p(4),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    marginRight: p(10),
+    marginBottom: p(6),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
-    position: 'relative',
+    borderColor: COLORS.border,
   },
   highlightedCard: {
-    borderColor: '#019a34',
-    borderWidth: 2,
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-    backgroundColor: '#f0fff0',
+    borderColor: COLORS.green,
+    borderWidth: 1.5,
+    backgroundColor: '#F6FFF7',
   },
   imageContainer: {
     width: '100%',
-    borderRadius: p(8),
-    marginBottom: p(10),
+    borderRadius: p(10),
     overflow: 'hidden',
-    backgroundColor: '#f0f8f0',
-    position: 'relative',
+    backgroundColor: '#F7F7F7',
   },
-  productImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: p(8),
+  productImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  discountBadge: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    backgroundColor: COLORS.blue,
+    paddingHorizontal: p(6),
+    paddingVertical: p(2),
+    borderBottomRightRadius: p(8),
   },
-  productInfo: {
-    marginBottom: p(8),
-    width: '100%',
+  discountText: { color: COLORS.white, fontSize: p(10), fontFamily: 'Poppins-Bold' },
+  wishlistButton: {
+    position: 'absolute',
+    top: p(6),
+    right: p(6),
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderRadius: p(15),
+    width: p(30),
+    height: p(30),
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  productInfoWithCartButton: {
-    paddingRight: p(40),
+  wishlistButtonDisabled: { opacity: 0.6 },
+  outOfStockOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingVertical: p(3),
+    alignItems: 'center',
   },
+  outOfStockText: { color: COLORS.white, fontSize: p(10), fontFamily: 'Poppins-SemiBold' },
   productNameContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: p(8),
+    minHeight: p(36),
+  },
+  productName: {
+    flex: 1,
+    fontSize: p(13),
+    lineHeight: p(18),
+    color: COLORS.text,
+    fontFamily: 'Poppins-SemiBold',
+  },
+  deleteButton: { marginLeft: p(6), padding: p(2) },
+  deleteButtonDisabled: { opacity: 0.6 },
+  unitText: {
+    fontSize: p(11),
+    color: COLORS.textMuted,
+    fontFamily: 'Poppins-Regular',
+    marginTop: p(2),
+  },
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: p(2),
+    marginTop: p(8),
   },
-  deleteButton: {
-    marginLeft: p(8),
-    padding: p(4),
+  priceBlock: { flexShrink: 1, marginRight: p(4) },
+  productPrice: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-Bold' },
+  mrpText: {
+    fontSize: p(10),
+    color: COLORS.textLight,
+    fontFamily: 'Poppins-Regular',
+    textDecorationLine: 'line-through',
   },
-  deleteButtonDisabled: {
-    opacity: 0.6,
-  },
-  productName: {
-    fontSize: p(13),
-    color: '#1a1a1a',
-    textAlign: 'left',
-    fontFamily: 'Poppins-Bold',
-    flex: 1,
-  },
-  // starRating: {
-  //   flexDirection: 'row',
-  //   marginBottom: p(4),
-  //   gap: p(2),
-  // },
-  productPrice: {
-    fontSize: p(13),
-    color: '#019a34',
-    textAlign: 'left',
-    fontFamily: 'Poppins-Bold',
-    marginTop: p(2),
-  },
-  stockText: {
-    fontSize: p(11),
-    fontFamily: 'Poppins-SemiBold',
-    color: '#dc3545',
-    marginTop: p(4),
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(220, 53, 69, 0.08)',
-    paddingHorizontal: p(6),
-    paddingVertical: p(2),
-    borderRadius: p(4),
-    maxWidth: '100%',
-    overflow: 'hidden',
-  },
-  addToCartButton: {
-    position: 'absolute',
-    bottom: p(0.2),
-    right: p(0.2),
-    backgroundColor: '#019a34',
-    width: p(32),
+  addButton: {
+    minWidth: p(60),
     height: p(32),
-    justifyContent: 'center',
+    borderRadius: p(8),
+    borderWidth: 1,
+    borderColor: COLORS.green,
+    backgroundColor: '#F7FFF8',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-    borderTopLeftRadius: p(8),
-    borderBottomRightRadius: p(8),
-  },
-  wishlistButton: {
-    position: 'absolute',
-    top: p(8),
-    right: p(8),
-    backgroundColor: '#fff',
-    borderRadius: p(16),
-    width: p(32),
-    height: p(32),
     justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+    paddingHorizontal: p(10),
   },
-  wishlistButtonDisabled: {
-    opacity: 0.6,
-  },
+  addButtonDisabled: { borderColor: '#CFCFCF', backgroundColor: '#F5F5F5' },
+  addButtonText: { color: COLORS.green, fontSize: p(13), fontFamily: 'Poppins-Bold' },
+  addButtonTextDisabled: { color: '#A0A0A0' },
 });
 
 export default ProductCard;

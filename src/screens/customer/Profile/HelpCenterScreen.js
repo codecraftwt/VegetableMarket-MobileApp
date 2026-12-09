@@ -3,17 +3,16 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Linking,
   Alert,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 
 const HelpCenterScreen = ({ navigation }) => {
@@ -131,11 +130,9 @@ const HelpCenterScreen = ({ navigation }) => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Help Center"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Help Center"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -147,7 +144,7 @@ const HelpCenterScreen = ({ navigation }) => {
         {/* Welcome Section */}
         <View style={styles.welcomeSection}>
           <View style={styles.welcomeIcon}>
-            <Icon name="life-ring" size={40} color="#019a34" />
+            <Icon name="life-ring" size={40} color={COLORS.green} />
           </View>
           <Text style={styles.welcomeTitle}>How can we help you?</Text>
           <Text style={styles.welcomeSubtitle}>
@@ -252,52 +249,49 @@ const HelpCenterScreen = ({ navigation }) => {
         buttonText="OK"
         onButtonPress={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
 
   // Welcome Section
   welcomeSection: {
     alignItems: 'center',
-    paddingVertical: p(24),
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    marginVertical: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    paddingVertical: p(22),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    marginVertical: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   welcomeIcon: {
-    width: p(80),
-    height: p(80),
-    borderRadius: p(40),
-    backgroundColor: '#f0f8f0',
+    width: p(76),
+    height: p(76),
+    borderRadius: p(38),
+    backgroundColor: COLORS.greenLight,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: p(16),
+    marginBottom: p(14),
   },
   welcomeTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
-    marginBottom: p(8),
+    fontSize: p(18),
+    color: COLORS.text,
+    marginBottom: p(6),
     fontFamily: 'Poppins-Bold',
     textAlign: 'center',
   },
   welcomeSubtitle: {
     fontSize: fontSizes.sm,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     textAlign: 'center',
     lineHeight: p(20),
@@ -306,22 +300,17 @@ const styles = StyleSheet.create({
 
   // Sections
   section: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginBottom: p(14),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   sectionTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
-    marginBottom: p(16),
+    fontSize: p(15),
+    color: COLORS.text,
+    marginBottom: p(12),
     fontFamily: 'Poppins-Bold',
   },
 
@@ -426,7 +415,7 @@ const styles = StyleSheet.create({
   },
   hoursTime: {
     fontSize: fontSizes.sm,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Regular',
   },
 });

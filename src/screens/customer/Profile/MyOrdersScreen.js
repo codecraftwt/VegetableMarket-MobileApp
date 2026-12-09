@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchMyOrders, clearOrdersError, cancelOrder, clearCancelOrderError, submitReview, clearSubmitReviewError } from '../../../redux/slices/ordersSlice';
@@ -216,23 +217,30 @@ const MyOrdersScreen = ({ navigation }) => {
 
         {/* Status Section */}
         <View style={styles.statusSection}>
-          <View style={styles.statusItem}>
-            <Icon name="credit-card" size={14} color={order.is_paid ? '#4CAF50' : '#FF9800'} />
-            <Text style={styles.statusText}>{getFriendlyStatus(order.payment_status, 'payment')}</Text>
+          <View style={[styles.statusPill, { backgroundColor: order.is_paid ? '#EAF6EC' : '#FFF4E5' }]}>
+            <Icon name="credit-card" size={12} color={order.is_paid ? COLORS.green : '#E67E22'} />
+            <Text style={[styles.statusText, { color: order.is_paid ? COLORS.green : '#E67E22' }]}>
+              {getFriendlyStatus(order.payment_status, 'payment')}
+            </Text>
           </View>
           
-          <View style={styles.statusItem}>
-            <Icon name={getStatusIcon(order.delivery_status)} size={14} color={getStatusColor(order.delivery_status)} />
-            <Text style={styles.statusText}>{getFriendlyStatus(order.delivery_status, 'delivery')}</Text>
+          <View style={[styles.statusPill, { backgroundColor: getStatusColor(order.delivery_status) + '15' }]}>
+            <Icon name={getStatusIcon(order.delivery_status)} size={12} color={getStatusColor(order.delivery_status)} />
+            <Text style={[styles.statusText, { color: getStatusColor(order.delivery_status) }]}>
+              {getFriendlyStatus(order.delivery_status, 'delivery')}
+            </Text>
           </View>
         </View>
 
         {/* Items Preview */}
         <View style={styles.itemsPreview}>
-          <Icon name="shopping-bag" size={14} color="#019a34" />
-          <Text style={styles.itemsPreviewText}>
-            {order.items.length} item{order.items.length !== 1 ? 's' : ''} • Tap to view details
-          </Text>
+          <View style={styles.itemsPreviewLeft}>
+            <Icon name="shopping-bag" size={13} color={COLORS.green} />
+            <Text style={styles.itemsPreviewText}>
+              {order.items.length} item{order.items.length !== 1 ? 's' : ''} • Tap to view details
+            </Text>
+          </View>
+          <Icon name="chevron-right" size={12} color={COLORS.textLight} />
         </View>
 
         {/* Cancel Order Button - Only show for cancellable orders */}
@@ -283,10 +291,9 @@ const MyOrdersScreen = ({ navigation }) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader 
-          screenName="My Orders"
+      <View style={styles.container}>
+        <CustomerHeader 
+          title="My Orders"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
@@ -340,16 +347,14 @@ const MyOrdersScreen = ({ navigation }) => {
             ))}
           </ScrollView>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#019a34" />
-      
-      <CommonHeader 
-        screenName="My Orders"
+    <View style={styles.container}>
+      <CustomerHeader 
+        title="My Orders"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -361,7 +366,7 @@ const MyOrdersScreen = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#019a34']} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} />
         }
       >
         {orders.length > 0 ? (
@@ -433,18 +438,18 @@ const MyOrdersScreen = ({ navigation }) => {
         type="success"
         showCancel={false}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
     paddingBottom: p(16),
@@ -452,34 +457,29 @@ const styles = StyleSheet.create({
 
   // Header Section
   headerSection: {
-    marginTop: p(16),
+    marginTop: p(14),
     marginBottom: p(12),
   },
   sectionTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(18),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
+    marginBottom: p(2),
   },
   sectionSubtitle: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   
   // Order Card
   orderCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   
   // Order Header
@@ -487,23 +487,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: p(12),
-    paddingBottom: p(12),
+    marginBottom: p(10),
+    paddingBottom: p(10),
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.border,
   },
   orderInfo: {
     flex: 1,
   },
   orderNumber: {
     fontSize: fontSizes.base,
-    color: '#1a1a1a',
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
+    marginBottom: p(2),
   },
   orderDate: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   orderTotal: {
@@ -511,28 +511,30 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     fontSize: fontSizes.base,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
 
   // Status Section
   statusSection: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: p(8),
     marginBottom: p(12),
     paddingBottom: p(12),
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.border,
   },
-  statusItem: {
+  statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    paddingHorizontal: p(10),
+    paddingVertical: p(5),
+    borderRadius: p(8),
   },
   statusText: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
+    fontSize: p(11),
+    fontFamily: 'Poppins-SemiBold',
     marginLeft: p(6),
   },
 
@@ -540,10 +542,16 @@ const styles = StyleSheet.create({
   itemsPreview: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  itemsPreviewLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
   itemsPreviewText: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     marginLeft: p(6),
   },
@@ -553,22 +561,22 @@ const styles = StyleSheet.create({
     marginTop: p(12),
     paddingTop: p(12),
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    alignItems: 'center',
+    borderTopColor: COLORS.border,
   },
   cancelButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(6),
-    paddingHorizontal: p(12),
-    borderRadius: p(8),
+    justifyContent: 'center',
+    paddingVertical: p(8),
+    paddingHorizontal: p(16),
+    borderRadius: p(10),
     borderWidth: 1,
-    borderColor: '#dc3545',
-    backgroundColor: '#fff',
+    borderColor: '#FECACA',
+    backgroundColor: '#FFF5F5',
   },
   cancelButtonText: {
     fontSize: fontSizes.xs,
-    color: '#dc3545',
+    color: COLORS.red,
     fontFamily: 'Poppins-SemiBold',
     marginLeft: p(6),
   },
@@ -581,39 +589,41 @@ const styles = StyleSheet.create({
     marginTop: p(12),
     paddingTop: p(12),
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    alignItems: 'center',
+    borderTopColor: COLORS.border,
   },
   reviewButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(6),
-    paddingHorizontal: p(12),
-    borderRadius: p(8),
+    justifyContent: 'center',
+    paddingVertical: p(8),
+    paddingHorizontal: p(16),
+    borderRadius: p(10),
     borderWidth: 1,
-    borderColor: '#FFD700',
-    backgroundColor: '#fff',
+    borderColor: COLORS.yellow,
+    backgroundColor: '#FFFBEB',
   },
   reviewButtonText: {
     fontSize: fontSizes.xs,
-    color: '#FFD700',
+    color: '#A1781A',
     fontFamily: 'Poppins-SemiBold',
     marginLeft: p(6),
   },
 
   // Reviewed Section
   reviewedSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: p(12),
     paddingTop: p(12),
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    alignItems: 'center',
+    borderTopColor: COLORS.border,
   },
   reviewedText: {
     fontSize: fontSizes.xs,
-    color: '#4CAF50',
-    fontFamily: 'Poppins-Regular',
-    marginTop: p(6),
+    color: COLORS.green,
+    fontFamily: 'Poppins-SemiBold',
+    marginLeft: p(6),
   },
 
   // Empty State
@@ -638,18 +648,13 @@ const styles = StyleSheet.create({
     marginBottom: p(24),
   },
   shopNowButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingHorizontal: p(24),
     paddingVertical: p(12),
-    borderRadius: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    borderRadius: p(10),
   },
   shopNowText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: fontSizes.sm,
     fontFamily: 'Poppins-Bold',
   },
@@ -673,17 +678,12 @@ const styles = StyleSheet.create({
     marginBottom: p(4),
   },
   skeletonOrderCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   skeletonOrderHeader: {
     flexDirection: 'row',

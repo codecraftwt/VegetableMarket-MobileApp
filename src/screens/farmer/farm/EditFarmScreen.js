@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -13,11 +11,14 @@ import {
   Platform,
   Modal,
   KeyboardAvoidingView,
+  ActivityIndicator,
+  Pressable,
 } from 'react-native';
-import { CommonHeader } from '../../../components';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import SuccessModal from '../../../components/SuccessModal';
@@ -341,239 +342,220 @@ const EditFarmScreen = ({ navigation, route }) => {
     dispatch(updateFarm({ farmId, farmData: submitData }));
   };
 
-  const renderImagePicker = () => (
-    <View style={styles.imagePickerContainer}>
-      <Text style={styles.sectionTitle}>Farm Images</Text>
-      <Text style={styles.sectionSubtitle}>
-        Add new images or keep existing ones (Total: {existingImages.length + images.length})
-      </Text>
-      
-      <View style={styles.imagePickerButtons}>
-        <TouchableOpacity style={styles.imagePickerButton} onPress={handleTakePhoto}>
-          <Icon name="camera" size={20} color="#019a34" />
-          <Text style={styles.imagePickerButtonText}>Take Photo</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.imagePickerButton} onPress={handleSelectFromGallery}>
-          <Icon name="photo" size={20} color="#019a34" />
-          <Text style={styles.imagePickerButtonText}>From Gallery</Text>
-        </TouchableOpacity>
+  const closeCaptionModal = () => {
+    setShowCaptionModal(false);
+    setImageForCaption(null);
+    setCaptionText('');
+  };
+
+  const SectionHeader = ({ icon, title, subtitle }) => (
+    <View style={styles.sectionHeader}>
+      <View style={styles.sectionIcon}>
+        <Ionicons name={icon} size={p(18)} color={COLORS.green} />
       </View>
-
-      {/* Existing Images */}
-      {existingImages.length > 0 && (
-        <View style={styles.existingImagesContainer}>
-          <Text style={styles.existingImagesTitle}>Existing Images:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {existingImages.map((image) => (
-              <View key={image.id} style={styles.imagePreviewContainer}>
-                <Image 
-                  source={{ uri: `https://kisancart.in/storage/${image.image_path}` }} 
-                  style={styles.imagePreview} 
-                />
-                <TouchableOpacity
-                  style={styles.removeImageButton}
-                  onPress={() => handleRemoveExistingImage(image.id)}
-                >
-                  <Icon name="times" size={12} color="#fff" />
-                </TouchableOpacity>
-                {image.is_main === 1 && (
-                  <View style={styles.mainImageBadge}>
-                    <Text style={styles.mainImageBadgeText}>Main</Text>
-                  </View>
-                )}
-                <View style={styles.imageActions}>
-                  <TouchableOpacity
-                    style={styles.imageActionButton}
-                    onPress={() => handleAddCaption(image)}
-                  >
-                    <Icon name="edit" size={12} color="#019a34" />
-                  </TouchableOpacity>
-                  {image.is_main !== 1 && (
-                    <TouchableOpacity
-                      style={styles.imageActionButton}
-                      onPress={() => handleSetMainImage(image.id)}
-                    >
-                      <Icon name="star" size={12} color="#ffc107" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-                {image.caption && (
-                  <View style={styles.captionContainer}>
-                    <Text style={styles.captionText} numberOfLines={2}>
-                      {image.caption}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* New Images */}
-      {images.length > 0 && (
-        <View style={styles.newImagesContainer}>
-          <Text style={styles.newImagesTitle}>New Images:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {images.map((image, index) => (
-              <View key={index} style={styles.imagePreviewContainer}>
-                <Image source={{ uri: image.uri }} style={styles.imagePreview} />
-                <TouchableOpacity
-                  style={styles.removeImageButton}
-                  onPress={() => handleRemoveNewImage(index)}
-                >
-                  <Icon name="times" size={12} color="#fff" />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      )}
+      <View style={styles.flex1}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+      </View>
     </View>
   );
 
   const renderForm = () => (
-    <View style={styles.formContainer}>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Farm Name *</Text>
-        <TextInput
-          style={styles.textInput}
-          value={formData.name}
-          onChangeText={(value) => handleInputChange('name', value)}
-          placeholder="Enter farm name"
-          placeholderTextColor="#999"
-        />
+    <View style={styles.section}>
+      <SectionHeader icon="leaf-outline" title="Farm details" subtitle="Update your farm information" />
+
+      <Text style={styles.inputLabel}>
+        Farm name<Text style={styles.required}> *</Text>
+      </Text>
+      <TextInput
+        style={styles.textInput}
+        value={formData.name}
+        onChangeText={(value) => handleInputChange('name', value)}
+        placeholder="e.g. Green Valley Farm"
+        placeholderTextColor={COLORS.textLight}
+      />
+
+      <Text style={[styles.inputLabel, styles.mt]}>
+        Description<Text style={styles.required}> *</Text>
+      </Text>
+      <TextInput
+        style={[styles.textInput, styles.textArea]}
+        value={formData.description}
+        onChangeText={(value) => handleInputChange('description', value)}
+        placeholder="Location, crops grown, farming practices…"
+        placeholderTextColor={COLORS.textLight}
+        multiline
+        numberOfLines={4}
+        textAlignVertical="top"
+      />
+    </View>
+  );
+
+  const renderImagePicker = () => (
+    <View style={styles.section}>
+      <SectionHeader
+        icon="images-outline"
+        title="Farm photos"
+        subtitle={`${existingImages.length + images.length} photo${existingImages.length + images.length === 1 ? '' : 's'}`}
+      />
+
+      <View style={styles.pickerButtons}>
+        <TouchableOpacity style={styles.pickerButton} onPress={handleTakePhoto} activeOpacity={0.8}>
+          <Ionicons name="camera-outline" size={p(18)} color={COLORS.green} />
+          <Text style={styles.pickerButtonText}>Take photo</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.pickerButton} onPress={handleSelectFromGallery} activeOpacity={0.8}>
+          <Ionicons name="image-outline" size={p(18)} color={COLORS.green} />
+          <Text style={styles.pickerButtonText}>From gallery</Text>
+        </TouchableOpacity>
       </View>
 
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Description *</Text>
-        <TextInput
-          style={[styles.textInput, styles.textArea]}
-          value={formData.description}
-          onChangeText={(value) => handleInputChange('description', value)}
-          placeholder="Describe your farm..."
-          placeholderTextColor="#999"
-          multiline
-          numberOfLines={4}
-          textAlignVertical="top"
-        />
-      </View>
+      {existingImages.length > 0 && (
+        <>
+          <Text style={styles.subLabel}>Current photos</Text>
+          <View style={styles.imagesGrid}>
+            {existingImages.map((image) => (
+              <View key={image.id} style={styles.imageItem}>
+                <View>
+                  <Image source={{ uri: `https://kisancart.in/storage/${image.image_path}` }} style={styles.imagePreview} />
+                  {image.is_main === 1 && (
+                    <View style={styles.mainBadge}>
+                      <Ionicons name="star" size={p(9)} color={COLORS.text} />
+                      <Text style={styles.mainBadgeText}>Main</Text>
+                    </View>
+                  )}
+                  <TouchableOpacity
+                    style={styles.removeImageButton}
+                    onPress={() => handleRemoveExistingImage(image.id)}
+                    hitSlop={6}
+                  >
+                    <Ionicons name="close" size={p(12)} color={COLORS.white} />
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.imageActions}>
+                  <TouchableOpacity style={styles.imageActionButton} onPress={() => handleAddCaption(image)} hitSlop={4}>
+                    <Ionicons name="create-outline" size={p(14)} color={COLORS.green} />
+                  </TouchableOpacity>
+                  {image.is_main !== 1 && (
+                    <TouchableOpacity style={styles.imageActionButton} onPress={() => handleSetMainImage(image.id)} hitSlop={4}>
+                      <Ionicons name="star-outline" size={p(14)} color="#D9A100" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {image.caption ? (
+                  <Text style={styles.captionText} numberOfLines={2}>{image.caption}</Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
+          <Text style={styles.hint}>✎ add caption  ·  ☆ set as main photo</Text>
+        </>
+      )}
 
-      {renderImagePicker()}
+      {images.length > 0 && (
+        <>
+          <Text style={styles.subLabel}>New photos</Text>
+          <View style={styles.imagesGrid}>
+            {images.map((image, index) => (
+              <View key={index} style={styles.imageItem}>
+                <View>
+                  <Image source={{ uri: image.uri }} style={styles.imagePreview} />
+                  <View style={styles.newBadge}>
+                    <Text style={styles.newBadgeText}>New</Text>
+                  </View>
+                  <TouchableOpacity style={styles.removeImageButton} onPress={() => handleRemoveNewImage(index)} hitSlop={6}>
+                    <Ionicons name="close" size={p(12)} color={COLORS.white} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
     </View>
   );
 
   const renderSkeletonLoader = () => (
-    <View style={styles.skeletonContainer}>
+    <View style={styles.content}>
       <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(50)} width="100%" borderRadius={p(8)} />
+        <SkeletonLoader height={p(18)} width="40%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(48)} width="100%" borderRadius={p(12)} />
+        <SkeletonLoader height={p(100)} width="100%" borderRadius={p(12)} />
       </View>
       <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="40%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(100)} width="100%" borderRadius={p(8)} />
-      </View>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="35%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(60)} width="100%" borderRadius={p(8)} />
+        <SkeletonLoader height={p(18)} width="35%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(88)} width="100%" borderRadius={p(12)} />
       </View>
     </View>
   );
 
+  const header = (
+    <CustomerHeader
+      title="Edit Farm"
+      showBackButton={true}
+      showNotification={true}
+      onBackPress={() => navigation.navigate('FarmDetails', { farmId })}
+      onNotificationPress={handleNotificationPress}
+      navigation={navigation}
+    />
+  );
+
   if (loading && !selectedFarm) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Edit Farm"
-          showBackButton={true}
-          showNotification={true}
-          // onBackPress={() => navigation.goBack()}
-          onBackPress={() => navigation.navigate('FarmDetails', {
-            farmId: farmId
-          })}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
+      <View style={styles.container}>
+        {header}
         {renderSkeletonLoader()}
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!selectedFarm) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Edit Farm"
-          showBackButton={true}
-          showNotification={true}
-          // onBackPress={() => navigation.goBack()}
-          onBackPress={() => navigation.navigate('FarmDetails', {
-            farmId: farmId
-          })}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
+      <View style={styles.container}>
+        {header}
         <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={p(60)} color="#dc3545" />
-          <Text style={styles.errorTitle}>Farm Not Found</Text>
-          <Text style={styles.errorMessage}>
-            The farm you're trying to edit could not be found.
-          </Text>
+          <View style={styles.errorIcon}>
+            <Ionicons name="leaf-outline" size={p(40)} color={COLORS.green} />
+          </View>
+          <Text style={styles.errorTitle}>Farm not found</Text>
+          <Text style={styles.errorMessage}>The farm you're trying to edit could not be found.</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Edit Farm"
-        showBackButton={true}
-        showNotification={true}
-        // onBackPress={() => navigation.goBack()}
-        onBackPress={() => navigation.navigate('FarmDetails', {
-          farmId: farmId
-        })}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoidingView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-      >
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollViewContent}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Edit Farm</Text>
-            <Text style={styles.headerSubtitle}>
-              Update your farm information and images
-            </Text>
-          </View>
+    <View style={styles.container}>
+      {header}
 
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {renderForm()}
-
-          <View style={styles.submitContainer}>
-            <TouchableOpacity
-              style={[styles.submitButton, loading && styles.submitButtonDisabled]}
-              onPress={handleSubmit}
-              disabled={loading}
-            >
-              {loading ? (
-                <SkeletonLoader height={p(20)} width="60%" borderRadius={p(4)} />
-              ) : (
-                <>
-                  <Icon name="save" size={20} color="#fff" />
-                  <Text style={styles.submitButtonText}>Update Farm</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+          {renderImagePicker()}
         </ScrollView>
+
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+            onPress={handleSubmit}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator size="small" color={COLORS.white} />
+            ) : (
+              <Ionicons name="checkmark-circle-outline" size={p(20)} color={COLORS.white} />
+            )}
+            <Text style={styles.submitButtonText}>{loading ? 'Saving…' : 'Save changes'}</Text>
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
+
       {/* Success Modal */}
       <SuccessModal
         visible={showSuccessModal}
@@ -601,8 +583,8 @@ const EditFarmScreen = ({ navigation, route }) => {
       {/* Delete Image Confirmation Modal */}
       <ConfirmationModal
         visible={showDeleteImageModal}
-        title="Delete Image"
-        message="Are you sure you want to delete this image? This action cannot be undone."
+        title="Delete photo?"
+        message="This photo will be permanently removed from your farm."
         confirmText="Delete"
         cancelText="Cancel"
         onConfirm={confirmDeleteImage}
@@ -615,404 +597,243 @@ const EditFarmScreen = ({ navigation, route }) => {
       />
 
       {/* Caption Modal */}
-      <Modal
-        visible={showCaptionModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => {
-          setShowCaptionModal(false);
-          setImageForCaption(null);
-          setCaptionText('');
-        }}
-      >
-        <TouchableOpacity 
-          style={styles.modalOverlay} 
-          activeOpacity={1} 
-          onPress={() => {
-            setShowCaptionModal(false);
-            setImageForCaption(null);
-            setCaptionText('');
-          }}
-        >
-          <TouchableOpacity 
-            style={styles.captionModalContainer} 
-            activeOpacity={1}
-            onPress={() => {}}
-          >
-            <View style={styles.captionModalHeader}>
-              <Icon name="edit" size={p(30)} color="#019a34" />
-              <Text style={styles.captionModalTitle}>Add Caption</Text>
-            </View>
-            
-            <Text style={styles.captionModalMessage}>
-              Enter a caption for this image:
-            </Text>
-            
-            <TextInput
-              style={styles.captionInput}
-              value={captionText}
-              onChangeText={setCaptionText}
-              placeholder="Enter image caption..."
-              placeholderTextColor="#999"
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-            />
-            
-            <View style={styles.captionModalButtons}>
-              <TouchableOpacity 
-                style={styles.captionCancelButton} 
-                onPress={() => {
-                  setShowCaptionModal(false);
-                  setImageForCaption(null);
-                  setCaptionText('');
-                }}
-              >
-                <Text style={styles.captionCancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity 
-                style={styles.captionSaveButton} 
-                onPress={confirmAddCaption}
-              >
-                <Text style={styles.captionSaveButtonText}>Save</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
+      <Modal visible={showCaptionModal} transparent animationType="fade" onRequestClose={closeCaptionModal}>
+        <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Pressable style={styles.modalOverlay} onPress={closeCaptionModal}>
+            <Pressable style={styles.captionCard} onPress={() => {}}>
+              <View style={styles.captionIcon}>
+                <Ionicons name="create-outline" size={p(24)} color={COLORS.green} />
+              </View>
+              <Text style={styles.captionTitle}>Photo caption</Text>
+              <Text style={styles.captionSubtitle}>Describe what this photo shows</Text>
+              <TextInput
+                style={styles.captionInput}
+                value={captionText}
+                onChangeText={setCaptionText}
+                placeholder="e.g. Tomato field in December"
+                placeholderTextColor={COLORS.textLight}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+              />
+              <View style={styles.captionButtons}>
+                <TouchableOpacity style={[styles.captionButton, styles.captionCancel]} onPress={closeCaptionModal}>
+                  <Text style={styles.captionCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.captionButton, styles.captionSave]} onPress={confirmAddCaption}>
+                  <Text style={styles.captionSaveText}>Save</Text>
+                </TouchableOpacity>
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-    keyboardAvoidingView: {
-    flex: 1,
-  },
-  scrollViewContent: {
-    flexGrow: 1,
-    padding: p(12),
-    paddingBottom: p(80),
-  },
-  header: {
-    marginBottom: p(16),
-  },
-  headerTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(6),
-  },
-  headerSubtitle: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    lineHeight: p(18),
-  },
-  formContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  inputGroup: {
-    marginBottom: p(16),
-  },
-  inputLabel: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(6),
-  },
-  textInput: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(24), gap: p(14) },
+  mt: { marginTop: p(14) },
+
+  section: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
+    borderColor: COLORS.border,
+    padding: p(16),
+  },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: p(16) },
+  sectionIcon: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(12),
+  },
+  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  sectionSubtitle: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
+
+  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
+  required: { color: COLORS.red },
+  textInput: {
+    minHeight: p(48),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    backgroundColor: '#FAFAFA',
     paddingHorizontal: p(12),
     paddingVertical: p(10),
-    fontSize: fontSizes.sm,
+    fontSize: p(14),
     fontFamily: 'Poppins-Regular',
-    color: '#333',
-    backgroundColor: '#fff',
+    color: COLORS.text,
   },
-  textArea: {
-    height: p(80),
-    textAlignVertical: 'top',
-  },
-  imagePickerContainer: {
-    marginTop: p(8),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(6),
-  },
-  sectionSubtitle: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginBottom: p(12),
-  },
-  imagePickerButtons: {
-    flexDirection: 'row',
-    gap: p(8),
-    marginBottom: p(16),
-  },
-  imagePickerButton: {
+  textArea: { minHeight: p(110) },
+
+  // Photos
+  pickerButtons: { flexDirection: 'row', gap: p(10) },
+  pickerButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#019a34',
-    borderRadius: p(8),
-    paddingVertical: p(10),
     gap: p(6),
+    height: p(46),
+    borderRadius: p(12),
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLORS.green,
+    backgroundColor: '#F7FFF8',
   },
-  imagePickerButtonText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
+  pickerButtonText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  subLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted, marginTop: p(16), marginBottom: p(8) },
+  imagesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: p(12) },
+  imageItem: { width: p(88) },
+  imagePreview: { width: p(88), height: p(88), borderRadius: p(12), backgroundColor: '#F0F0F0' },
+  mainBadge: {
+    position: 'absolute',
+    left: p(4),
+    top: p(4),
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(2),
+    backgroundColor: COLORS.yellow,
+    borderRadius: p(10),
+    paddingHorizontal: p(6),
+    paddingVertical: p(1),
   },
-  existingImagesContainer: {
-    marginBottom: p(12),
+  mainBadgeText: { fontSize: p(9), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  newBadge: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(37,111,239,0.85)',
+    borderBottomLeftRadius: p(12),
+    borderBottomRightRadius: p(12),
+    paddingVertical: p(2),
+    alignItems: 'center',
   },
-  newImagesContainer: {
-    marginBottom: p(12),
-  },
-  existingImagesTitle: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(10),
-  },
-  newImagesTitle: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-    marginBottom: p(10),
-  },
-  imagePreviewContainer: {
-    position: 'relative',
-    marginRight: p(10),
-  },
-  imagePreview: {
-    width: p(70),
-    height: p(70),
-    borderRadius: p(6),
-    backgroundColor: '#f0f0f0',
-  },
+  newBadgeText: { fontSize: p(10), fontFamily: 'Poppins-SemiBold', color: COLORS.white },
   removeImageButton: {
     position: 'absolute',
-    top: p(-4),
-    right: p(-4),
-    backgroundColor: '#dc3545',
-    borderRadius: p(8),
-    width: p(18),
-    height: p(18),
+    top: -p(6),
+    right: -p(6),
+    width: p(22),
+    height: p(22),
+    borderRadius: p(11),
+    backgroundColor: COLORS.text,
+    borderWidth: 2,
+    borderColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mainImageBadge: {
-    position: 'absolute',
-    bottom: p(-4),
-    left: p(-4),
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(3),
-    paddingVertical: p(1),
-    borderRadius: p(6),
+  imageActions: { flexDirection: 'row', gap: p(6), marginTop: p(6) },
+  imageActionButton: {
+    flex: 1,
+    height: p(28),
+    borderRadius: p(8),
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  mainImageBadgeText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  submitContainer: {
-    marginBottom: p(16),
+  captionText: { fontSize: p(10), lineHeight: p(14), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(4) },
+  hint: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textLight, marginTop: p(10) },
+
+  // Bottom bar
+  bottomBar: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(10),
+    paddingBottom: p(14),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
   submitButton: {
-    backgroundColor: '#019a34',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(12),
-    borderRadius: p(8),
-    gap: p(6),
+    gap: p(8),
+    height: p(50),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
   },
-  submitButtonDisabled: {
-    backgroundColor: '#ccc',
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  submitButtonDisabled: { backgroundColor: '#8BC49A' },
+  submitButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
+
+  // Not found
+  errorContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(32) },
+  errorIcon: {
+    width: p(88),
+    height: p(88),
+    borderRadius: p(44),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    padding: p(40),
+    justifyContent: 'center',
   },
-  errorTitle: {
-    fontSize: fontSizes.xl,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginTop: p(20),
-    marginBottom: p(8),
-  },
-  errorMessage: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    lineHeight: p(22),
-  },
-  skeletonContainer: {
-    padding: p(12),
-    gap: p(16),
-  },
+  errorTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(16) },
+  errorMessage: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, textAlign: 'center', marginTop: p(4) },
+
+  // Skeleton
   skeletonSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
     padding: p(16),
     gap: p(10),
   },
-  imageActions: {
-    position: 'absolute',
-    bottom: p(5),
-    left: p(5),
-    flexDirection: 'row',
-    gap: p(4),
-  },
-  imageActionButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: p(12),
-    width: p(24),
-    height: p(24),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  captionContainer: {
-    position: 'absolute',
-    bottom: p(5),
-    right: p(5),
-    left: p(5),
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    borderRadius: p(4),
-    padding: p(4),
-  },
-  captionText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-  },
+
+  // Caption modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: p(20),
+    paddingHorizontal: p(28),
   },
-  captionModalContainer: {
-    backgroundColor: '#fff',
+  captionCard: {
+    width: '100%',
+    maxWidth: p(340),
+    backgroundColor: COLORS.white,
     borderRadius: p(20),
-    padding: p(25),
+    padding: p(20),
     alignItems: 'center',
-    width: '100%',
-    maxWidth: p(320),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 8,
   },
-  captionModalHeader: {
+  captionIcon: {
+    width: p(52),
+    height: p(52),
+    borderRadius: p(26),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    marginBottom: p(15),
-  },
-  captionModalTitle: {
-    fontSize: fontSizes.xl,
-    color: '#333',
-    fontFamily: 'Poppins-Bold',
-    textAlign: 'center',
-    marginTop: p(10),
-  },
-  captionModalMessage: {
-    fontSize: fontSizes.base,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    textAlign: 'center',
-    marginBottom: p(20),
-  },
-  captionInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
-    paddingHorizontal: p(16),
-    paddingVertical: p(12),
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-    backgroundColor: '#fff',
-    width: '100%',
-    height: p(80),
-    textAlignVertical: 'top',
-    marginBottom: p(25),
-  },
-  captionModalButtons: {
-    flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
-    gap: p(15),
+    marginBottom: p(12),
+  },
+  captionTitle: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  captionSubtitle: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(2) },
+  captionInput: {
     width: '100%',
-  },
-  captionCancelButton: {
-    backgroundColor: '#fff',
+    minHeight: p(84),
     borderWidth: 1,
-    borderColor: '#666',
-    paddingVertical: p(12),
-    paddingHorizontal: p(20),
-    borderRadius: p(25),
-    minWidth: p(100),
-    alignItems: 'center',
-    flex: 1,
-    maxWidth: p(120),
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    backgroundColor: '#FAFAFA',
+    padding: p(12),
+    marginTop: p(14),
+    fontSize: p(14),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.text,
   },
-  captionSaveButton: {
-    backgroundColor: '#019a34',
-    paddingVertical: p(12),
-    paddingHorizontal: p(20),
-    borderRadius: p(25),
-    minWidth: p(100),
-    alignItems: 'center',
-    flex: 1,
-    maxWidth: p(120),
-  },
-  captionCancelButtonText: {
-    color: '#666',
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-  },
-  captionSaveButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-  },
+  captionButtons: { flexDirection: 'row', gap: p(10), width: '100%', marginTop: p(18) },
+  captionButton: { flex: 1, height: p(46), borderRadius: p(12), alignItems: 'center', justifyContent: 'center' },
+  captionCancel: { backgroundColor: COLORS.bg },
+  captionSave: { backgroundColor: COLORS.green },
+  captionCancelText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  captionSaveText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
 });
 
 export default EditFarmScreen;

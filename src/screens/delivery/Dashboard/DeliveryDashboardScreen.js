@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
   },
   deliveryStatus: {
     fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     color: '#019a34',
   },
   deliveryAction: {

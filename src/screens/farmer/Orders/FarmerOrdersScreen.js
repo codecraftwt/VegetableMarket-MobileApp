@@ -3,17 +3,16 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchFarmerOrders, clearFarmerOrdersError } from '../../../redux/slices/farmerOrdersSlice';
 import ErrorModal from '../../../components/ErrorModal'; 
@@ -26,6 +25,7 @@ const FarmerOrdersScreen = ({ navigation }) => {
   const [viewMode, setViewMode] = useState('cards');
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredOrders, setFilteredOrders] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
 
   useEffect(() => {
     // Fetch orders data from API
@@ -48,11 +48,11 @@ const FarmerOrdersScreen = ({ navigation }) => {
       setFilteredOrders(orders);
     } else {
       const filtered = orders?.filter(order =>
-        order.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (order.customer_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         order.id.toString().includes(searchQuery) ||
         (order.delivery_address?.city || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.payment_status.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.delivery_status.toLowerCase().includes(searchQuery.toLowerCase())
+        (order.payment_status || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (order.delivery_status || '').toLowerCase().includes(searchQuery.toLowerCase())
       );
       setFilteredOrders(filtered);
     }
@@ -82,161 +82,174 @@ const FarmerOrdersScreen = ({ navigation }) => {
   };
 
   const renderSearchBar = () => (
-    <View style={styles.searchContainer}>
-      <View style={styles.searchInputContainer}>
-        <Icon name="search" size={16} color="#666" style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search orders..."
-          placeholderTextColor="#999"
-          value={searchQuery}
-          onChangeText={handleSearchChange}
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={clearSearch} style={styles.clearButton}>
-            <Icon name="times" size={16} color="#666" />
-          </TouchableOpacity>
-        )}
-      </View>
+    <View style={styles.searchInputContainer}>
+      <Ionicons name="search-outline" size={p(18)} color={COLORS.textMuted} />
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Search by order ID, customer or city"
+        placeholderTextColor={COLORS.textLight}
+        value={searchQuery}
+        onChangeText={handleSearchChange}
+      />
+      {searchQuery.length > 0 && (
+        <TouchableOpacity onPress={clearSearch} hitSlop={8}>
+          <Ionicons name="close-circle" size={p(18)} color={COLORS.textLight} />
+        </TouchableOpacity>
+      )}
     </View>
   );
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  const getStatusColor = (status) => {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return '#ffc107';
-      case 'delivered':
-        return '#28a745';
-      case 'canceled':
-        return '#dc3545';
-      case 'in_transit':
-        return '#17a2b8';
-      default:
-        return '#6c757d';
-    }
+  const formatTime = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   };
 
-  const getPaymentStatusColor = (status) => {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return '#ffc107';
-      case 'paid':
-        return '#28a745';
-      case 'failed':
-        return '#dc3545';
-      default:
-        return '#6c757d';
-    }
+  const prettyStatus = (status = '') =>
+    status.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+  // Soft pill colors: [text, background]
+  const STATUS_TONES = {
+    pending: ['#B7791F', '#FFF6E5'],
+    in_transit: ['#1565C0', '#E3F2FD'],
+    shipped: ['#1565C0', '#E3F2FD'],
+    delivered: [COLORS.green, COLORS.greenLight],
+    paid: [COLORS.green, COLORS.greenLight],
+    canceled: [COLORS.red, '#FDECEE'],
+    cancelled: [COLORS.red, '#FDECEE'],
+    failed: [COLORS.red, '#FDECEE'],
   };
+  const getTone = (status = '') => STATUS_TONES[status.toLowerCase()] || [COLORS.textMuted, COLORS.bg];
+
+  const StatusPill = ({ status, icon }) => {
+    const [color, bg] = getTone(status);
+    return (
+      <View style={[styles.pill, { backgroundColor: bg }]}>
+        <Ionicons name={icon} size={p(12)} color={color} />
+        <Text style={[styles.pillText, { color }]}>{prettyStatus(status)}</Text>
+      </View>
+    );
+  };
+
+  // Status filter chips built from the statuses present in the data
+  const statusCounts = (orders || []).reduce((acc, order) => {
+    const key = (order.delivery_status || 'unknown').toLowerCase();
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  const filterOptions = [
+    { key: 'all', label: 'All', count: orders?.length || 0 },
+    ...Object.keys(statusCounts).map(key => ({ key, label: prettyStatus(key), count: statusCounts[key] })),
+  ];
+
+  const visibleOrders = (filteredOrders || []).filter(
+    order => statusFilter === 'all' || (order.delivery_status || '').toLowerCase() === statusFilter,
+  );
+
+  const openOrder = (order) => navigation.navigate('FarmerOrderDetails', { orderId: order.id });
+
+  const renderFilters = () => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.filtersContent}
+      style={styles.filters}
+    >
+      {filterOptions.map(option => {
+        const selected = statusFilter === option.key;
+        return (
+          <TouchableOpacity
+            key={option.key}
+            style={[styles.filterChip, selected && styles.filterChipSelected]}
+            onPress={() => setStatusFilter(option.key)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.filterChipText, selected && styles.filterChipTextSelected]}>{option.label}</Text>
+            <View style={[styles.filterCount, selected && styles.filterCountSelected]}>
+              <Text style={[styles.filterCountText, selected && styles.filterCountTextSelected]}>{option.count}</Text>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
 
   const renderOrderCard = (order) => (
-    <TouchableOpacity 
-      key={order.id} 
-      style={styles.orderCard} 
-      activeOpacity={0.7}
-      onPress={() => navigation.navigate('FarmerOrderDetails', { orderId: order.id })}
-    >
-      <View style={styles.orderHeader}>
-        <View style={styles.orderInfo}>
+    <TouchableOpacity key={order.id} style={styles.orderCard} activeOpacity={0.85} onPress={() => openOrder(order)}>
+      <View style={styles.orderTop}>
+        <View style={styles.orderIconWrap}>
+          <Ionicons name="receipt-outline" size={p(18)} color={COLORS.green} />
+        </View>
+        <View style={styles.flex1}>
           <Text style={styles.orderId}>Order #{order.id}</Text>
-          <Text style={styles.orderDate}>{formatDate(order.created_at)}</Text>
+          <Text style={styles.orderDate}>{formatDate(order.created_at)} • {formatTime(order.created_at)}</Text>
         </View>
-        <Text style={styles.amountText}>₹{order.total_amount}</Text>
+        <Text style={styles.amountText}>₹{parseFloat(order.total_amount)}</Text>
       </View>
 
-      <View style={styles.orderDetails}>
-        <View style={styles.detailRow}>
-          <Icon name="user" size={14} color="#666" />
-          <Text style={styles.detailText}>{order.customer_name}</Text>
+      <View style={styles.customerRow}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{(order.customer_name || '?').charAt(0).toUpperCase()}</Text>
         </View>
-        
-        <View style={styles.detailRow}>
-          <Icon name="map-marker" size={14} color="#666" />
-          <Text style={styles.detailText}>{order.delivery_address?.city || 'Address not available'}</Text>
+        <View style={styles.flex1}>
+          <Text style={styles.customerName} numberOfLines={1}>{order.customer_name}</Text>
+          <View style={styles.metaRow}>
+            <Ionicons name="location-outline" size={p(12)} color={COLORS.textMuted} />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {order.delivery_address?.city || 'Address not available'}
+            </Text>
+          </View>
         </View>
       </View>
 
-      <View style={styles.statusRow}>
-        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(order.delivery_status) }]}>
-          <Text style={styles.statusText}>{order.delivery_status}</Text>
+      {order.assigned_delivery_boy ? (
+        <View style={[styles.metaRow, styles.deliveryRow]}>
+          <Ionicons name="bicycle-outline" size={p(14)} color={COLORS.textMuted} />
+          <Text style={styles.metaText} numberOfLines={1}>Delivery by {order.assigned_delivery_boy}</Text>
         </View>
-        <View style={[styles.statusBadge, { backgroundColor: getPaymentStatusColor(order.payment_status) }]}>
-          <Text style={styles.statusText}>{order.payment_status}</Text>
+      ) : null}
+
+      <View style={styles.cardFooter}>
+        <View style={styles.pillsRow}>
+          <StatusPill status={order.delivery_status} icon="cube-outline" />
+          <StatusPill status={order.payment_status} icon="card-outline" />
         </View>
+        <Ionicons name="chevron-forward" size={p(18)} color={COLORS.textLight} />
       </View>
     </TouchableOpacity>
   );
 
-  const renderTableHeader = () => (
-    <View style={styles.tableHeader}>
-      <Text style={[styles.tableHeaderText, styles.orderIdColumn]}>Order ID</Text>
-      <Text style={[styles.tableHeaderText, styles.customerColumn]}>Customer</Text>
-      <Text style={[styles.tableHeaderText, styles.amountColumn]}>Total Amount</Text>
-      <Text style={[styles.tableHeaderText, styles.dateColumn]}>Ordered Date</Text>
-      <Text style={[styles.tableHeaderText, styles.statusColumn]}>Payment Status</Text>
-      <Text style={[styles.tableHeaderText, styles.statusColumn]}>Delivery Status</Text>
-      <Text style={[styles.tableHeaderText, styles.deliveryBoyColumn]}>Assigned Delivery Boy</Text>
-      <Text style={[styles.tableHeaderText, styles.actionColumn]}>Action</Text>
-    </View>
-  );
-
-  const renderTableRow = (order) => (
-    <TouchableOpacity key={order.id} style={styles.tableRow} activeOpacity={0.7}>
-      <Text style={[styles.tableCellText, styles.orderIdColumn]}>#{order.id}</Text>
-      <Text style={[styles.tableCellText, styles.customerColumn]} numberOfLines={1}>
-        {order.customer_name}
-      </Text>
-      <Text style={[styles.tableCellText, styles.amountColumn]}>₹{order.total_amount}</Text>
-      <Text style={[styles.tableCellText, styles.dateColumn]} numberOfLines={1}>
-        {new Date(order.created_at).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric'
-        })}
-      </Text>
-      <View style={styles.statusColumn}>
-        <View style={[styles.tableStatusBadge, { backgroundColor: getPaymentStatusColor(order.payment_status) }]}>
-          <Text style={styles.tableStatusText}>{order.payment_status}</Text>
+  const renderListRow = (order) => {
+    const [color] = getTone(order.delivery_status);
+    return (
+      <TouchableOpacity key={order.id} style={styles.listRow} activeOpacity={0.85} onPress={() => openOrder(order)}>
+        <View style={[styles.listStatusBar, { backgroundColor: color }]} />
+        <View style={styles.flex1}>
+          <Text style={styles.listTitle} numberOfLines={1}>
+            #{order.id} • {order.customer_name}
+          </Text>
+          <Text style={styles.listMeta} numberOfLines={1}>
+            {formatDate(order.created_at)} • {prettyStatus(order.delivery_status)} • {prettyStatus(order.payment_status)}
+          </Text>
         </View>
-      </View>
-      <View style={styles.statusColumn}>
-        <View style={[styles.tableStatusBadge, { backgroundColor: getStatusColor(order.delivery_status) }]}>
-          <Text style={styles.tableStatusText}>{order.delivery_status}</Text>
-        </View>
-      </View>
-      <Text style={[styles.tableCellText, styles.deliveryBoyColumn]} numberOfLines={1}>
-        {order.assigned_delivery_boy || 'Not Assigned'}
-      </Text>
-      <View style={styles.actionColumn}>
-        <TouchableOpacity 
-          style={styles.actionButton}
-          onPress={() => navigation.navigate('FarmerOrderDetails', { orderId: order.id })}
-        >
-          <Icon name="eye" size={14} color="#019a34" />
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
-  );
+        <Text style={styles.listAmount}>₹{parseFloat(order.total_amount)}</Text>
+        <Ionicons name="chevron-forward" size={p(16)} color={COLORS.textLight} />
+      </TouchableOpacity>
+    );
+  };
 
   const renderSkeletonLoader = () => (
-    <View style={styles.skeletonContainer}>
+    <View style={styles.content}>
       {[1, 2, 3].map((index) => (
         <View key={index} style={styles.skeletonCard}>
-          <SkeletonLoader height={p(20)} width="40%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(16)} width="60%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(16)} width="80%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(16)} width="50%" borderRadius={p(4)} />
+          <SkeletonLoader height={p(18)} width="45%" borderRadius={p(4)} />
+          <SkeletonLoader height={p(14)} width="65%" borderRadius={p(4)} />
+          <SkeletonLoader height={p(14)} width="80%" borderRadius={p(4)} />
+          <SkeletonLoader height={p(22)} width="50%" borderRadius={p(11)} />
         </View>
       ))}
     </View>
@@ -244,69 +257,82 @@ const FarmerOrdersScreen = ({ navigation }) => {
 
   const renderEmptyState = () => (
     <View style={styles.emptyContainer}>
-      <Icon name="shopping-cart" size={p(80)} color="#ccc" />
-      <Text style={styles.emptyTitle}>No Orders Yet</Text>
+      <View style={styles.emptyIconCircle}>
+        <Ionicons name="receipt-outline" size={p(42)} color={COLORS.green} />
+      </View>
+      <Text style={styles.emptyTitle}>No orders yet</Text>
       <Text style={styles.emptySubtitle}>
-        You haven't received any orders yet. Your orders will appear here once customers start placing them.
+        Orders from customers will appear here as soon as they are placed.
       </Text>
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Orders"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Orders"
+        showBackButton={false}
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
       />
 
-      {loading ? (
+      {loading && !orders?.length ? (
         renderSkeletonLoader()
-      ) : orders?.length === 0 ? (
+      ) : !orders?.length ? (
         renderEmptyState()
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Your Orders</Text>
-            <TouchableOpacity style={styles.viewModeButton} onPress={toggleViewMode}>
-              <Icon 
-                name={viewMode === 'cards' ? 'list' : 'th-large'} 
-                size={16} 
-                color="#019a34" 
-              />
-            </TouchableOpacity>
+            <View style={styles.flex1}>
+              <Text style={styles.headerTitle}>Your orders</Text>
+              <Text style={styles.headerSubtitle}>
+                {visibleOrders.length} order{visibleOrders.length === 1 ? '' : 's'}
+              </Text>
+            </View>
+            <View style={styles.viewToggle}>
+              <TouchableOpacity
+                style={[styles.toggleButton, viewMode === 'cards' && styles.toggleButtonActive]}
+                onPress={() => viewMode !== 'cards' && toggleViewMode()}
+              >
+                <Ionicons name="grid-outline" size={p(15)} color={viewMode === 'cards' ? COLORS.white : COLORS.textMuted} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toggleButton, viewMode === 'list' && styles.toggleButtonActive]}
+                onPress={() => viewMode !== 'list' && toggleViewMode()}
+              >
+                <Ionicons name="list-outline" size={p(16)} color={viewMode === 'list' ? COLORS.white : COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {renderSearchBar()}
+          {renderFilters()}
 
-          {filteredOrders.length === 0 && searchQuery.trim() !== '' ? (
+          {visibleOrders.length === 0 ? (
             <View style={styles.noResultsContainer}>
-              <Icon name="search" size={p(60)} color="#ccc" />
-              <Text style={styles.noResultsTitle}>No Results Found</Text>
-              <Text style={styles.noResultsSubtitle}>
-                No orders match your search "{searchQuery}"
-              </Text>
-              <TouchableOpacity style={styles.clearSearchButton} onPress={clearSearch}>
-                <Text style={styles.clearSearchButtonText}>Clear Search</Text>
+              <Ionicons name="search-outline" size={p(48)} color="#ccc" />
+              <Text style={styles.noResultsTitle}>No matching orders</Text>
+              <Text style={styles.noResultsSubtitle}>Try a different search or status filter</Text>
+              <TouchableOpacity
+                style={styles.clearSearchButton}
+                onPress={() => {
+                  clearSearch();
+                  setStatusFilter('all');
+                }}
+              >
+                <Text style={styles.clearSearchButtonText}>Clear filters</Text>
               </TouchableOpacity>
             </View>
+          ) : viewMode === 'cards' ? (
+            visibleOrders.map(renderOrderCard)
           ) : (
-            <>
-              {viewMode === 'cards' ? (
-                <View style={styles.ordersList}>
-                  {filteredOrders?.map(renderOrderCard)}
-                </View>
-              ) : (
-                <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.tableScrollContainer}>
-                  <View style={styles.tableContainer}>
-                    {renderTableHeader()}
-                    {filteredOrders?.map(renderTableRow)}
-                  </View>
-                </ScrollView>
-              )}
-            </>
+            <View style={styles.listContainer}>{visibleOrders.map(renderListRow)}</View>
           )}
         </ScrollView>
       )}
@@ -320,308 +346,204 @@ const FarmerOrdersScreen = ({ navigation }) => {
           dispatch(clearFarmerOrdersError());
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-  header: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28) },
+
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: p(12) },
+  headerTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  headerSubtitle: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
+  viewToggle: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(3),
   },
-  headerTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-  },
-  viewModeButton: {
-    backgroundColor: '#fff',
-    width: p(30),
-    height: p(30),
-    borderRadius: p(15),
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  ordersList: {
-    gap: p(10),
-    paddingBottom: p(16),
-  },
-  ordersListContainer: {
-    paddingBottom: p(16),
-  },
-  orderCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(10),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  orderHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(6),
-  },
-  orderInfo: {
-    flex: 1,
-  },
-  orderId: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(1),
-  },
-  orderDate: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  amountText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-  },
-  orderDetails: {
-    marginBottom: p(6),
-    gap: p(3),
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: p(4),
-  },
-  detailText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  statusRow: {
-    flexDirection: 'row',
-    gap: p(6),
-  },
-  statusBadge: {
-    paddingHorizontal: p(5),
-    paddingVertical: p(2),
-    borderRadius: p(6),
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-    textTransform: 'capitalize',
-  },
-  // Table view styles
-  tableScrollContainer: {
-    flex: 1,
-  },
-  tableContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    minWidth: p(800), // Minimum width to ensure all columns are visible
-  },
-  tableHeader: {
-    flexDirection: 'row',
-    backgroundColor: '#f8f9fa',
-    paddingVertical: p(16),
-    paddingHorizontal: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#e9ecef',
-  },
-  tableHeaderText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#495057',
-    textAlign: 'center',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: p(16),
-    paddingHorizontal: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f3f4',
-    alignItems: 'center',
-    minHeight: p(60),
-  },
-  tableCellText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-    textAlign: 'center',
-  },
-  // Column widths with proper spacing
-  orderIdColumn: {
-    width: p(80),
-    textAlign: 'left',
-    paddingRight: p(8),
-  },
-  customerColumn: {
-    width: p(120),
-    textAlign: 'left',
-    paddingRight: p(8),
-  },
-  amountColumn: {
-    width: p(100),
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-    paddingRight: p(8),
-  },
-  dateColumn: {
-    width: p(100),
-    paddingRight: p(8),
-  },
-  statusColumn: {
-    width: p(120),
-    alignItems: 'center',
-    paddingRight: p(8),
-  },
-  deliveryBoyColumn: {
-    width: p(140),
-    textAlign: 'left',
-    paddingRight: p(8),
-  },
-  actionColumn: {
-    width: p(80),
-    alignItems: 'center',
-  },
-  tableStatusBadge: {
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(6),
-    minWidth: p(80),
-  },
-  tableStatusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-    textTransform: 'capitalize',
-    textAlign: 'center',
-  },
-  actionButton: {
-    backgroundColor: '#f8f9fa',
-    padding: p(8),
-    borderRadius: p(6),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Search bar styles
-  searchContainer: {
-    marginBottom: p(16),
-  },
+  toggleButton: { width: p(34), height: p(30), borderRadius: p(8), alignItems: 'center', justifyContent: 'center' },
+  toggleButtonActive: { backgroundColor: COLORS.green },
+
   searchInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: p(6),
-    paddingHorizontal: p(8),
-    paddingVertical: p(5),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  searchIcon: {
-    marginRight: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(12),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: p(12),
+    height: p(46),
   },
   searchInput: {
     flex: 1,
-    fontSize: fontSizes.sm,
+    marginHorizontal: p(8),
+    fontSize: p(14),
     fontFamily: 'Poppins-Regular',
-    color: '#333',
+    color: COLORS.text,
+    paddingVertical: 0,
   },
-  clearButton: {
-    padding: p(3),
-    marginLeft: p(6),
-  },
-  // No results styles
-  noResultsContainer: {
-    flex: 1,
-    justifyContent: 'center',
+
+  // Filters
+  filters: { marginTop: p(12), marginBottom: p(14), marginHorizontal: -p(14) },
+  filtersContent: { paddingHorizontal: p(14), gap: p(8) },
+  filterChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: p(40),
-    minHeight: p(300),
-  },
-  noResultsTitle: {
-    fontSize: fontSizes.xl,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginTop: p(20),
-    marginBottom: p(8),
-  },
-  noResultsSubtitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: p(30),
-    lineHeight: p(24),
-  },
-  clearSearchButton: {
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(24),
-    paddingVertical: p(12),
-    borderRadius: p(8),
-  },
-  clearSearchButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  skeletonContainer: {
-    padding: p(12),
-    gap: p(12),
-  },
-  skeletonCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
     gap: p(6),
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(20),
+    paddingLeft: p(14),
+    paddingRight: p(6),
+    paddingVertical: p(5),
   },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  filterChipSelected: { backgroundColor: COLORS.green, borderColor: COLORS.green },
+  filterChipText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  filterChipTextSelected: { color: COLORS.white },
+  filterCount: {
+    minWidth: p(22),
+    height: p(22),
+    borderRadius: p(11),
+    paddingHorizontal: p(6),
+    backgroundColor: COLORS.bg,
     alignItems: 'center',
-    padding: p(40),
+    justifyContent: 'center',
   },
-  emptyTitle: {
-    fontSize: fontSizes.xl,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginTop: p(20),
-    marginBottom: p(8),
+  filterCountSelected: { backgroundColor: 'rgba(255,255,255,0.25)' },
+  filterCountText: { fontSize: p(11), fontFamily: 'Poppins-Bold', color: COLORS.textMuted },
+  filterCountTextSelected: { color: COLORS.white },
+
+  // Card
+  orderCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(14),
+    marginBottom: p(12),
   },
+  orderTop: { flexDirection: 'row', alignItems: 'center' },
+  orderIconWrap: {
+    width: p(40),
+    height: p(40),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(12),
+  },
+  orderId: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  orderDate: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  amountText: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  customerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: p(12),
+    padding: p(10),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+  },
+  avatar: {
+    width: p(34),
+    height: p(34),
+    borderRadius: p(17),
+    backgroundColor: COLORS.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(10),
+  },
+  avatarText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  customerName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
+  metaText: { flexShrink: 1, fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  deliveryRow: { marginTop: p(8), paddingHorizontal: p(2) },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: p(12),
+    paddingTop: p(12),
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
+  },
+  pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6), flex: 1 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
+  },
+  pillText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+
+  // Compact list
+  listContainer: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    paddingVertical: p(12),
+    paddingRight: p(12),
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  listStatusBar: { width: p(4), alignSelf: 'stretch', borderTopRightRadius: p(4), borderBottomRightRadius: p(4) },
+  listTitle: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  listMeta: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  listAmount: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.green },
+
+  // Skeleton / empty / no results
+  skeletonCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(14),
+    marginBottom: p(12),
+    gap: p(10),
+  },
+  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(32) },
+  emptyIconCircle: {
+    width: p(96),
+    height: p(96),
+    borderRadius: p(48),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(18) },
   emptySubtitle: {
-    fontSize: fontSizes.base,
+    fontSize: p(13),
     fontFamily: 'Poppins-Regular',
-    color: '#666',
+    color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: p(24),
+    marginTop: p(4),
   },
+  noResultsContainer: { alignItems: 'center', paddingVertical: p(36) },
+  noResultsTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(12) },
+  noResultsSubtitle: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(4) },
+  clearSearchButton: {
+    marginTop: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.green,
+    borderRadius: p(8),
+    paddingHorizontal: p(18),
+    paddingVertical: p(8),
+  },
+  clearSearchButtonText: { color: COLORS.green, fontSize: p(13), fontFamily: 'Poppins-Bold' },
 });
 
 export default FarmerOrdersScreen;
-

@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
@@ -13,9 +11,10 @@ import {
   Platform,
 } from 'react-native';
 import SkeletonLoader from '../../../components/SkeletonLoader';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import ProductCard from '../../../components/ProductCard';
 import { useSelector, useDispatch } from 'react-redux';
@@ -363,11 +362,9 @@ const ProductDetailScreen = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Details"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Details"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -520,7 +517,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
                     style={styles.quantityButton}
                     onPress={() => handleQuantityChange('increase')}
                   >
-                    <Icon name="plus" size={16} color="#019a34" />
+                    <Icon name="plus" size={16} color={COLORS.green} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -548,13 +545,13 @@ const ProductDetailScreen = ({ navigation, route }) => {
                         farmerName: completeProduct.farmer.name
                       })}
                     >
-                      <Icon name="user" size={16} color="#019a34" style={styles.farmerIcon} />
+                      <Icon name="user" size={16} color={COLORS.green} style={styles.farmerIcon} />
                       <Text style={styles.farmerName}>{completeProduct.farmer.name}</Text>
-                      <Icon name="chevron-right" size={14} color="#019a34" style={styles.farmerChevron} />
+                      <Icon name="chevron-right" size={14} color={COLORS.green} style={styles.farmerChevron} />
                     </TouchableOpacity>
                     {completeProduct.farmer.phone && (
                       <View style={styles.farmerInfo}>
-                        <Icon name="phone" size={16} color="#019a34" style={styles.farmerIcon} />
+                        <Icon name="phone" size={16} color={COLORS.green} style={styles.farmerIcon} />
                         <TouchableOpacity onPress={handlePhonePress}>
                           <Text style={styles.farmerPhone}>{completeProduct.farmer.phone}</Text>
                         </TouchableOpacity>
@@ -638,22 +635,23 @@ const ProductDetailScreen = ({ navigation, route }) => {
         secondaryButtonText="View Wishlist"
         onSecondaryButtonPress={handleViewWishlist}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
   },
   content: {
     flex: 1,
   },
   // Product Image Section
   imageSection: {
-    backgroundColor: '#f0f8f0',
+    backgroundColor: COLORS.bg,
     padding: p(16),
+    paddingBottom: p(26),
     marginBottom: p(0),
     position: 'relative',
   },
@@ -718,36 +716,28 @@ const styles = StyleSheet.create({
   },
   activeThumbnail: {
     borderWidth: 2,
-    borderColor: '#019a34',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
+    borderColor: COLORS.green,
   },
   thumbnailImage: {
     width: p(50),
     height: p(50),
-    borderRadius: p(4),
-    backgroundColor: '#f0f0f0',
+    borderRadius: p(6),
+    backgroundColor: COLORS.bg,
   },
 
   // Product Information Card
   productCard: {
-    backgroundColor: '#f6fbf7',
-    borderTopLeftRadius: p(8),
-    borderTopRightRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: p(18),
+    borderTopRightRadius: p(18),
     padding: p(16),
     marginTop: p(-16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
   },
   productName: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(20),
+    color: COLORS.text,
     marginBottom: p(8),
     fontFamily: 'Poppins-Bold',
   },
@@ -765,68 +755,68 @@ const styles = StyleSheet.create({
     marginBottom: p(16),
   },
   productPrice: {
-    fontSize: fontSizes.base,
-    color: '#019a34',
+    fontSize: p(18),
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
   quantitySelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    paddingHorizontal: p(8),
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: '#D6EEDB',
+    paddingHorizontal: p(6),
+    paddingVertical: p(4),
   },
   quantityButton: {
-    width: p(32),
-    height: p(32),
-    borderRadius: p(16),
+    width: p(30),
+    height: p(30),
+    borderRadius: p(8),
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+    backgroundColor: COLORS.white,
   },
   quantityText: {
-    fontSize: fontSizes.sm,
-    color: '#333',
+    fontSize: p(13),
+    color: COLORS.text,
     marginHorizontal: p(12),
-    fontFamily: 'Poppins-SemiBold',
+    fontFamily: 'Poppins-Bold',
   },
 
   // Product Details Section
   detailsSection: {
-    marginBottom: p(20),
+    marginBottom: p(18),
   },
   detailsTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
-    marginBottom: p(8),
+    fontSize: p(15),
+    color: COLORS.text,
+    marginBottom: p(6),
     fontFamily: 'Poppins-Bold',
   },
   detailsText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    lineHeight: p(18),
+    fontSize: p(13),
+    color: COLORS.textMuted,
+    lineHeight: p(20),
     fontFamily: 'Poppins-Regular',
   },
   readMoreText: {
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-SemiBold',
   },
 
   // Farmer Section
   farmerSection: {
     marginBottom: p(20),
-    backgroundColor: '#f0f8f0',
-    borderRadius: p(8),
-    padding: p(12),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(14),
   },
   farmerTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
+    fontSize: p(15),
+    color: COLORS.text,
     marginBottom: p(8),
     fontFamily: 'Poppins-Bold',
   },
@@ -839,8 +829,8 @@ const styles = StyleSheet.create({
     marginRight: p(8),
   },
   farmerName: {
-    fontSize: fontSizes.sm,
-    color: '#019a34',
+    fontSize: p(13),
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
     flex: 1,
   },
@@ -848,8 +838,8 @@ const styles = StyleSheet.create({
     marginLeft: p(8),
   },
   farmerPhone: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(13),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   noFarmerInfo: {
@@ -858,8 +848,8 @@ const styles = StyleSheet.create({
     marginBottom: p(6),
   },
   noFarmerText: {
-    fontSize: fontSizes.sm,
-    color: '#999',
+    fontSize: p(13),
+    color: COLORS.textLight,
     fontFamily: 'Poppins-Regular',
     fontStyle: 'italic',
   },
@@ -869,68 +859,63 @@ const styles = StyleSheet.create({
     marginBottom: p(16),
   },
   relatedTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
+    fontSize: p(15),
+    color: COLORS.text,
     marginBottom: p(12),
     fontFamily: 'Poppins-Bold',
   },
   noRelatedProducts: {
     padding: p(20),
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
   },
   noRelatedText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(13),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     fontStyle: 'italic',
   },
 
   // Bottom Fixed Bar
   bottomBar: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.white,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: p(16),
     paddingVertical: p(12),
     borderTopWidth: 1,
-    borderTopColor: '#e9ecef',
+    borderTopColor: COLORS.border,
     marginBottom: Platform.OS === 'android' ? 44 : 0,
   },
   totalSection: {
     flex: 1,
   },
   totalLabel: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    marginBottom: p(4),
+    fontSize: p(11),
+    color: COLORS.textMuted,
+    marginBottom: p(2),
     fontFamily: 'Poppins-Regular',
   },
   totalPrice: {
-    fontSize: fontSizes.base,
-    color: '#019a34',
+    fontSize: p(18),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
   },
   addToCartButton: {
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(20),
-    paddingVertical: p(8),
-    borderRadius: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.green,
+    paddingHorizontal: p(24),
+    paddingVertical: p(11),
+    borderRadius: p(10),
   },
   addToCartButtonDisabled: {
-    backgroundColor: 'grey',
-    opacity: 0.5
+    backgroundColor: COLORS.textLight,
+    opacity: 0.6
   },
   addToCartText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
+    color: COLORS.white,
+    fontSize: p(14),
     fontFamily: 'Poppins-Bold',
   },
 
@@ -985,17 +970,17 @@ const styles = StyleSheet.create({
   },
   outOfStockText: {
     color: '#f44336',
-    fontWeight: 'bold',
+    fontFamily: 'Poppins-Bold',
     marginTop: 8,
   },
   inStockText: {
     color: '#4caf50',
-    fontWeight: 'bold',
+    fontFamily: 'Poppins-Bold',
     marginTop: 8,
   },
   stockStatusText: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontFamily: 'Poppins-Bold',
     marginTop: 8,
   }
 });

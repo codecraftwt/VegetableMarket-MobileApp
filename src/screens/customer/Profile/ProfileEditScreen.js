@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Modal, FlatList } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Modal, FlatList } from 'react-native';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchProfile, updateProfile } from '../../../redux/slices/profileSlice';
@@ -1068,11 +1069,9 @@ const ProfileEditScreen = ({ navigation, route }) => {
   ]);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Edit Profile"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Edit Profile"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
@@ -1176,18 +1175,18 @@ const ProfileEditScreen = ({ navigation, route }) => {
         onCancel={() => setShowConfirmAddAddressModal(false)}
         type="info"
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
     flexGrow: 1,
@@ -1197,18 +1196,13 @@ const styles = StyleSheet.create({
   // Tab Navigation
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
-    marginHorizontal: p(16),
-    marginTop: p(16),
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    marginHorizontal: p(14),
+    marginTop: p(14),
+    borderRadius: p(12),
     padding: p(4),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   tabButton: {
     flex: 1,
@@ -1216,41 +1210,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: p(10),
-    paddingHorizontal: p(16),
-    borderRadius: p(8),
+    paddingHorizontal: p(14),
+    borderRadius: p(9),
     gap: p(6),
   },
   activeTabButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
   },
   tabButtonText: {
     fontSize: fontSizes.xs,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-SemiBold',
   },
   activeTabButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontFamily: 'Poppins-SemiBold',
   },
 
   // Tab Content
   tabContent: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
     padding: p(16),
-    marginTop: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    marginTop: p(14),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
     marginBottom: p(44),
   },
   sectionTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(17),
+    color: COLORS.text,
     marginBottom: p(14),
     textAlign: 'center',
     fontFamily: 'Poppins-Bold',
@@ -1258,27 +1247,27 @@ const styles = StyleSheet.create({
 
   // Input Groups
   inputGroup: {
-    marginBottom: p(16),
+    marginBottom: p(14),
   },
   inputLabel: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     marginBottom: p(6),
     fontFamily: 'Poppins-SemiBold',
   },
   requiredAsterisk: {
-    color: '#dc3545',
+    color: COLORS.red,
     fontFamily: 'Poppins-Bold',
   },
   textInput: {
     fontSize: fontSizes.sm,
-    color: '#333',
-    paddingVertical: p(12),
-    paddingHorizontal: p(16),
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
+    color: COLORS.text,
+    paddingVertical: p(11),
+    paddingHorizontal: p(14),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: COLORS.border,
     fontFamily: 'Poppins-Regular',
   },
   bioInput: {
@@ -1291,21 +1280,16 @@ const styles = StyleSheet.create({
 
   // Save Button
   saveButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingVertical: p(12),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
+    borderRadius: p(10),
     alignItems: 'center',
-    marginTop: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    marginTop: p(14),
   },
   saveButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
+    color: COLORS.white,
+    fontSize: p(14),
     fontFamily: 'Poppins-Bold',
   },
   saveButtonDisabled: {
@@ -1466,6 +1450,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    fontFamily: 'Poppins-Regular',
   },
   dropdownButtonText: {
     fontSize: fontSizes.sm,

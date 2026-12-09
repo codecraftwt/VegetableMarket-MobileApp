@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     color: '#333',
     marginTop: p(15),
     marginBottom: p(8),
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
   },
   emptySubtitle: {
     fontSize: fontSizes.sm,

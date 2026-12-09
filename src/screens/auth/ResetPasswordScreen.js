@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: fontSizes['2xl'],
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
     color: '#019a34',
     marginBottom: 10,
     textAlign: 'center',
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
   },
   verifiedTitle: {
     fontSize: fontSizes['2xl'],
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
     color: '#019a34',
     marginBottom: p(12),
     textAlign: 'center',

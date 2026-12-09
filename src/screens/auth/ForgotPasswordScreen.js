@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   // },
   title: {
     fontSize: fontSizes['2xl'],
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
     color: '#019a34',
     marginBottom: 10,
     textAlign: 'center',
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
   resendButtonText: {
     color: '#019a34',
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     fontSize: fontSizes.sm,
   },
   loginContainer: {

@@ -1,15 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions } from 'react-native';
-import { p } from '../utils/Responsive';
-import { fontSizes } from '../utils/fonts';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Pressable } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { p } from '../utils/Responsive';
+import { COLORS } from '../utils/theme';
 
-const { width } = Dimensions.get('window');
-
-const SuccessModal = ({ 
-  visible, 
-  onClose, 
-  title = 'Success!', 
+const SuccessModal = ({
+  visible,
+  onClose,
+  title = 'Success!',
   message = 'Operation completed successfully',
   buttonText = 'OK',
   onButtonPress,
@@ -17,68 +15,56 @@ const SuccessModal = ({
   secondaryButtonText = 'Cancel',
   onSecondaryButtonPress,
   buttonStyle,
-  closeOnBackdropPress = true
+  closeOnBackdropPress = true,
 }) => {
+  const close = () => onClose && onClose();
+
   const handleButtonPress = () => {
-    onClose();
-    if (onButtonPress) {
-      onButtonPress();
-    }
+    close();
+    onButtonPress && onButtonPress();
   };
 
   const handleSecondaryButtonPress = () => {
-    if (onSecondaryButtonPress) {
-      onSecondaryButtonPress();
-    }
+    onSecondaryButtonPress && onSecondaryButtonPress();
   };
 
   return (
     <Modal
       visible={visible}
-      transparent={true}
+      transparent
       animationType="fade"
-      onRequestClose={closeOnBackdropPress ? onClose : undefined}
+      onRequestClose={closeOnBackdropPress ? close : undefined}
+      statusBarTranslucent
     >
-      <View style={styles.overlay}>
-        <TouchableOpacity 
-          style={styles.overlayTouchable} 
-          activeOpacity={1} 
-          onPress={closeOnBackdropPress ? onClose : undefined}
-        />
-        <View style={styles.modalContainer}>
-          {/* Success Icon */}
-          <View style={styles.iconContainer}>
-            <Icon name="check-circle" size={p(50)} color="#4CAF50" />
+      <Pressable style={styles.overlay} onPress={closeOnBackdropPress ? close : undefined}>
+        <Pressable style={styles.card} onPress={() => {}}>
+          <View style={styles.iconCircle}>
+            <Icon name="check" size={p(28)} color={COLORS.white} />
           </View>
 
-          {/* Title */}
           <Text style={styles.title}>{title}</Text>
+          {message ? <Text style={styles.message}>{message}</Text> : null}
 
-          {/* Message */}
-          <Text style={styles.message}>{message}</Text>
-
-          {/* Buttons Container */}
-          <View style={styles.buttonsContainer}>
+          <View style={styles.buttons}>
             {showSecondaryButton && (
-              <TouchableOpacity 
-                style={[styles.button, styles.secondaryButton, { paddingVertical: p(9.8), paddingHorizontal: p(15),}]} 
+              <TouchableOpacity
+                style={[styles.button, styles.secondaryButton]}
                 onPress={handleSecondaryButtonPress}
                 activeOpacity={0.8}
               >
-                <Text style={styles.secondaryButtonText}>{secondaryButtonText}</Text>
+                <Text style={styles.secondaryText} numberOfLines={1}>{secondaryButtonText}</Text>
               </TouchableOpacity>
             )}
-            
-            <TouchableOpacity 
-              style={[styles.button, styles.primaryButton, buttonStyle]} 
+            <TouchableOpacity
+              style={[styles.button, styles.primaryButton, buttonStyle]}
               onPress={handleButtonPress}
-              activeOpacity={0.8}
+              activeOpacity={0.85}
             >
-              <Text style={styles.buttonText} numberOfLines={1}>{buttonText}</Text>
+              <Text style={styles.primaryText} numberOfLines={1}>{buttonText}</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 };
@@ -86,87 +72,64 @@ const SuccessModal = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(28),
   },
-  overlayTouchable: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  modalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+  card: {
+    width: '100%',
+    maxWidth: p(340),
+    backgroundColor: COLORS.white,
+    borderRadius: p(20),
+    paddingHorizontal: p(20),
+    paddingTop: p(24),
+    paddingBottom: p(18),
     alignItems: 'center',
-    width: width * 0.85,
-    maxWidth: p(320),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
   },
-  iconContainer: {
-    marginBottom: p(12),
+  iconCircle: {
+    width: p(56),
+    height: p(56),
+    borderRadius: p(28),
+    backgroundColor: COLORS.green,
+    borderWidth: p(6),
+    borderColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: p(14),
   },
   title: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(18),
     fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
     textAlign: 'center',
-    marginBottom: p(8),
   },
   message: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(13),
+    lineHeight: p(20),
     fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: p(18),
-    marginBottom: p(20),
-    paddingHorizontal: p(8),
+    marginTop: p(6),
   },
-  buttonsContainer: {
+  buttons: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: p(12),
+    gap: p(10),
     width: '100%',
+    marginTop: p(22),
   },
   button: {
-    paddingVertical: p(12),
-    paddingHorizontal: p(20),
-    borderRadius: p(8),
+    flex: 1,
+    height: p(46),
+    borderRadius: p(12),
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
+    paddingHorizontal: p(8),
   },
-  primaryButton: {
-    backgroundColor: '#4CAF50',
-  },
-  secondaryButton: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#4CAF50',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    textAlign: 'center',
-  },
-  secondaryButtonText: {
-    color: '#4CAF50',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    textAlign: 'center',
-  },
+  primaryButton: { backgroundColor: COLORS.green },
+  secondaryButton: { backgroundColor: COLORS.bg },
+  primaryText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  secondaryText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
 });
 
 export default SuccessModal;

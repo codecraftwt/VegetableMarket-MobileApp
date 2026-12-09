@@ -1,118 +1,80 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions } from 'react-native';
-import { p } from '../utils/Responsive';
-import { fontSizes } from '../utils/fonts';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Pressable } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { p } from '../utils/Responsive';
+import { COLORS } from '../utils/theme';
 
-const { width } = Dimensions.get('window');
+// Tone decides colors + default icon (a caller can still pass its own icon)
+const TONES = {
+  danger: { color: COLORS.red, bg: '#FDECEE', icon: 'trash-can-outline' },
+  warning: { color: '#D9822B', bg: '#FFF6E5', icon: 'alert-outline' },
+  success: { color: COLORS.green, bg: COLORS.greenLight, icon: 'check-circle-outline' },
+  primary: { color: COLORS.green, bg: COLORS.greenLight, icon: 'help-circle-outline' },
+};
 
-const ConfirmationModal = ({ 
-  visible, 
-  onClose, 
-  title = 'Confirm Action', 
-  message = 'Are you sure you want to proceed?',
+const resolveTone = (type, confirmButtonStyle) => {
+  if (type === 'danger' || confirmButtonStyle === 'destructive') return TONES.danger;
+  return TONES[type] || TONES.primary;
+};
+
+const ConfirmationModal = ({
+  visible,
+  onClose,
+  title = 'Are you sure?',
+  message,
   confirmText = 'Confirm',
   cancelText = 'Cancel',
   onConfirm,
   onCancel,
-  confirmButtonStyle = 'primary', 
-  icon = 'help-circle'
+  type,
+  confirmButtonStyle = 'primary',
+  icon,
+  confirmDisabled = false,
 }) => {
+  const tone = resolveTone(type, confirmButtonStyle);
+
   const handleConfirm = () => {
-    if (onConfirm) {
-      onConfirm();
-    }
-    if (onClose) {
-      onClose();
-    }
+    if (confirmDisabled) return;
+    onConfirm && onConfirm();
+    onClose && onClose();
   };
 
   const handleCancel = () => {
-    if (onCancel) {
-      onCancel();
-    }
-    if (onClose) {
-      onClose();
-    }
+    onCancel && onCancel();
+    onClose && onClose();
   };
 
-  const getIconColor = () => {
-    switch (confirmButtonStyle) {
-      case 'destructive':
-        return '#F44336';
-      case 'info':
-        return '#2196F3';
-      default:
-        return '#FF9800';
-    }
-  };
-
-  const getConfirmButtonStyle = () => {
-    switch (confirmButtonStyle) {
-      case 'destructive':
-        return styles.destructiveButton;
-      default:
-        return styles.primaryButton;
-    }
-  };
-
-  const getConfirmButtonTextStyle = () => {
-    switch (confirmButtonStyle) {
-      case 'destructive':
-        return styles.destructiveButtonText;
-      default:
-        return styles.primaryButtonText;
-    }
-  };
+  // Legacy icon names from callers -> outline versions that match the new look
+  const iconName = { 'delete-alert': 'trash-can-outline', 'help-circle': 'help-circle-outline' }[icon] || icon || tone.icon;
 
   return (
-    <Modal
-      visible={visible}
-      transparent={true}
-      animationType="fade"
-      onRequestClose={onClose || (() => {})}
-    >
-      <TouchableOpacity 
-        style={styles.overlay} 
-        activeOpacity={1} 
-        onPress={onClose || (() => {})}
-      >
-        <TouchableOpacity 
-          style={styles.modalContainer} 
-          activeOpacity={1}
-          onPress={() => {}}
-        >
-          {/* Icon */}
-          <View style={styles.iconContainer}>
-            <Icon name={icon} size={p(50)} color={getIconColor()} />
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel} statusBarTranslucent>
+      <Pressable style={styles.overlay} onPress={handleCancel}>
+        <Pressable style={styles.card} onPress={() => {}}>
+          <View style={[styles.iconCircle, { backgroundColor: tone.bg }]}>
+            <Icon name={iconName} size={p(26)} color={tone.color} />
           </View>
 
-          {/* Title */}
           <Text style={styles.title}>{title}</Text>
+          {message ? <Text style={styles.message}>{message}</Text> : null}
 
-          {/* Message */}
-          <Text style={styles.message}>{message}</Text>
-
-          {/* Buttons Container */}
-          <View style={styles.buttonsContainer}>
-            <TouchableOpacity 
-              style={[styles.button, styles.cancelButton]} 
-              onPress={handleCancel}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.cancelButtonText}>{cancelText}</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={[styles.button, getConfirmButtonStyle()]} 
+          <View style={styles.buttons}>
+            {cancelText ? (
+              <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={handleCancel} activeOpacity={0.8}>
+                <Text style={styles.cancelText} numberOfLines={1}>{cancelText}</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.button, { backgroundColor: tone.color }, confirmDisabled && styles.disabled]}
               onPress={handleConfirm}
-              activeOpacity={0.8}
+              disabled={confirmDisabled}
+              activeOpacity={0.85}
             >
-              <Text style={getConfirmButtonTextStyle()}>{confirmText}</Text>
+              <Text style={styles.confirmText} numberOfLines={1}>{confirmText}</Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 };
@@ -120,112 +82,61 @@ const ConfirmationModal = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: p(20),
+    paddingHorizontal: p(28),
   },
-  modalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(16),
-    padding: p(24),
-    alignItems: 'center',
-    width: width * 0.9,
+  card: {
+    width: '100%',
     maxWidth: p(340),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: p(20),
-    elevation: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-  },
-  iconContainer: {
-    width: p(80),
-    height: p(80),
-    borderRadius: p(40),
-    backgroundColor: 'rgba(33, 150, 243, 0.1)',
-    justifyContent: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: p(20),
+    paddingHorizontal: p(20),
+    paddingTop: p(24),
+    paddingBottom: p(18),
     alignItems: 'center',
-    marginBottom: p(20),
-    borderWidth: 2,
-    borderColor: 'rgba(33, 150, 243, 0.2)',
+  },
+  iconCircle: {
+    width: p(56),
+    height: p(56),
+    borderRadius: p(28),
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: p(14),
   },
   title: {
-    fontSize: fontSizes.xl,
-    color: '#1a1a1a',
+    fontSize: p(18),
     fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
     textAlign: 'center',
-    marginBottom: p(12),
-    letterSpacing: 0.3,
   },
   message: {
-    fontSize: fontSizes.md,
-    color: '#666',
+    fontSize: p(13),
+    lineHeight: p(20),
     fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: p(22),
-    marginBottom: p(28),
-    paddingHorizontal: p(4),
+    marginTop: p(6),
   },
-  buttonsContainer: {
+  buttons: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: p(16),
+    gap: p(10),
     width: '100%',
+    marginTop: p(22),
   },
   button: {
-    paddingVertical: p(14),
-    paddingHorizontal: p(24),
+    flex: 1,
+    height: p(46),
     borderRadius: p(12),
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    minHeight: p(48),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: p(4),
-    elevation: 3,
+    paddingHorizontal: p(8),
   },
-  cancelButton: {
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1.5,
-    borderColor: '#e9ecef',
-  },
-  primaryButton: {
-    backgroundColor: '#019a34',
-    shadowColor: '#019a34',
-    shadowOpacity: 0.3,
-    shadowRadius: p(8),
-    elevation: 6,
-  },
-  destructiveButton: {
-    backgroundColor: '#F44336',
-    shadowColor: '#F44336',
-    shadowOpacity: 0.3,
-    shadowRadius: p(8),
-    elevation: 6,
-  },
-  cancelButtonText: {
-    color: '#495057',
-    fontSize: fontSizes.md,
-    fontFamily: 'Poppins-SemiBold',
-    letterSpacing: 0.3,
-  },
-  primaryButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.md,
-    fontFamily: 'Poppins-SemiBold',
-    letterSpacing: 0.3,
-  },
-  destructiveButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.md,
-    fontFamily: 'Poppins-SemiBold',
-    letterSpacing: 0.3,
-  },
+  cancelButton: { backgroundColor: COLORS.bg },
+  cancelText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  confirmText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  disabled: { opacity: 0.6 },
 });
 
 export default ConfirmationModal;

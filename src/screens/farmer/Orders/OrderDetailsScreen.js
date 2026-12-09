@@ -3,19 +3,21 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
   TextInput,
   Modal,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchOrderById, updateOrderItemStatus, clearFarmerOrdersError, clearFarmerOrdersSuccess, clearSelectedOrder } from '../../../redux/slices/farmerOrdersSlice';
 import ErrorModal from '../../../components/ErrorModal';
@@ -127,7 +129,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
       year: 'numeric',
-      month: 'long',
+      month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit'
@@ -162,247 +164,307 @@ const OrderDetailsScreen = ({ navigation, route }) => {
       .join(' ');
   };
 
-  const getStatusColor = (status) => {
-    switch ((status || '').toLowerCase()) {
-      case 'pending':
-        return '#ffc107';
-      case 'delivered':
-        return '#28a745';
-      case 'canceled':
-      case 'cancelled':
-        return '#dc3545';
-      case 'in_transit':
-      case 'ready_for_delivery':
-        return '#17a2b8';
-      case 'out_for_delivery':
-        return '#019a34';
-      case 'accepted':
-        return '#28a745';
-      case 'rejected':
-        return '#dc3545';
-      default:
-        return '#6c757d';
-    }
+  // Soft pill colors: [text, background]
+  const STATUS_TONES = {
+    pending: ['#B7791F', '#FFF6E5'],
+    in_transit: ['#1565C0', '#E3F2FD'],
+    ready_for_delivery: ['#1565C0', '#E3F2FD'],
+    out_for_delivery: ['#6A1B9A', '#F3E5F5'],
+    delivered: [COLORS.green, COLORS.greenLight],
+    accepted: [COLORS.green, COLORS.greenLight],
+    paid: [COLORS.green, COLORS.greenLight],
+    canceled: [COLORS.red, '#FDECEE'],
+    cancelled: [COLORS.red, '#FDECEE'],
+    rejected: [COLORS.red, '#FDECEE'],
+    failed: [COLORS.red, '#FDECEE'],
+  };
+  const getTone = (status) => STATUS_TONES[(status || '').toLowerCase()] || [COLORS.textMuted, COLORS.bg];
+
+  const StatusPill = ({ status, icon }) => {
+    const [color, bg] = getTone(status);
+    return (
+      <View style={[styles.pill, { backgroundColor: bg }]}>
+        {icon ? <Ionicons name={icon} size={p(12)} color={color} /> : <View style={[styles.pillDot, { backgroundColor: color }]} />}
+        <Text style={[styles.pillText, { color }]}>{formatStatusText(status)}</Text>
+      </View>
+    );
   };
 
-  const getPaymentStatusColor = (status) => {
-    switch ((status || '').toLowerCase()) {
-      case 'pending':
-        return '#ffc107';
-      case 'paid':
-        return '#28a745';
-      case 'failed':
-        return '#dc3545';
-      default:
-        return '#6c757d';
-    }
+  const CardTitle = ({ icon, title, right }) => (
+    <View style={styles.cardTitleRow}>
+      <View style={styles.cardIcon}>
+        <Ionicons name={icon} size={p(16)} color={COLORS.green} />
+      </View>
+      <Text style={styles.cardTitle}>{title}</Text>
+      {right}
+    </View>
+  );
+
+  // Accept directly from the item row
+  const handleQuickAccept = (item) => {
+    setSelectedItem(item);
+    setIsUpdatingItemStatus(true);
+    dispatch(updateOrderItemStatus({ item_id: item.item_id, status: 'accepted' }));
   };
+
+  // Reject needs a reason: open the sheet with the reason box already shown
+  const handleQuickReject = (item) => {
+    setSelectedItem(item);
+    setShowRejectionInput(true);
+    setShowStatusModal(true);
+  };
+
+  const pendingItems = (selectedOrder?.items || []).filter(item => item.status === 'pending');
 
   const renderOrderHeader = () => (
-    <View style={styles.orderHeader}>
-      <View style={styles.orderInfo}>
-        <Text style={styles.orderId}>Order #{selectedOrder.id}</Text>
-        <Text style={styles.orderDate}>{formatDate(selectedOrder.created_at)}</Text>
-      </View>
-      <View style={styles.orderAmount}>
-        <Text style={styles.amountText}>₹{selectedOrder.total_earn}</Text>
-        <Text style={styles.amountLabel}>Total Earn</Text>
-      </View>
-    </View>
-  );
-
-  const renderCustomerInfo = () => (
-    <View style={styles.infoCard}>
-      <Text style={styles.sectionTitle}>Customer Information</Text>
-      <View style={styles.infoRow}>
-        <Icon name="user" size={20} color="#019a34" />
-        <View style={styles.infoContent}>
-          <Text style={styles.infoLabel}>Customer Name</Text>
-          <Text style={styles.infoValue}>{selectedOrder.customer?.name || 'Customer name not available'}</Text>
-        </View>
-      </View>
-      <View style={styles.infoRow}>
-        <Icon name="envelope" size={20} color="#019a34" />
-        <View style={styles.infoContent}>
-          <Text style={styles.infoLabel}>Email</Text>
-          <Text style={styles.infoValue}>{selectedOrder.customer?.email || 'Email not available'}</Text>
-        </View>
-      </View>
-    </View>
-  );
-
-  const renderDeliveryAddress = () => (
-    <View style={styles.infoCard}>
-      <Text style={styles.sectionTitle}>Delivery Address</Text>
-      <View style={styles.infoRow}>
-        <Icon name="map-marker" size={20} color="#019a34" />
-        <View style={styles.infoContent}>
-          <Text style={styles.infoLabel}>Address</Text>
-          {selectedOrder.delivery_address ? (
-            <>
-              <Text style={styles.infoValue}>{selectedOrder.delivery_address.address_line || 'Address not available'}</Text>
-              <Text style={styles.infoValue}>{selectedOrder.delivery_address.city || 'N/A'}, {selectedOrder.delivery_address.taluka || 'N/A'}</Text>
-              <Text style={styles.infoValue}>{selectedOrder.delivery_address.district || 'N/A'}, {selectedOrder.delivery_address.state || 'N/A'}</Text>
-              <Text style={styles.infoValue}>{selectedOrder.delivery_address.country || 'N/A'} - {selectedOrder.delivery_address.pincode || 'N/A'}</Text>
-            </>
-          ) : (
-            <Text style={styles.infoValue}>Delivery address not available</Text>
-          )}
-        </View>
-      </View>
-    </View>
-  );
-
-  const renderOrderStatus = () => (
-    <View style={styles.infoCard}>
-      <Text style={styles.sectionTitle}>Order Status</Text>
-      <View style={styles.statusContainer}>
-        <View style={styles.statusRow}>
-          <Text style={styles.statusLabel}>Payment Status:</Text>
-          <View style={[styles.statusBadge, { backgroundColor: getPaymentStatusColor(selectedOrder.payment_status) }]}>
-            <Text style={styles.statusText}>{formatStatusText(selectedOrder.payment_status)}</Text>
+    <View style={styles.heroCard}>
+      <View style={styles.heroTop}>
+        <View style={styles.flex1}>
+          <Text style={styles.orderId}>Order #{selectedOrder.id}</Text>
+          <View style={styles.metaRow}>
+            <Ionicons name="time-outline" size={p(12)} color={COLORS.textMuted} />
+            <Text style={styles.orderDate}>{formatDate(selectedOrder.created_at)}</Text>
           </View>
         </View>
-        <View style={styles.statusRow}>
-          <Text style={styles.statusLabel}>Delivery Status:</Text>
-          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedOrder.delivery_status) }]}>
-            <Text style={styles.statusText}>{formatStatusText(selectedOrder.delivery_status)}</Text>
-          </View>
+        <View style={styles.earnBox}>
+          <Text style={styles.earnLabel}>You earn</Text>
+          <Text style={styles.amountText}>₹{parseFloat(selectedOrder.total_earn || 0)}</Text>
         </View>
-        <View style={styles.statusRow}>
-          <Text style={styles.statusLabel}>Payment Method:</Text>
-          <Text style={styles.statusValue}>{formatStatusText(selectedOrder.payment_method)}</Text>
+      </View>
+
+      <View style={styles.heroDivider} />
+
+      <View style={styles.heroStats}>
+        <View style={styles.heroStat}>
+          <Text style={styles.heroStatLabel}>Delivery</Text>
+          <StatusPill status={selectedOrder.delivery_status} icon="cube-outline" />
+        </View>
+        <View style={styles.heroStat}>
+          <Text style={styles.heroStatLabel}>Payment</Text>
+          <StatusPill status={selectedOrder.payment_status} icon="card-outline" />
+        </View>
+        <View style={styles.heroStat}>
+          <Text style={styles.heroStatLabel}>Method</Text>
+          <Text style={styles.heroStatValue}>{formatStatusText(selectedOrder.payment_method)}</Text>
         </View>
       </View>
     </View>
   );
+
+  const renderActionBanner = () =>
+    pendingItems.length > 0 ? (
+      <View style={styles.actionBanner}>
+        <Ionicons name="alert-circle" size={p(20)} color="#B7791F" />
+        <View style={styles.flex1}>
+          <Text style={styles.actionBannerTitle}>Action needed</Text>
+          <Text style={styles.actionBannerText}>
+            {pendingItems.length} item{pendingItems.length === 1 ? '' : 's'} waiting for you to accept or reject
+          </Text>
+        </View>
+      </View>
+    ) : null;
 
   const renderOrderItems = () => (
-    <View style={styles.infoCard}>
-      <Text style={styles.sectionTitle}>Order Items</Text>
+    <View style={styles.card}>
+      <CardTitle
+        icon="basket-outline"
+        title="Items"
+        right={<Text style={styles.cardTitleMeta}>{selectedOrder.items?.length || 0}</Text>}
+      />
       {selectedOrder.items && selectedOrder.items.length > 0 ? (
-        selectedOrder.items.map((item, index) => (
-          <View key={index} style={styles.itemCard}>
-            <View style={styles.itemHeader}>
-              <Text style={styles.itemName}>{item.vegetable_name || 'Unknown Item'}</Text>
-              <TouchableOpacity 
-                style={[styles.itemStatusBadge, { backgroundColor: getStatusColor(item.status) }]}
-                onPress={() => handleItemStatusPress(item)}
-                disabled={item.status !== 'pending'}
-              >
-                <Text style={styles.itemStatusText}>{formatStatusText(item.status)}</Text>
-                {item.status === 'pending' && (
-                  <Icon name="chevron-down" size={10} color="#fff" style={styles.statusIcon} />
-                )}
-              </TouchableOpacity>
-            </View>
-            <View style={styles.itemDetails}>
-              <View style={styles.itemRow}>
-                <Text style={styles.itemLabel}>Quantity:</Text>
-                <Text style={styles.itemValue}>{item.quantity || 'N/A'} {item.unit_type || ''}</Text>
+        selectedOrder.items.map((item, index) => {
+          const isPending = item.status === 'pending';
+          const isBusy = updatingItemStatus && selectedItem?.item_id === item.item_id;
+          return (
+            <View key={index} style={[styles.itemRow, index > 0 && styles.itemRowBorder]}>
+              <View style={styles.itemTop}>
+                <View style={styles.itemThumb}>
+                  <Ionicons name="leaf" size={p(18)} color={COLORS.green} />
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={styles.itemName} numberOfLines={1}>{item.vegetable_name || 'Unknown item'}</Text>
+                  <Text style={styles.itemMeta}>
+                    {item.quantity || 'N/A'} {item.unit_type || ''} × ₹{item.price_per_kg || '0'}
+                  </Text>
+                </View>
+                <View style={styles.itemRight}>
+                  <Text style={styles.itemSubtotal}>₹{item.subtotal || '0'}</Text>
+                  <StatusPill status={item.status} />
+                </View>
               </View>
-              <View style={styles.itemRow}>
-                <Text style={styles.itemLabel}>Price per {item.unit_type || 'unit'}:</Text>
-                <Text style={styles.itemValue}>₹{item.price_per_kg || '0'}</Text>
-              </View>
-              <View style={styles.itemRow}>
-                <Text style={styles.itemLabel}>Subtotal:</Text>
-                <Text style={[styles.itemValue, styles.subtotalValue]}>₹{item.subtotal || '0'}</Text>
-              </View>
-              {item.rejection_reason && (
+
+              {item.rejection_reason ? (
                 <View style={styles.rejectionReason}>
-                  <Text style={styles.rejectionLabel}>Rejection Reason:</Text>
-                  <Text style={styles.rejectionText}>{item.rejection_reason}</Text>
+                  <Ionicons name="information-circle-outline" size={p(14)} color={COLORS.red} />
+                  <Text style={styles.rejectionText}>
+                    <Text style={styles.rejectionLabel}>Reason: </Text>
+                    {item.rejection_reason}
+                  </Text>
+                </View>
+              ) : null}
+
+              {isPending && (
+                <View style={styles.itemActions}>
+                  <TouchableOpacity
+                    style={[styles.itemActionButton, styles.rejectOutline]}
+                    onPress={() => handleQuickReject(item)}
+                    disabled={updatingItemStatus}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="close" size={p(16)} color={COLORS.red} />
+                    <Text style={[styles.itemActionText, { color: COLORS.red }]}>Reject</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.itemActionButton, styles.acceptFilled, updatingItemStatus && styles.disabled]}
+                    onPress={() => handleQuickAccept(item)}
+                    disabled={updatingItemStatus}
+                    activeOpacity={0.85}
+                  >
+                    {isBusy ? (
+                      <ActivityIndicator size="small" color={COLORS.white} />
+                    ) : (
+                      <Ionicons name="checkmark" size={p(16)} color={COLORS.white} />
+                    )}
+                    <Text style={[styles.itemActionText, { color: COLORS.white }]}>Accept</Text>
+                  </TouchableOpacity>
                 </View>
               )}
             </View>
-          </View>
-        ))
+          );
+        })
       ) : (
-        <Text style={styles.infoValue}>No items found for this order</Text>
+        <Text style={styles.emptyText}>No items found for this order</Text>
       )}
     </View>
   );
 
-  const renderStatusModal = () => (
-    <Modal
-      visible={showStatusModal}
-      transparent={true}
-      animationType="fade"
-      onRequestClose={closeStatusModal}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.statusModalContainer}>
-          <View style={styles.statusModalHeader}>
-            <Text style={styles.statusModalTitle}>Update Item Status</Text>
-            <TouchableOpacity onPress={closeStatusModal} style={styles.closeButton}>
-              <Icon name="times" size={20} color="#666" />
-            </TouchableOpacity>
-          </View>
-          
-          <View style={styles.statusModalContent}>
-            <Text style={styles.itemNameText}>{selectedItem?.vegetable_name}</Text>
-            <Text style={styles.itemDetailsText}>
-              Quantity: {selectedItem?.quantity} {selectedItem?.unit_type}
-            </Text>
-            
-            <View style={styles.actionButtons}>
-              <TouchableOpacity 
-                style={[styles.actionButton, styles.acceptButton]}
-                onPress={handleAcceptItem}
-                disabled={updatingItemStatus}
-              >
-                <Icon name="check" size={16} color="#fff" />
-                <Text style={styles.actionButtonText}>Accept</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity 
-                style={[styles.actionButton, styles.rejectButton]}
-                onPress={() => {
-                  // Show rejection reason input
-                  setShowRejectionInput(true);
-                }}
-                disabled={updatingItemStatus}
-              >
-                <Icon name="times" size={16} color="#fff" />
-                <Text style={styles.actionButtonText}>Reject</Text>
-              </TouchableOpacity>
-            </View>
-            
-            {showRejectionInput && (
-              <View style={styles.rejectionInputContainer}>
-                <Text style={styles.rejectionInputLabel}>Rejection Reason:</Text>
-                <TextInput
-                  style={styles.rejectionInput}
-                  placeholder="Enter reason for rejection..."
-                  value={rejectionReason}
-                  onChangeText={setRejectionReason}
-                  multiline={true}
-                  numberOfLines={3}
-                />
-                <View style={styles.rejectionButtons}>
-                  <TouchableOpacity 
-                    style={[styles.rejectionButton, styles.cancelRejectionButton]}
-                    onPress={() => {
-                      setShowRejectionInput(false);
-                      setRejectionReason('');
-                    }}
-                  >
-                    <Text style={styles.cancelRejectionButtonText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity 
-                    style={[styles.rejectionButton, styles.submitRejectionButton]}
-                    onPress={handleRejectItem}
-                    disabled={updatingItemStatus || !rejectionReason.trim()}
-                  >
-                    <Text style={styles.submitRejectionButtonText}>Submit</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
+  const renderCustomerInfo = () => (
+    <View style={styles.card}>
+      <CardTitle icon="person-outline" title="Customer" />
+      <View style={styles.customerRow}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{(selectedOrder.customer?.name || '?').charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={styles.flex1}>
+          <Text style={styles.customerName}>{selectedOrder.customer?.name || 'Customer name not available'}</Text>
+          <View style={styles.metaRow}>
+            <Ionicons name="mail-outline" size={p(12)} color={COLORS.textMuted} />
+            <Text style={styles.metaText} numberOfLines={1}>{selectedOrder.customer?.email || 'Email not available'}</Text>
           </View>
         </View>
       </View>
+    </View>
+  );
+
+  const renderDeliveryAddress = () => {
+    const a = selectedOrder.delivery_address;
+    const lines = a
+      ? [
+          a.address_line,
+          [a.city, a.taluka].filter(Boolean).join(', '),
+          [a.district, a.state].filter(Boolean).join(', '),
+          [a.country, a.pincode].filter(Boolean).join(' - '),
+        ].filter(Boolean)
+      : [];
+    return (
+      <View style={styles.card}>
+        <CardTitle icon="location-outline" title="Delivery address" />
+        {lines.length ? (
+          <View style={styles.addressBox}>
+            {a.address_label ? <Text style={styles.addressLabel}>{a.address_label}</Text> : null}
+            {lines.map((line, i) => (
+              <Text key={i} style={styles.addressText}>{line}</Text>
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.emptyText}>Delivery address not available</Text>
+        )}
+      </View>
+    );
+  };
+
+  const renderStatusModal = () => (
+    <Modal visible={showStatusModal} transparent={true} animationType="slide" onRequestClose={closeStatusModal}>
+      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <TouchableOpacity style={styles.flex1} activeOpacity={1} onPress={closeStatusModal} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHandle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{showRejectionInput ? 'Reject item' : 'Respond to item'}</Text>
+            <TouchableOpacity onPress={closeStatusModal} hitSlop={8}>
+              <Ionicons name="close" size={p(22)} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.sheetItem}>
+            <View style={styles.itemThumb}>
+              <Ionicons name="leaf" size={p(18)} color={COLORS.green} />
+            </View>
+            <View style={styles.flex1}>
+              <Text style={styles.itemName}>{selectedItem?.vegetable_name}</Text>
+              <Text style={styles.itemMeta}>Quantity: {selectedItem?.quantity} {selectedItem?.unit_type}</Text>
+            </View>
+          </View>
+
+          {showRejectionInput ? (
+            <>
+              <Text style={styles.inputLabel}>Reason for rejection</Text>
+              <TextInput
+                style={styles.rejectionInput}
+                placeholder="e.g. Out of stock, quality not good today…"
+                placeholderTextColor={COLORS.textLight}
+                value={rejectionReason}
+                onChangeText={setRejectionReason}
+                multiline={true}
+                numberOfLines={3}
+                textAlignVertical="top"
+              />
+              <View style={styles.sheetButtons}>
+                <TouchableOpacity
+                  style={[styles.sheetButton, styles.sheetButtonGhost]}
+                  onPress={() => {
+                    setShowRejectionInput(false);
+                    setRejectionReason('');
+                  }}
+                >
+                  <Text style={styles.sheetButtonGhostText}>Back</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.sheetButton, styles.sheetButtonDanger, (updatingItemStatus || !rejectionReason.trim()) && styles.disabled]}
+                  onPress={handleRejectItem}
+                  disabled={updatingItemStatus || !rejectionReason.trim()}
+                >
+                  {updatingItemStatus ? <ActivityIndicator size="small" color={COLORS.white} /> : null}
+                  <Text style={styles.sheetButtonText}>Reject item</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : (
+            <View style={styles.sheetButtons}>
+              <TouchableOpacity
+                style={[styles.sheetButton, styles.sheetButtonDangerOutline]}
+                onPress={() => setShowRejectionInput(true)}
+                disabled={updatingItemStatus}
+              >
+                <Ionicons name="close" size={p(16)} color={COLORS.red} />
+                <Text style={[styles.sheetButtonText, { color: COLORS.red }]}>Reject</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.sheetButton, styles.sheetButtonPrimary, updatingItemStatus && styles.disabled]}
+                onPress={handleAcceptItem}
+                disabled={updatingItemStatus}
+              >
+                {updatingItemStatus ? (
+                  <ActivityIndicator size="small" color={COLORS.white} />
+                ) : (
+                  <Ionicons name="checkmark" size={p(16)} color={COLORS.white} />
+                )}
+                <Text style={styles.sheetButtonText}>Accept</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 
@@ -410,55 +472,51 @@ const OrderDetailsScreen = ({ navigation, route }) => {
     <View style={styles.skeletonContainer}>
       <View style={styles.skeletonSection}>
         <SkeletonLoader height={p(20)} width="40%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(16)} width="60%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(14)} width="60%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(40)} width="100%" borderRadius={p(8)} />
       </View>
       <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(120)} width="100%" borderRadius={p(8)} />
+        <SkeletonLoader height={p(18)} width="30%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(110)} width="100%" borderRadius={p(8)} />
       </View>
       <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="35%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(100)} width="100%" borderRadius={p(8)} />
+        <SkeletonLoader height={p(18)} width="35%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(60)} width="100%" borderRadius={p(8)} />
       </View>
     </View>
+  );
+
+  const header = (
+    <CustomerHeader
+      title="Order Details"
+      showBackButton={true}
+      showNotification={true}
+      onBackPress={() => navigation.goBack()}
+      onNotificationPress={handleNotificationPress}
+      navigation={navigation}
+    />
   );
 
   // Show skeleton loader when loading specific order data
   if (loadingOrder || !selectedOrder) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Order Details"
-          showBackButton={true}
-          showNotification={true}
-          onBackPress={() => navigation.goBack()}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
+      <View style={styles.container}>
+        {header}
         {renderSkeletonLoader()}
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Order Details"
-        showBackButton={true}
-        showNotification={true}
-        onBackPress={() => navigation.goBack()}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
+    <View style={styles.container}>
+      {header}
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.flex1} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {renderOrderHeader()}
+        {renderActionBanner()}
+        {renderOrderItems()}
         {renderCustomerInfo()}
         {renderDeliveryAddress()}
-        {renderOrderStatus()}
-        {renderOrderItems()}
       </ScrollView>
 
       {/* Error Modal */}
@@ -483,333 +541,227 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
       {/* Status Update Modal */}
       {renderStatusModal()}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-  orderHeader: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(12),
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28), gap: p(12) },
+  disabled: { opacity: 0.6 },
+
+  // Pills
+  pill: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
+    alignSelf: 'flex-start',
+    gap: p(4),
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
   },
-  orderInfo: {
-    flex: 1,
+  pillDot: { width: p(6), height: p(6), borderRadius: p(3) },
+  pillText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+
+  // Hero
+  heroCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
   },
-  orderId: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(3),
-  },
-  orderDate: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  orderAmount: {
+  heroTop: { flexDirection: 'row', alignItems: 'center' },
+  orderId: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  orderDate: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
+  metaText: { flexShrink: 1, fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  earnBox: {
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(12),
+    paddingHorizontal: p(12),
+    paddingVertical: p(6),
     alignItems: 'flex-end',
   },
-  amountText: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-  },
-  amountLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  infoCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+  earnLabel: { fontSize: p(10), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  amountText: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.green, lineHeight: p(26) },
+  heroDivider: { height: 1, backgroundColor: '#F0F0F0', marginVertical: p(14) },
+  heroStats: { flexDirection: 'row', justifyContent: 'space-between', gap: p(8) },
+  heroStat: { flex: 1, gap: p(4) },
+  heroStatLabel: { fontSize: p(10), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  heroStatValue: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+
+  // Action banner
+  actionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    backgroundColor: '#FFF6E5',
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: '#F7DFAE',
     padding: p(12),
-    marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
   },
-  sectionTitle: {
-    fontSize: fontSizes.base,
+  actionBannerTitle: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: '#8A5A00' },
+  actionBannerText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: '#8A5A00' },
+
+  // Cards
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
+  },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: p(12) },
+  cardIcon: {
+    width: p(30),
+    height: p(30),
+    borderRadius: p(9),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(10),
+  },
+  cardTitle: { flex: 1, fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  cardTitleMeta: {
+    fontSize: p(11),
     fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(12),
+    color: COLORS.textMuted,
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
   },
-  infoRow: {
+  emptyText: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Items
+  itemRow: { paddingVertical: p(12) },
+  itemRowBorder: { borderTopWidth: 1, borderTopColor: '#F0F0F0' },
+  itemTop: { flexDirection: 'row', alignItems: 'center' },
+  itemThumb: {
+    width: p(40),
+    height: p(40),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(10),
+  },
+  itemName: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  itemMeta: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  itemRight: { alignItems: 'flex-end', gap: p(4), marginLeft: p(8) },
+  itemSubtotal: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  rejectionReason: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: p(12),
-    gap: p(10),
-  },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#666',
-    marginBottom: p(3),
-  },
-  infoValue: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-    lineHeight: p(16),
-  },
-  statusContainer: {
-    gap: p(10),
-  },
-  statusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statusLabel: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-  },
-  statusBadge: {
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(8),
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-    textTransform: 'capitalize',
-  },
-  statusValue: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-  },
-  itemCard: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(6),
+    gap: p(6),
+    backgroundColor: '#FDECEE',
+    borderRadius: p(10),
     padding: p(10),
-    marginBottom: p(10),
+    marginTop: p(10),
   },
-  itemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(6),
-  },
-  itemName: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    flex: 1,
-  },
-  itemStatusBadge: {
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(8),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: p(70),
-  },
-  itemStatusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-    textTransform: 'capitalize',
-  },
-  statusIcon: {
-    marginLeft: p(4),
-  },
-  itemDetails: {
-    gap: p(3),
-  },
-  itemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  itemLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  itemValue: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-  },
-  subtotalValue: {
-    color: '#019a34',
-  },
-  rejectionReason: {
-    marginTop: p(6),
-    padding: p(6),
-    backgroundColor: '#f8d7da',
-    borderRadius: p(4),
-  },
-  rejectionLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#721c24',
-    marginBottom: p(3),
-  },
-  rejectionText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#721c24',
-  },
-  skeletonContainer: {
-    padding: p(12),
-    gap: p(12),
-  },
-  skeletonSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    gap: p(10),
-  },
-  // Status Modal Styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statusModalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(16),
-    width: '90%',
-    maxWidth: p(400),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  statusModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: p(20),
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  statusModalTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-  },
-  closeButton: {
-    padding: p(4),
-  },
-  statusModalContent: {
-    padding: p(20),
-  },
-  itemNameText: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(8),
-  },
-  itemDetailsText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginBottom: p(20),
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: p(12),
-    marginBottom: p(20),
-  },
-  actionButton: {
+  rejectionLabel: { fontFamily: 'Poppins-SemiBold', color: COLORS.red },
+  rejectionText: { flex: 1, fontSize: p(12), fontFamily: 'Poppins-Regular', color: '#8E1C24' },
+  itemActions: { flexDirection: 'row', gap: p(10), marginTop: p(12) },
+  itemActionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(12),
-    paddingHorizontal: p(16),
-    borderRadius: p(8),
-    gap: p(8),
+    gap: p(6),
+    height: p(40),
+    borderRadius: p(10),
   },
-  acceptButton: {
-    backgroundColor: '#28a745',
+  rejectOutline: { borderWidth: 1, borderColor: '#F3B8BE', backgroundColor: '#FFF7F8' },
+  acceptFilled: { backgroundColor: COLORS.green },
+  itemActionText: { fontSize: p(13), fontFamily: 'Poppins-Bold' },
+
+  // Customer / address
+  customerRow: { flexDirection: 'row', alignItems: 'center' },
+  avatar: {
+    width: p(42),
+    height: p(42),
+    borderRadius: p(21),
+    backgroundColor: COLORS.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(12),
   },
-  rejectButton: {
-    backgroundColor: '#dc3545',
+  avatarText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  customerName: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  addressBox: { backgroundColor: COLORS.bg, borderRadius: p(12), padding: p(12) },
+  addressLabel: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.text, marginBottom: p(2) },
+  addressText: { fontSize: p(13), lineHeight: p(19), fontFamily: 'Poppins-Regular', color: '#4A4A4A' },
+
+  // Bottom sheet
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: p(22),
+    borderTopRightRadius: p(22),
+    paddingHorizontal: p(18),
+    paddingTop: p(10),
+    paddingBottom: p(24),
   },
-  actionButtonText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
+  sheetHandle: {
+    alignSelf: 'center',
+    width: p(40),
+    height: p(4),
+    borderRadius: p(2),
+    backgroundColor: '#DDD',
+    marginBottom: p(12),
   },
-  rejectionInputContainer: {
-    marginTop: p(16),
-  },
-  rejectionInputLabel: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(8),
-  },
-  rejectionInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
-    padding: p(12),
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-    textAlignVertical: 'top',
-    minHeight: p(80),
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: p(14) },
+  sheetTitle: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  sheetItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+    padding: p(10),
     marginBottom: p(16),
   },
-  rejectionButtons: {
-    flexDirection: 'row',
-    gap: p(12),
+  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
+  rejectionInput: {
+    minHeight: p(90),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    backgroundColor: '#FAFAFA',
+    padding: p(12),
+    fontSize: p(14),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.text,
+    marginBottom: p(16),
   },
-  rejectionButton: {
+  sheetButtons: { flexDirection: 'row', gap: p(10) },
+  sheetButton: {
     flex: 1,
-    paddingVertical: p(12),
-    paddingHorizontal: p(16),
-    borderRadius: p(8),
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
+    height: p(48),
+    borderRadius: p(12),
   },
-  cancelRejectionButton: {
-    backgroundColor: '#6c757d',
-  },
-  submitRejectionButton: {
-    backgroundColor: '#dc3545',
-  },
-  cancelRejectionButtonText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
-  submitRejectionButtonText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
+  sheetButtonPrimary: { backgroundColor: COLORS.green },
+  sheetButtonDanger: { backgroundColor: COLORS.red },
+  sheetButtonDangerOutline: { borderWidth: 1, borderColor: '#F3B8BE', backgroundColor: '#FFF7F8' },
+  sheetButtonGhost: { backgroundColor: COLORS.bg },
+  sheetButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  sheetButtonGhostText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+
+  // Skeleton
+  skeletonContainer: { padding: p(14), gap: p(12) },
+  skeletonSection: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
+    gap: p(10),
   },
 });
 

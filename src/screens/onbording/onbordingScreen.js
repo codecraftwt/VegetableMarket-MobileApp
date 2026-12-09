@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
     },
     skipText: {
         fontSize: scale(14),
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: TEXT_LIGHTER,
         letterSpacing: 0.3,
     },
@@ -345,14 +345,14 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: scale(26),
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: TEXT_DARK,
         textAlign: 'center',
         marginBottom: scale(5),
     },
     subtitle: {
         fontSize: scale(18),
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: THEME_COLOR,
         textAlign: 'center',
         marginBottom: scale(20),
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
         lineHeight: scale(24),
         color: TEXT_LIGHT,
         textAlign: 'center',
-        fontFamily: Platform.OS === 'ios' ? 'Helvetica Neue' : 'Roboto',
+        fontFamily: 'Poppins-Regular',
     },
     footer: {
         paddingHorizontal: scale(24),
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     },
     nextButtonText: {
         fontSize: scale(18),
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#FFFFFF',
         marginRight: scale(8),
     },

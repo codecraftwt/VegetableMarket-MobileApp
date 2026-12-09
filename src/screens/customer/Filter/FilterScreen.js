@@ -3,16 +3,15 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
   Switch,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
@@ -328,7 +327,9 @@ const FilterScreen = ({ navigation }) => {
           </View>
         ) : (
           <View style={styles.emptyState}>
-            <Icon name="search" size={60} color="#ccc" />
+            <View style={styles.emptyIconCircle}>
+              <Icon name="search" size={p(34)} color={COLORS.green} />
+            </View>
             <Text style={styles.emptyStateTitle}>No Products Found</Text>
             <Text style={styles.emptyStateSubtitle}>
               Try adjusting your filters to see more results
@@ -340,11 +341,9 @@ const FilterScreen = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      
-      <CommonHeader 
-        screenName="Filter Products"
+    <View style={styles.container}>
+      <CustomerHeader 
+        title="Filter Products"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
@@ -358,10 +357,10 @@ const FilterScreen = ({ navigation }) => {
         keyboardDismissMode="none"
       >
         {/* Search */}
-        <View style={[styles.filterSection, { marginTop: p(12) }]}>
+        <View style={[styles.filterSection, { marginTop: p(14) }]}>
           <Text style={styles.filterSectionTitle}>Search</Text>
           <View style={styles.searchContainer}>
-            <Icon name="search" size={20} color="#019a34" style={styles.searchIcon} />
+            <Icon name="search" size={p(16)} color={COLORS.textMuted} style={styles.searchIcon} />
             <TextInput
               ref={searchInputRef}
               key="search-input"
@@ -438,8 +437,8 @@ const FilterScreen = ({ navigation }) => {
             <Switch
               value={isOrganic}
               onValueChange={setIsOrganic}
-              trackColor={{ false: '#e0e0e0', true: '#019a34' }}
-              thumbColor={isOrganic ? '#fff' : '#f4f3f4'}
+              trackColor={{ false: COLORS.border, true: COLORS.green }}
+              thumbColor={isOrganic ? COLORS.white : '#f4f3f4'}
             />
           </View>
         </FilterSection>
@@ -482,58 +481,56 @@ const FilterScreen = ({ navigation }) => {
         title="Error"
         message={errorMessage}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
 
   // Filter Sections
   filterSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginBottom: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   filterSectionTitle: {
-    fontSize: fontSizes.md,
-    color: '#1a1a1a',
+    fontSize: p(15),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginBottom: p(12),
+    marginBottom: p(10),
   },
 
   // Search
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
     paddingHorizontal: p(12),
-    paddingVertical: p(8),
+    height: p(42),
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: COLORS.border,
   },
   searchIcon: {
     marginRight: p(8),
   },
   searchInput: {
     flex: 1,
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
+    fontSize: p(13),
+    color: COLORS.text,
     fontFamily: 'Poppins-Regular',
+    paddingVertical: 0,
   },
 
   // Price Range
@@ -546,20 +543,20 @@ const styles = StyleSheet.create({
     marginHorizontal: p(4),
   },
   priceLabel: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-SemiBold',
     marginBottom: p(4),
   },
   priceInput: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
     paddingHorizontal: p(12),
     paddingVertical: p(8),
     borderWidth: 1,
-    borderColor: '#e9ecef',
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
+    borderColor: COLORS.border,
+    fontSize: p(13),
+    color: COLORS.text,
     fontFamily: 'Poppins-Regular',
   },
 
@@ -570,24 +567,24 @@ const styles = StyleSheet.create({
     gap: p(8),
   },
   selectorItem: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: COLORS.bg,
     borderRadius: p(20),
-    paddingHorizontal: p(16),
-    paddingVertical: p(8),
+    paddingHorizontal: p(14),
+    paddingVertical: p(7),
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: COLORS.border,
   },
   selectorItemSelected: {
-    backgroundColor: '#019a34',
-    borderColor: '#019a34',
+    backgroundColor: COLORS.greenLight,
+    borderColor: COLORS.green,
   },
   selectorItemText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-SemiBold',
   },
   selectorItemTextSelected: {
-    color: '#fff',
+    color: COLORS.green,
   },
 
   // Switch
@@ -597,8 +594,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchLabel: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
+    fontSize: p(13),
+    color: COLORS.text,
     fontFamily: 'Poppins-Regular',
     flex: 1,
   },
@@ -607,66 +604,63 @@ const styles = StyleSheet.create({
   actionButtons: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: p(16),
-    gap: p(12),
+    marginBottom: p(14),
+    gap: p(10),
   },
   clearButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    paddingVertical: p(12),
+    backgroundColor: COLORS.white,
+    borderRadius: p(10),
+    paddingVertical: p(11),
     borderWidth: 1,
-    borderColor: '#dc3545',
+    borderColor: COLORS.red,
     gap: p(8),
   },
   clearButtonText: {
-    fontSize: fontSizes.sm,
-    color: '#dc3545',
-    fontFamily: 'Poppins-SemiBold',
+    fontSize: p(13),
+    color: COLORS.red,
+    fontFamily: 'Poppins-Bold',
   },
   applyButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#019a34',
-    borderRadius: p(8),
-    paddingVertical: p(12),
+    backgroundColor: COLORS.green,
+    borderRadius: p(10),
+    paddingVertical: p(11),
     gap: p(8),
   },
   applyButtonText: {
-    fontSize: fontSizes.sm,
-    color: '#fff',
-    fontFamily: 'Poppins-SemiBold',
+    fontSize: p(13),
+    color: COLORS.white,
+    fontFamily: 'Poppins-Bold',
   },
 
   // Results
   resultsContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginBottom: p(20),
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   resultsHeader: {
-    marginBottom: p(16),
+    marginBottom: p(14),
   },
   resultsTitle: {
-    fontSize: fontSizes.md,
-    color: '#1a1a1a',
+    fontSize: p(15),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
+    marginBottom: p(2),
   },
   resultsSubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   productsGrid: {
@@ -675,17 +669,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   productCardWrapper: {
-    width: '48%',
-    marginBottom: p(16),
+    width: p(162),
+    marginBottom: p(8),
   },
 
   // Skeleton
   skeletonCard: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    padding: p(12),
+    backgroundColor: COLORS.white,
+    borderRadius: p(12),
+    padding: p(10),
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: COLORS.border,
   },
   skeletonImage: {
     marginBottom: p(8),
@@ -705,16 +699,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: p(32),
   },
+  emptyIconCircle: {
+    width: p(76),
+    height: p(76),
+    borderRadius: p(38),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyStateTitle: {
-    fontSize: fontSizes.md,
-    color: '#1a1a1a',
+    fontSize: p(16),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginTop: p(16),
-    marginBottom: p(8),
+    marginTop: p(14),
+    marginBottom: p(4),
   },
   emptyStateSubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     textAlign: 'center',
   },

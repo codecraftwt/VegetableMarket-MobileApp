@@ -3,15 +3,14 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
 import SkeletonLoader from '../../../components/SkeletonLoader';
-import CommonHeader from '../../../components/CommonHeader';
+import BlinkitHeader from '../../../components/BlinkitHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import ProductCard from '../../../components/ProductCard';
 import CategoryItem from '../../../components/CategoryItem';
@@ -235,8 +234,9 @@ const BucketScreen = ({ navigation, route }) => {
           <TouchableOpacity 
             style={styles.filterButton}
             onPress={() => navigation.navigate('Filter')}
+            activeOpacity={0.7}
           >
-            <Icon name="filter" size={20} color="#019a34" />
+            <Icon name="filter" size={p(18)} color={COLORS.green} />
           </TouchableOpacity>
         </View>
         {filteredVegetables.length > 0 ? (
@@ -267,7 +267,9 @@ const BucketScreen = ({ navigation, route }) => {
           </ScrollView>
         ) : (
           <View style={styles.emptyState}>
-            <Icon name="shopping-bag" size={80} color="#ccc" />
+            <View style={styles.emptyIconCircle}>
+              <Icon name="shopping-bag" size={p(36)} color={COLORS.green} />
+            </View>
             <Text style={styles.emptyStateTitle}>
               {searchQuery ? 'Product Not Available' : 'No Products Found'}
             </Text>
@@ -298,16 +300,8 @@ const BucketScreen = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Bucket"
-        showBackButton={false}
-        showNotification={true}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
+    <View style={styles.container}>
+      <BlinkitHeader navigation={navigation} />
 
       <View style={styles.content}>
         {!searchQuery && renderCategoriesSection()}
@@ -338,27 +332,26 @@ const BucketScreen = ({ navigation, route }) => {
         showRetry={true}
         onRetry={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
 
   // Categories Styles
   categoriesContainer: {
-    marginTop: p(12),
+    marginTop: p(14),
   },
   categoriesScrollContent: {
-    paddingLeft: p(5),
-    // paddingRight: p(5),
+    paddingLeft: p(2),
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -367,15 +360,17 @@ const styles = StyleSheet.create({
     marginBottom: p(12),
   },
   sectionTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
+    fontSize: p(16),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
     flex: 1,
   },
   filterButton: {
     padding: p(8),
-    backgroundColor: '#f0f8f0',
-    borderRadius: p(8),
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: '#D6EEDB',
     marginLeft: p(12),
   },
   // Skeleton Loader Styles
@@ -387,16 +382,11 @@ const styles = StyleSheet.create({
     marginTop: p(8),
   },
   skeletonCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(12),
+    padding: p(10),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   skeletonImage: {
     marginBottom: p(12),
@@ -422,8 +412,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   productCardWrapper: {
-    width: '48%', // Adjust as needed for the grid layout
-    marginBottom: p(16),
+    width: p(162),
+    marginBottom: p(8),
   },
   productsScrollView: {
     // Add any specific styles for the ScrollView if needed
@@ -433,19 +423,27 @@ const styles = StyleSheet.create({
   },
   emptyState: {
     alignItems: 'center',
-    paddingVertical: p(40),
+    paddingVertical: p(48),
     marginTop: p(16),
   },
+  emptyIconCircle: {
+    width: p(84),
+    height: p(84),
+    borderRadius: p(42),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyStateTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
+    fontSize: p(17),
+    color: COLORS.text,
     marginTop: p(16),
     fontFamily: 'Poppins-Bold',
   },
   emptyStateSubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    marginTop: p(8),
+    fontSize: p(12),
+    color: COLORS.textMuted,
+    marginTop: p(4),
     textAlign: 'center',
     paddingHorizontal: p(16),
     fontFamily: 'Poppins-Regular',

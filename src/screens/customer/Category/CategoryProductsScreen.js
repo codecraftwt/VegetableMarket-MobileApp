@@ -3,17 +3,16 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
   Platform
 } from 'react-native';
 import SkeletonLoader from '../../../components/SkeletonLoader';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import ProductCard from '../../../components/ProductCard';
 import { useDispatch, useSelector } from 'react-redux';
@@ -107,11 +106,9 @@ const CategoryProductsScreen = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      
-      <CommonHeader 
-        screenName={category.name}
+    <View style={styles.container}>
+      <CustomerHeader 
+        title={category.name}
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -127,17 +124,17 @@ const CategoryProductsScreen = ({ navigation, route }) => {
         {/* Search Bar */}
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
-            <Icon name="search" size={20} color="#019a34" style={styles.searchIcon} />
+            <Icon name="search" size={p(16)} color={COLORS.textMuted} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
               placeholder={`Search in ${category.name}...`}
-              placeholderTextColor="#999"
+              placeholderTextColor={COLORS.textLight}
               onChangeText={handleSearch}
               value={searchQuery}
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={clearSearch} style={styles.clearButton}>
-                <Icon name="times" size={16} color="#999" />
+                <Icon name="times-circle" size={p(18)} color={COLORS.textLight} />
               </TouchableOpacity>
             )}
           </View>
@@ -155,8 +152,9 @@ const CategoryProductsScreen = ({ navigation, route }) => {
             <TouchableOpacity 
               style={styles.filterButton}
               onPress={() => navigation.navigate('Filter')}
+              activeOpacity={0.7}
             >
-              <Icon name="filter" size={20} color="#019a34" />
+              <Icon name="filter" size={p(18)} color={COLORS.green} />
             </TouchableOpacity>
           </View>
           
@@ -193,7 +191,9 @@ const CategoryProductsScreen = ({ navigation, route }) => {
             </View>
           ) : (
             <View style={styles.emptyState}>
-              <Icon name="shopping-bag" size={80} color="#ccc" />
+              <View style={styles.emptyIconCircle}>
+                <Icon name="shopping-bag" size={p(36)} color={COLORS.green} />
+              </View>
               <Text style={styles.emptyStateTitle}>No Products Found</Text>
               <Text style={styles.emptyStateSubtitle}>
                 {searchQuery.trim() 
@@ -230,55 +230,51 @@ const CategoryProductsScreen = ({ navigation, route }) => {
         showRetry={true}
         onRetry={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
-    paddingBottom: p(16),
+    paddingBottom: p(20),
   },
 
   // Search Bar
   searchContainer: {
-    marginTop: p(16),
-    marginBottom: p(16),
+    marginTop: p(14),
+    marginBottom: p(14),
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    paddingHorizontal: p(16),
-    paddingVertical: Platform.OS === 'ios' ? p(12) : p(2),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
+    paddingHorizontal: p(12),
+    height: p(44),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   searchIcon: {
-    marginRight: p(12),
+    marginRight: p(10),
   },
   searchInput: {
     flex: 1,
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
+    fontSize: p(13),
+    color: COLORS.text,
     fontFamily: 'Poppins-Regular',
+    paddingVertical: 0,
   },
   clearButton: {
     padding: p(4),
-    marginLeft: p(8),
+    marginLeft: p(6),
   },
 
   // Products Section
@@ -292,15 +288,17 @@ const styles = StyleSheet.create({
     marginBottom: p(12),
   },
   sectionTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
+    fontSize: p(16),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
     flex: 1,
   },
   filterButton: {
     padding: p(8),
-    backgroundColor: '#f0f8f0',
-    borderRadius: p(8),
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: '#D6EEDB',
     marginLeft: p(12),
   },
   productsGrid: {
@@ -309,8 +307,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   productCardWrapper: {
-    width: '48%',
-    marginBottom: p(16),
+    width: p(162),
+    marginBottom: p(8),
   },
 
   // Empty State
@@ -319,16 +317,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: p(48),
   },
+  emptyIconCircle: {
+    width: p(84),
+    height: p(84),
+    borderRadius: p(42),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyStateTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(17),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
     marginTop: p(16),
-    marginBottom: p(8),
+    marginBottom: p(4),
   },
   emptyStateSubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     textAlign: 'center',
     lineHeight: p(18),
     fontFamily: 'Poppins-Regular',
@@ -338,16 +344,11 @@ const styles = StyleSheet.create({
     marginBottom: p(16),
   },
   skeletonProductCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(12),
+    padding: p(10),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   skeletonProductImage: {
     marginBottom: p(12),

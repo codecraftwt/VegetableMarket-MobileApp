@@ -1,31 +1,35 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  StatusBar,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   Dimensions,
+  RefreshControl,
   Image,
+  StatusBar,
+  Platform,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import { useFocusEffect } from '@react-navigation/native';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
+import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from '../../../components/StatusBarSpacer';
 import { fontSizes } from '../../../utils/fonts';
 import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import LinearGradient from 'react-native-linear-gradient';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchFarmerDashboard } from '../../../redux/slices/salesReportSlice';
 import { fetchProfile } from '../../../redux/slices/profileSlice';
 
-const { width } = Dimensions.get('window');
 
 const FarmerDashboardScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { dashboardData, dashboardLoading } = useSelector(state => state.salesReport);
   const { user } = useSelector(state => state.auth);
   const { profile } = useSelector(state => state.profile);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     loadDashboardData();
@@ -37,6 +41,32 @@ const FarmerDashboardScreen = ({ navigation }) => {
     });
     return unsubscribe;
   }, [navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const applyYellow = () => {
+        setStatusBarSpacerColor(COLORS.yellow);
+        StatusBar.setBarStyle('dark-content');
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(COLORS.yellow);
+        }
+      };
+
+      applyYellow();
+      const rafId = requestAnimationFrame(applyYellow);
+      const timerId = setTimeout(applyYellow, 50);
+
+      return () => {
+        cancelAnimationFrame(rafId);
+        clearTimeout(timerId);
+        setStatusBarSpacerColor(null);
+        StatusBar.setBarStyle('light-content');
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
+        }
+      };
+    }, []),
+  );
 
   const loadDashboardData = async () => {
     try {
@@ -62,7 +92,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
         navigation.navigate('AddVegetable');
         break;
       case 'viewOrders':
-        navigation.navigate('FarmerOrders');
+        navigation.navigate('Orders');
         break;
       case 'salesReport':
         navigation.navigate('SalesReport');
@@ -71,7 +101,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
         navigation.navigate('MyFarms');
         break;
       case 'myVegetables':
-        navigation.navigate('FarmerBucket');
+        navigation.navigate('Vegetables');
         break;
       case 'withdrawalRequest':
         navigation.navigate('WithdrawalRequest');
@@ -82,462 +112,380 @@ const FarmerDashboardScreen = ({ navigation }) => {
     }
   };
 
-  const renderWelcomeSection = () => (
-    <View style={styles.welcomeSection}>
-      <View style={styles.welcomeContent}>
-        <Text style={styles.welcomeTitle}>Welcome Back, {user?.name || 'Farmer'}!</Text>
-        <Text style={styles.welcomeSubtitle}>Manage your farms and vegetables</Text>
-      </View>
-      <View style={styles.profileContainer}>
-        {profile?.profile_picture ? (
-          <Image 
-            source={{ uri: `https://kisancart.in/storage/${profile.profile_picture}` }} 
-            style={styles.profileImage} 
-          />
-        ) : (
-          <View style={styles.profileIcon}>
-            <Icon name="user" size={24} color="#fff" />
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const formatAmount = (value) => {
+    const num = parseFloat(value) || 0;
+    return num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadDashboardData();
+    setRefreshing(false);
+  };
+
+  const renderGreetingHeader = () => (
+    <View style={styles.greetingHeader}>
+      <View style={styles.greetingLeft}>
+        <View style={styles.brandRow}>
+          <View style={styles.brandBadge}>
+            <Text style={styles.brandBadgeText}>K</Text>
           </View>
-        )}
+          <Text style={styles.greetingSmall}>{getGreeting()}</Text>
+        </View>
+        <Text style={styles.greetingTitle} numberOfLines={1}>
+          {user?.name || 'Farmer'}
+        </Text>
+      </View>
+
+      <View style={styles.headerActions}>
+        <TouchableOpacity style={styles.bellButton} onPress={handleNotificationPress} activeOpacity={0.75}>
+          <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.headerAvatar} onPress={() => navigation.navigate('Profile')} activeOpacity={0.75}>
+          {profile?.profile_picture ? (
+            <Image
+              source={{ uri: `https://kisancart.in/storage/${profile.profile_picture}` }}
+              style={styles.headerAvatarImage}
+            />
+          ) : (
+            <Ionicons name="person-outline" size={p(20)} color={COLORS.white} />
+          )}
+        </TouchableOpacity>
       </View>
     </View>
   );
 
+  const renderEarningsCard = () => {
+    const data = dashboardData?.data || {};
+    return (
+      <LinearGradient
+        colors={['#10A32D', COLORS.greenDark]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.earningsCard}
+      >
+        <View style={styles.earningsTop}>
+          <View style={styles.flex1}>
+            <Text style={styles.earningsLabel}>Total earnings</Text>
+            <Text style={styles.earningsValue} numberOfLines={1} adjustsFontSizeToFit>
+              ₹{formatAmount(data.total_earnings)}
+            </Text>
+          </View>
+          <View style={styles.earningsIcon}>
+            <Ionicons name="wallet-outline" size={p(22)} color={COLORS.white} />
+          </View>
+        </View>
+        <View style={styles.earningsActions}>
+          <TouchableOpacity
+            style={styles.earningsButtonLight}
+            onPress={() => handleQuickAction('withdrawalRequest')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="arrow-down-circle-outline" size={p(16)} color={COLORS.green} />
+            <Text style={styles.earningsButtonLightText}>Withdraw</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.earningsButtonGhost}
+            onPress={() => handleQuickAction('salesReport')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="bar-chart-outline" size={p(16)} color={COLORS.white} />
+            <Text style={styles.earningsButtonGhostText}>Sales report</Text>
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
+    );
+  };
+
   const renderStatsCards = () => {
     const data = dashboardData?.data || {};
-    const totalVegetables = data.total_vegetables || 0;
-    const activeVegetables = data.active_vegetables || 0;
-    const totalOrders = data.orders_received || 0;
-    const totalEarnings = data.total_earnings || 0;
-
+    const stats = [
+      { label: 'Vegetables', value: data.total_vegetables || 0, icon: 'leaf-outline', color: COLORS.green, bg: COLORS.greenLight, action: 'myVegetables' },
+      { label: 'Active', value: data.active_vegetables || 0, icon: 'flash-outline', color: '#1565C0', bg: '#E3F2FD', action: 'myVegetables' },
+      { label: 'Orders', value: data.orders_received || 0, icon: 'receipt-outline', color: '#B7791F', bg: '#FFF6E5', action: 'viewOrders' },
+    ];
     return (
-      <View style={styles.statsContainer}>
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <View style={styles.statIcon}>
-              <Icon name="leaf" size={24} color="#fff" />
+      <View style={styles.statsRow}>
+        {stats.map(stat => (
+          <TouchableOpacity
+            key={stat.label}
+            style={styles.statCard}
+            onPress={() => handleQuickAction(stat.action)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.statIcon, { backgroundColor: stat.bg }]}>
+              <Ionicons name={stat.icon} size={p(16)} color={stat.color} />
             </View>
-            <Text style={styles.statValue}>{totalVegetables}</Text>
-            <Text style={styles.statLabel}>Total Vegetables</Text>
-          </View>
-          
-          <View style={styles.statCard}>
-            <View style={styles.statIcon}>
-              <Icon name="check-circle" size={24} color="#fff" />
-            </View>
-            <Text style={styles.statValue}>{activeVegetables}</Text>
-            <Text style={styles.statLabel}>Active Items</Text>
-          </View>
-        </View>
-        
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <View style={styles.statIcon}>
-              <Icon name="shopping-cart" size={24} color="#fff" />
-            </View>
-            <Text style={styles.statValue}>{totalOrders}</Text>
-            <Text style={styles.statLabel}>Orders Received</Text>
-          </View>
-          
-          <View style={styles.statCard}>
-            <View style={styles.statIcon}>
-              <Icon name="rupee" size={24} color="#fff" />
-            </View>
-            <Text style={styles.statValue}>₹{totalEarnings}</Text>
-            <Text style={styles.statLabel}>Total Earnings</Text>
-          </View>
-        </View>
+            <Text style={styles.statValue}>{stat.value}</Text>
+            <Text style={styles.statLabel}>{stat.label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
     );
   };
 
+  // Same actions as the previous dashboard
+  const QUICK_ACTIONS = [
+    { key: 'addFarm', label: 'Add farm', icon: 'location-outline', color: '#BF360C', bg: '#FBE9E7' },
+    { key: 'addVegetable', label: 'Add vegetable', icon: 'leaf-outline', color: COLORS.green, bg: COLORS.greenLight },
+    { key: 'salesReport', label: 'Sales report', icon: 'bar-chart-outline', color: '#1565C0', bg: '#E3F2FD' },
+    { key: 'withdrawalRequest', label: 'Request withdrawal', icon: 'cash-outline', color: '#00838F', bg: '#E0F7FA' },
+    { key: 'advertisementManagement', label: 'Advertisement', icon: 'megaphone-outline', color: '#6A1B9A', bg: '#F3E5F5' },
+  ];
+
   const renderQuickActions = () => (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
-      <View style={styles.quickActionsRow}>
-        <TouchableOpacity 
-          style={styles.quickActionCard}
-          onPress={() => handleQuickAction('addFarm')}
-        >
-          <View style={styles.quickActionIcon}>
-            <Icon name="plus" size={24} color="#fff" />
-          </View>
-          <Text style={styles.quickActionText}>Add Farm</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={styles.quickActionCard}
-          onPress={() => handleQuickAction('addVegetable')}
-        >
-          <View style={styles.quickActionIcon}>
-            <Icon name="plus" size={24} color="#fff" />
-          </View>
-          <Text style={styles.quickActionText}>Add Vegetable</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={styles.quickActionCard}
-          onPress={() => handleQuickAction('salesReport')}
-        >
-          <View style={styles.quickActionIcon}>
-            <Icon name="bar-chart" size={24} color="#fff" />
-          </View>
-          <Text style={styles.quickActionText}>Sales Report</Text>
-        </TouchableOpacity>
-      </View>
-      
-      <View style={styles.quickActionsRowCentered}>
-        <TouchableOpacity 
-          style={styles.quickActionCardWide}
-          onPress={() => handleQuickAction('withdrawalRequest')}
-        >
-          <View style={styles.quickActionIcon}>
-            <Icon name="money" size={24} color="#fff" />
-          </View>
-          <Text style={styles.quickActionText}>Request Withdrawal</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={styles.quickActionCardWide}
-          onPress={() => handleQuickAction('advertisementManagement')}
-        >
-          <View style={styles.quickActionIcon}>
-            <Icon name="bullhorn" size={24} color="#fff" />
-          </View>
-          <Text style={styles.quickActionText}>Advertisement</Text>
-        </TouchableOpacity>
+      <Text style={styles.sectionTitle}>Quick actions</Text>
+      <View style={styles.actionsGrid}>
+        {QUICK_ACTIONS.map(action => (
+          <TouchableOpacity
+            key={action.key}
+            style={styles.actionTile}
+            onPress={() => handleQuickAction(action.key)}
+            activeOpacity={0.75}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: action.bg }]}>
+              <Ionicons name={action.icon} size={p(22)} color={action.color} />
+            </View>
+            <Text style={styles.actionText} numberOfLines={2}>{action.label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
     </View>
   );
 
-
+  const renderTipCard = () => (
+    <TouchableOpacity style={styles.tipCard} onPress={() => handleQuickAction('addVegetable')} activeOpacity={0.85}>
+      <View style={styles.tipIcon}>
+        <Ionicons name="camera-outline" size={p(22)} color="#8A5A00" />
+      </View>
+      <View style={styles.flex1}>
+        <Text style={styles.tipTitle}>Sell faster with great photos</Text>
+        <Text style={styles.tipText}>Fresh, clear photos help customers choose your produce.</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={p(18)} color="#8A5A00" />
+    </TouchableOpacity>
+  );
 
   const renderSkeletonLoader = () => (
-    <View style={styles.skeletonContainer}>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="60%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(16)} width="40%" borderRadius={p(4)} />
-      </View>
-      
+    <View style={styles.content}>
+      <SkeletonLoader height={p(150)} width="100%" borderRadius={p(18)} />
       <View style={styles.skeletonStats}>
-        {[1, 2, 3, 4].map((index) => (
+        {[1, 2, 3].map((index) => (
           <View key={index} style={styles.skeletonStatCard}>
-            <SkeletonLoader height={p(40)} width={p(40)} borderRadius={p(20)} />
-            <SkeletonLoader height={p(16)} width="80%" borderRadius={p(4)} />
-            <SkeletonLoader height={p(12)} width="60%" borderRadius={p(4)} />
+            <SkeletonLoader height={p(30)} width={p(30)} borderRadius={p(15)} />
+            <SkeletonLoader height={p(18)} width="60%" borderRadius={p(4)} />
+            <SkeletonLoader height={p(12)} width="80%" borderRadius={p(4)} />
           </View>
         ))}
       </View>
-      
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
-        <View style={styles.skeletonActions}>
-          {[1, 2, 3, 4].map((index) => (
-            <SkeletonLoader key={index} height={p(80)} width="45%" borderRadius={p(8)} />
-          ))}
-        </View>
+      <SkeletonLoader height={p(18)} width="35%" borderRadius={p(4)} />
+      <View style={styles.skeletonActions}>
+        {[1, 2, 3, 4, 5].map((index) => (
+          <SkeletonLoader key={index} height={p(78)} width="30%" borderRadius={p(14)} />
+        ))}
       </View>
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Dashboard"
-        showNotification={true}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
+    <View style={styles.container}>
+      {renderGreetingHeader()}
 
-      {dashboardLoading ? (
+      {dashboardLoading && !dashboardData ? (
         renderSkeletonLoader()
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {renderWelcomeSection()}
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} />}
+        >
+          {renderEarningsCard()}
           {renderStatsCards()}
           {renderQuickActions()}
+          {renderTipCard()}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(16),
-  },
-  // Welcome Section
-  welcomeSection: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28), gap: p(14) },
+
+  // Header
+  greetingHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    backgroundColor: COLORS.yellow,
+    paddingHorizontal: p(14),
+    paddingTop: p(8),
+    paddingBottom: p(14),
+  },
+  greetingLeft: { flex: 1, marginRight: p(12) },
+  brandRow: { flexDirection: 'row', alignItems: 'center' },
+  brandBadge: {
+    width: p(20),
+    height: p(20),
+    borderRadius: p(5),
+    backgroundColor: COLORS.green,
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  welcomeContent: {
-    flex: 1,
-  },
-  welcomeTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#1a1a1a',
-    marginBottom: p(2),
-  },
-  welcomeSubtitle: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    lineHeight: p(16),
-  },
-  profileContainer: {
-    alignItems: 'center',
-  },
-  profileIcon: {
-    width: p(40),
-    height: p(40),
-    borderRadius: p(20),
-    backgroundColor: '#019a34',
     justifyContent: 'center',
+    marginRight: p(6),
+  },
+  brandBadgeText: { color: COLORS.white, fontSize: p(12), lineHeight: p(16), fontFamily: 'Poppins-Bold' },
+  greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#5A4A10' },
+  greetingTitle: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  bellButton: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(19),
+    backgroundColor: 'rgba(255,255,255,0.7)',
     alignItems: 'center',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 1,
+    justifyContent: 'center',
   },
-  profileImage: {
-    width: p(40),
-    height: p(40),
-    borderRadius: p(20),
-    borderWidth: 2,
-    borderColor: '#019a34',
+  headerAvatar: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(19),
+    backgroundColor: COLORS.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  // Stats Section
-  statsContainer: {
-    marginBottom: p(16),
+  headerAvatarImage: { width: '100%', height: '100%' },
+
+  // Earnings
+  earningsCard: { borderRadius: p(18), padding: p(18) },
+  earningsTop: { flexDirection: 'row', alignItems: 'center' },
+  earningsLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#CFF5D6' },
+  earningsValue: { fontSize: p(30), fontFamily: 'Poppins-Bold', color: COLORS.white, lineHeight: p(38) },
+  earningsIcon: {
+    width: p(46),
+    height: p(46),
+    borderRadius: p(23),
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  statsRow: {
+  earningsActions: { flexDirection: 'row', gap: p(10), marginTop: p(16) },
+  earningsButtonLight: {
+    flex: 1,
     flexDirection: 'row',
-    gap: p(8),
-    marginBottom: p(8),
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
+    height: p(42),
+    borderRadius: p(10),
+    backgroundColor: COLORS.white,
   },
+  earningsButtonLightText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  earningsButtonGhost: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
+    height: p(42),
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  earningsButtonGhostText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.white },
+
+  // Stats
+  statsRow: { flexDirection: 'row', gap: p(10) },
   statCard: {
     flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
+    padding: p(12),
   },
   statIcon: {
-    width: p(32),
-    height: p(32),
-    borderRadius: p(16),
-    backgroundColor: '#019a34',
-    justifyContent: 'center',
+    width: p(30),
+    height: p(30),
+    borderRadius: p(15),
     alignItems: 'center',
-    marginBottom: p(6),
+    justifyContent: 'center',
+    marginBottom: p(8),
   },
-  statValue: {
-    fontSize: p(18),
-    fontFamily: 'Poppins-Bold',
-    color: '#1a1a1a',
-    marginBottom: p(1),
-  },
-  statLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Medium',
-    color: '#666',
-    textAlign: 'center',
-    lineHeight: p(14),
-  },
-  // Section Styles
+  statValue: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text, lineHeight: p(26) },
+  statLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Quick actions
   section: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
+    padding: p(14),
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(12),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#1a1a1a',
-    marginBottom: p(12),
-  },
-  viewAllText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-  },
-  // Quick Actions
-  quickActionsRow: {
-    flexDirection: 'row',
-    gap: p(8),
-  },
-  quickActionsRowCentered: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: p(12),
-    marginTop: p(12),
-  },
-  quickActionCard: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    padding: p(12),
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  quickActionCardWide: {
-    width: (width - p(64)) / 2.2, // Wider than regular cards
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    padding: p(12), // Same padding as regular cards
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  quickActionIcon: {
-    width: p(36),
-    height: p(36),
-    borderRadius: p(18),
-    backgroundColor: '#019a34',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: p(6),
-  },
-  quickActionText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#1a1a1a',
-    textAlign: 'center',
-    lineHeight: p(16),
-  },
-  // Recent Activity
-  activityItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: p(8),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  activityIcon: {
-    width: p(28),
-    height: p(28),
+  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginBottom: p(12) },
+  // 3 per row; the last row (2 tiles) is centered
+  actionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: p(16) },
+  actionTile: { width: '33.333%', alignItems: 'center', paddingHorizontal: p(4) },
+  actionIcon: {
+    width: p(50),
+    height: p(50),
     borderRadius: p(14),
-    backgroundColor: '#019a3420',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: p(10),
   },
-  activityContent: {
-    flex: 1,
-  },
-  activityTitle: {
-    fontSize: fontSizes.sm,
+  actionText: {
+    marginTop: p(6),
+    fontSize: p(11),
+    lineHeight: p(14),
     fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(1),
+    color: COLORS.text,
+    textAlign: 'center',
   },
-  activitySubtitle: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  activityStatus: {
-    alignItems: 'flex-end',
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    textTransform: 'capitalize',
-  },
-  // Empty State
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: p(40),
-  },
-  emptyStateText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginTop: p(8),
-  },
-  // Skeleton Loader
-  skeletonContainer: {
-    padding: p(16),
-  },
-  skeletonSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(12),
-    gap: p(6),
-  },
-  skeletonStats: {
+
+  // Tip
+  tipCard: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: p(8),
-    marginBottom: p(12),
+    alignItems: 'center',
+    gap: p(12),
+    backgroundColor: '#FFF6E5',
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: '#F7DFAE',
+    padding: p(14),
   },
+  tipIcon: {
+    width: p(44),
+    height: p(44),
+    borderRadius: p(22),
+    backgroundColor: '#FCE9C2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tipTitle: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: '#5A3A00' },
+  tipText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: '#8A5A00' },
+
+  // Skeleton
+  skeletonStats: { flexDirection: 'row', gap: p(10) },
   skeletonStatCard: {
-    width: (width - p(64)) / 2,
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
     padding: p(12),
-    alignItems: 'center',
-    gap: p(6),
-  },
-  skeletonActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: p(8),
   },
+  skeletonActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: p(12) },
 });
 
 export default FarmerDashboardScreen;

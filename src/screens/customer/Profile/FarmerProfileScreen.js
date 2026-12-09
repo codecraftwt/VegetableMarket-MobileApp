@@ -3,17 +3,16 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
   Alert,
   Linking,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchFarmerProfile, clearFarmerProfile } from '../../../redux/slices/vegetablesSlice';
@@ -168,10 +167,9 @@ const FarmerProfileScreen = ({ navigation, route }) => {
 
   if (farmerProfileLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader 
-          screenName="Farmer Profile"
+      <View style={styles.container}>
+        <CustomerHeader 
+          title="Farmer Profile"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
@@ -259,16 +257,15 @@ const FarmerProfileScreen = ({ navigation, route }) => {
             ))}
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!farmerProfileLoading && !farmerProfile) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader 
-          screenName="Farmer Profile"
+      <View style={styles.container}>
+        <CustomerHeader 
+          title="Farmer Profile"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
@@ -276,22 +273,20 @@ const FarmerProfileScreen = ({ navigation, route }) => {
           navigation={navigation}
         />
         <View style={styles.errorContainer}>
-          <Icon name="user-times" size={80} color="#ccc" />
+          <Icon name="user-times" size={80} color={COLORS.textLight} />
           <Text style={styles.errorTitle}>Farmer Not Found</Text>
           <Text style={styles.errorSubtitle}>
             Unable to load farmer profile. Please try again.
           </Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#019a34" />
-      
-      <CommonHeader 
-        screenName="Farmer Profile"
+    <View style={styles.container}>
+      <CustomerHeader 
+        title="Farmer Profile"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -344,7 +339,7 @@ const FarmerProfileScreen = ({ navigation, route }) => {
           <View style={styles.addressSection}>
             <Text style={styles.sectionTitle}>Farm Location</Text>
             <View style={styles.addressInfo}>
-              <Icon name="map-marker" size={16} color="#019a34" style={styles.addressIcon} />
+              <Icon name="map-marker" size={16} color={COLORS.green} style={styles.addressIcon} />
               <View style={styles.addressDetails}>
                 <Text style={styles.addressLabel}>{farmerProfile.address.address_label}</Text>
                 <Text style={styles.addressText}>
@@ -399,14 +394,14 @@ const FarmerProfileScreen = ({ navigation, route }) => {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
@@ -463,7 +458,7 @@ const styles = StyleSheet.create({
   },
   farmerPhone: {
     fontSize: fontSizes.sm,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
     marginBottom: p(8),
   },
@@ -493,38 +488,28 @@ const styles = StyleSheet.create({
 
   // Bio Section
   bioSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   bioText: {
     fontSize: fontSizes.sm,
-    color: '#666',
+    color: COLORS.textMuted,
     lineHeight: p(18),
     fontFamily: 'Poppins-Regular',
   },
 
   // Address Section
   addressSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   addressInfo: {
     flexDirection: 'row',
@@ -539,13 +524,13 @@ const styles = StyleSheet.create({
   },
   addressLabel: {
     fontSize: fontSizes.sm,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
     marginBottom: p(4),
   },
   addressText: {
     fontSize: fontSizes.sm,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     marginBottom: p(2),
   },
@@ -555,17 +540,12 @@ const styles = StyleSheet.create({
     marginBottom: p(16),
   },
   farmCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
     marginBottom: p(12),
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   farmImageContainer: {
     position: 'relative',
@@ -625,17 +605,12 @@ const styles = StyleSheet.create({
     marginBottom: p(16),
   },
   reviewCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   reviewHeader: {
     flexDirection: 'row',
@@ -663,18 +638,13 @@ const styles = StyleSheet.create({
 
   // No Reviews Section
   noReviewsSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
     padding: p(24),
     alignItems: 'center',
     marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   noReviewsText: {
     fontSize: fontSizes.base,

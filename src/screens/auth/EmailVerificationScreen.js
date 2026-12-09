@@ -140,10 +140,10 @@ const styles = StyleSheet.create({
     shadowRadius: p(30),
     elevation: 20,
   },
-  title: { fontSize: fontSizes['2xl'], color: '#019a34', textAlign: 'center', marginBottom: p(8), fontFamily: 'Montserrat-Bold' },
+  title: { fontSize: fontSizes['2xl'], color: '#019a34', textAlign: 'center', marginBottom: p(8), fontFamily: 'Poppins-Bold' },
   subtitle: { fontSize: fontSizes.sm, color: '#444', textAlign: 'center', marginBottom: p(16), fontFamily: 'Poppins-Regular' },
   statusRow: { alignItems: 'center', marginBottom: p(12) },
-  statusText: { fontSize: fontSizes.sm, color: '#019a34', fontFamily: 'Poppins-Medium' },
+  statusText: { fontSize: fontSizes.sm, color: '#019a34', fontFamily: 'Poppins-SemiBold' },
   button: {
     backgroundColor: '#019a34',
     height: p(48),
@@ -157,9 +157,9 @@ const styles = StyleSheet.create({
   secondary: { alignItems: 'center', marginTop: p(12) },
   secondaryText: { color: '#019a34', fontSize: fontSizes.sm, fontFamily: 'Poppins-SemiBold' },
   signOutButton: { alignItems: 'center', marginTop: p(14) },
-  signOutText: { color: '#666', fontSize: fontSizes.sm, fontFamily: 'Poppins-Medium' },
-  error: { color: '#ff4757', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs },
-  message: { color: '#2c7a7b', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs },
+  signOutText: { color: '#666', fontSize: fontSizes.sm, fontFamily: 'Poppins-SemiBold' },
+  error: { color: '#ff4757', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs, fontFamily: 'Poppins-Regular' },
+  message: { color: '#2c7a7b', textAlign: 'center', marginTop: p(8), fontSize: fontSizes.xs, fontFamily: 'Poppins-Regular' },
 });
 
 export default EmailVerificationScreen;

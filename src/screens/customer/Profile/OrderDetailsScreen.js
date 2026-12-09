@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Alert,
@@ -14,9 +12,10 @@ import {
   Platform,
   PermissionsAndroid,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -554,11 +553,9 @@ const OrderDetailsScreen = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Order Details"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Order Details"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -575,10 +572,10 @@ const OrderDetailsScreen = ({ navigation, route }) => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={['#019a34']}
-            tintColor="#019a34"
+            colors={[COLORS.green]}
+            tintColor={COLORS.green}
             title="Pull to refresh"
-            titleColor="#019a34"
+            titleColor={COLORS.green}
           />
         }
       >
@@ -1012,18 +1009,18 @@ const OrderDetailsScreen = ({ navigation, route }) => {
         buttonText="OK"
         onButtonPress={() => setShowInvoiceErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
     paddingBottom: p(16),
@@ -1031,18 +1028,13 @@ const styles = StyleSheet.create({
 
   // Summary Card
   summaryCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginTop: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginTop: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   orderHeader: {
     flexDirection: 'row',
@@ -1074,23 +1066,18 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     fontSize: fontSizes.lg,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
 
   // Status Card
   statusCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   sectionTitle: {
     fontSize: fontSizes.base,
@@ -1131,17 +1118,12 @@ const styles = StyleSheet.create({
 
   // Delivery Card
   deliveryCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   deliveryInfo: {
     gap: p(8),
@@ -1166,17 +1148,12 @@ const styles = StyleSheet.create({
 
   // Delivery Boy Card
   deliveryBoyCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   deliveryBoyInfo: {
     gap: p(12),
@@ -1224,17 +1201,12 @@ const styles = StyleSheet.create({
 
   // Items Card
   itemsCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   itemCard: {
     flexDirection: 'row',
@@ -1316,17 +1288,12 @@ const styles = StyleSheet.create({
 
   // Price Card
   priceCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   priceRow: {
     flexDirection: 'row',
@@ -1357,61 +1324,51 @@ const styles = StyleSheet.create({
   },
   totalPriceValue: {
     fontSize: fontSizes.base,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
 
   // Action Buttons
   actionButtons: {
     flexDirection: 'row',
-    gap: p(12),
-    marginBottom: p(16),
+    gap: p(10),
+    marginBottom: p(14),
   },
   actionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#019a34',
-    paddingVertical: p(8),
-    borderRadius: p(8),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(10),
+    borderRadius: p(10),
     gap: p(6),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
   },
   actionButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: fontSizes.xs,
     fontFamily: 'Poppins-Bold',
   },
   secondaryButton: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.white,
     borderWidth: 1,
-    borderColor: '#019a34',
+    borderColor: COLORS.green,
   },
   secondaryButtonText: {
-    color: '#019a34',
+    color: COLORS.green,
     fontSize: fontSizes.xs,
     fontFamily: 'Poppins-Bold',
   },
 
   // Cancel Order Button
   cancelOrderButton: {
-    backgroundColor: '#dc3545',
+    backgroundColor: COLORS.red,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: p(12),
-    borderRadius: p(8),
+    borderRadius: p(10),
     gap: p(6),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     marginBottom: p(40),
   },
   cancelOrderButtonText: {
@@ -1467,17 +1424,12 @@ const styles = StyleSheet.create({
 
   // OTP Status Card
   otpStatusCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   otpLoadingContainer: {
     flexDirection: 'row',
@@ -1604,14 +1556,14 @@ const styles = StyleSheet.create({
   },
   otpTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
     color: '#2e7d32',
     marginBottom: 12,
     textAlign: 'center',
   },
   otpCode: {
     fontSize: 32,
-    fontWeight: 'bold',
+    fontFamily: 'Poppins-Bold',
     color: '#1b5e20',
     letterSpacing: 8,
     backgroundColor: '#ffffff',
@@ -1629,6 +1581,7 @@ const styles = StyleSheet.create({
     color: '#388e3c',
     textAlign: 'center',
     lineHeight: 20,
+    fontFamily: 'Poppins-Regular',
   },
 });
 

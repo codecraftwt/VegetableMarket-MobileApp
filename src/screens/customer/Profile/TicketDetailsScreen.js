@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -15,10 +13,11 @@ import {
   Platform,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { 
   fetchSupportTicketById, 
@@ -203,10 +202,9 @@ const TicketDetailsScreen = ({ navigation, route }) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Ticket Details"
+      <View style={styles.container}>
+        <CustomerHeader
+          title="Ticket Details"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
@@ -214,16 +212,15 @@ const TicketDetailsScreen = ({ navigation, route }) => {
           navigation={navigation}
         />
         <SkeletonLoader />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!currentTicket?.ticket) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Ticket Details"
+      <View style={styles.container}>
+        <CustomerHeader
+          title="Ticket Details"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
@@ -233,7 +230,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>Ticket not found</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -242,11 +239,9 @@ const TicketDetailsScreen = ({ navigation, route }) => {
   const displayStatus = localTicketStatus || ticket.status;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Ticket Details"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Ticket Details"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -441,21 +436,21 @@ const TicketDetailsScreen = ({ navigation, route }) => {
           </View>
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: COLORS.bg,
   },
   keyboardContainer: {
     flex: 1,
   },
   content: {
     flex: 1,
-    padding: p(16),
+    padding: p(14),
   },
   scrollContentContainer: {
     flexGrow: 1,
@@ -464,16 +459,13 @@ const styles = StyleSheet.create({
 
   // Ticket Header Card
   ticketHeaderCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(16),
-    padding: p(20),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    minHeight: p(160),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(16),
+    marginBottom: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    minHeight: p(150),
     position: 'relative',
     overflow: 'hidden',
   },
@@ -563,25 +555,22 @@ const styles = StyleSheet.create({
 
   // Chat Interface
   chatContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
     marginBottom: p(20),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     flex: 1,
     minHeight: p(400),
     maxHeight: p(500),
     overflow: 'hidden',
   },
   chatHeader: {
-    backgroundColor: '#f8f9fa',
-    paddingHorizontal: p(16),
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: p(14),
     paddingVertical: p(12),
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: COLORS.border,
   },
   chatTitle: {
     fontSize: fontSizes.base,
@@ -609,7 +598,7 @@ const styles = StyleSheet.create({
     borderRadius: p(18),
   },
   userMessage: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     borderBottomRightRadius: p(4),
   },
   supportMessage: {
@@ -680,7 +669,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   sendButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     width: p(32),
     height: p(32),
     borderRadius: p(16),

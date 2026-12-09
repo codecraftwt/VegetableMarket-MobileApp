@@ -6,6 +6,7 @@ import FarmerDashboardScreen from '../screens/farmer/Dashboard/FarmerDashboardSc
 import FarmerBucketScreen from '../screens/farmer/Vegetables/FarmerBucketScreen';
 import FarmerOrdersScreen from '../screens/farmer/Orders/FarmerOrdersScreen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COLORS } from '../utils/theme';
 
 const Tab = createBottomTabNavigator();
 
@@ -30,12 +31,12 @@ const insets = useSafeAreaInsets();
           
           return <Icon name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: '#019a34',
-        tabBarInactiveTintColor: '#999',
+        tabBarActiveTintColor: COLORS.green,
+        tabBarInactiveTintColor: '#6F6F6F',
         tabBarStyle: {
-          backgroundColor: '#fff',
+          backgroundColor: COLORS.white,
           borderTopWidth: 1,
-          borderTopColor: '#e9ecef',
+          borderTopColor: COLORS.border,
           paddingVertical: 4,
           paddingHorizontal: 20,
           height: 55 + insets.bottom,

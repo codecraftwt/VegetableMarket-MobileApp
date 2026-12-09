@@ -744,7 +744,7 @@ const styles = StyleSheet.create({
   },
   amountLabel: {
     fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     color: '#666',
     marginBottom: p(1),
   },
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     color: '#6b7280',
     textAlign: 'center',
   },

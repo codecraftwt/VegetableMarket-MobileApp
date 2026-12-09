@@ -3,23 +3,22 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
   Modal,
 } from 'react-native';
 import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import SuccessModal from '../../../components/SuccessModal';
 import ErrorModal from '../../../components/ErrorModal';
-  import ConfirmationModal from '../../../components/ConfirmationModal';
+import ConfirmationModal from '../../../components/ConfirmationModal';
 import { fetchFarmById, deleteFarm, clearFarmsError, clearFarmsSuccess, clearSelectedFarm } from '../../../redux/slices/farmsSlice';
-import { CommonHeader } from '../../../components';
+import CustomerHeader from '../../../components/CustomerHeader';
 
 const FarmDetailsScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
@@ -145,71 +144,53 @@ const FarmDetailsScreen = ({ navigation, route }) => {
   };
 
   const renderImageGallery = () => {
-    if (!selectedFarm?.images || selectedFarm.images.length === 0) {
+    const images = selectedFarm?.images || [];
+    if (images.length === 0) {
       return (
         <View style={styles.noImagesContainer}>
-          <Icon name="image" size={p(60)} color="#ccc" />
-          <Text style={styles.noImagesText}>No images available</Text>
+          <Ionicons name="image-outline" size={p(48)} color={COLORS.textLight} />
+          <Text style={styles.noImagesText}>No photos added yet</Text>
         </View>
       );
     }
 
+    const current = images[currentImageIndex] || images[0];
     return (
-      <View style={styles.imageGalleryContainer}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Farm Images ({selectedFarm.images.length})</Text>
-          <TouchableOpacity 
-            style={styles.optionsButton}
-            onPress={handleOptionsPress}
-          >
-            <Icon name="ellipsis-v" size={16} color="#666" />
-          </TouchableOpacity>
-        </View>
-        
-        {/* Main Image Display */}
+      <View>
         <View style={styles.mainImageContainer}>
           <Image
-            source={{ 
-              uri: `https://kisancart.in/storage/${selectedFarm.images[currentImageIndex].image_path}` 
-            }}
+            source={{ uri: `https://kisancart.in/storage/${current.image_path}` }}
             style={styles.mainImage}
             resizeMode="cover"
           />
-          {selectedFarm.images.length > 1 && (
+          {current.is_main === 1 && (
+            <View style={styles.mainBadge}>
+              <Ionicons name="star" size={p(11)} color={COLORS.text} />
+              <Text style={styles.mainBadgeText}>Main photo</Text>
+            </View>
+          )}
+          {images.length > 1 && (
             <View style={styles.imageCounter}>
-              <Text style={styles.imageCounterText}>
-                {currentImageIndex + 1} / {selectedFarm.images.length}
-              </Text>
+              <Ionicons name="images-outline" size={p(12)} color={COLORS.white} />
+              <Text style={styles.imageCounterText}>{currentImageIndex + 1}/{images.length}</Text>
             </View>
           )}
         </View>
 
-        {/* Thumbnail Images */}
-        {selectedFarm.images.length > 1 && (
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            style={styles.thumbnailContainer}
-          >
-            {selectedFarm.images.map((image, index) => (
+        {images.length > 1 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbnailContent}>
+            {images.map((image, index) => (
               <TouchableOpacity
-                key={image.id}
-                style={[
-                  styles.thumbnail,
-                  index === currentImageIndex && styles.activeThumbnail
-                ]}
+                key={image.id || index}
+                style={[styles.thumbnail, index === currentImageIndex && styles.activeThumbnail]}
                 onPress={() => handleImagePress(index)}
+                activeOpacity={0.7}
               >
                 <Image
                   source={{ uri: `https://kisancart.in/storage/${image.image_path}` }}
                   style={styles.thumbnailImage}
                   resizeMode="cover"
                 />
-                {image.is_main === 1 && (
-                  <View style={styles.mainImageBadge}>
-                    <Text style={styles.mainImageBadgeText}>Main</Text>
-                  </View>
-                )}
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -219,119 +200,108 @@ const FarmDetailsScreen = ({ navigation, route }) => {
   };
 
   const renderFarmInfo = () => (
-    <View style={styles.farmInfoContainer}>
-      <Text style={styles.sectionTitle}>Farm Information</Text>
-      
-      <View style={styles.infoCard}>
-        <View style={styles.infoRow}>
-          <Icon name="home" size={20} color="#019a34" />
-          <View style={styles.infoContent}>
-            <Text style={styles.infoLabel}>Farm Name</Text>
-            <Text style={styles.infoValue}>{selectedFarm?.name || 'N/A'}</Text>
-          </View>
+    <View style={styles.card}>
+      <View style={styles.statusPill}>
+        <View style={styles.statusDot} />
+        <Text style={styles.statusText}>Active farm</Text>
+      </View>
+      <Text style={styles.farmName}>{selectedFarm?.name || 'N/A'}</Text>
+      <View style={styles.locationRow}>
+        <View style={styles.locationIcon}>
+          <Ionicons name="location-outline" size={p(16)} color={COLORS.green} />
         </View>
-
-        <View style={styles.infoRow}>
-          <Icon name="map-marker" size={20} color="#019a34" />
-          <View style={styles.infoContent}>
-            <Text style={styles.infoLabel}>Location</Text>
-            <Text style={styles.infoValue}>
-              {selectedFarm?.location || 'Location not specified'}
-            </Text>
-          </View>
+        <View style={styles.flex1}>
+          <Text style={styles.infoLabel}>Location</Text>
+          <Text style={styles.infoValue}>{selectedFarm?.location || 'Location not specified'}</Text>
         </View>
       </View>
     </View>
   );
 
   const renderDescription = () => (
-    <View style={styles.descriptionContainer}>
-      <Text style={styles.sectionTitle}>Description</Text>
-      <View style={styles.descriptionCard}>
-        <Text style={styles.descriptionText}>
-          {selectedFarm?.description || 'No description available'}
-        </Text>
-      </View>
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Description</Text>
+      <Text style={styles.descriptionText}>{selectedFarm?.description || 'No description available'}</Text>
     </View>
   );
 
-
-
   const renderSkeletonLoader = () => (
     <View style={styles.skeletonContainer}>
+      <SkeletonLoader height={p(240)} width="100%" borderRadius={0} />
       <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(200)} width="100%" borderRadius={p(12)} />
+        <SkeletonLoader height={p(14)} width="30%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(22)} width="60%" borderRadius={p(4)} />
+        <SkeletonLoader height={p(40)} width="100%" borderRadius={p(8)} />
       </View>
       <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="40%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(120)} width="100%" borderRadius={p(8)} />
-      </View>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
         <SkeletonLoader height={p(80)} width="100%" borderRadius={p(8)} />
       </View>
     </View>
   );
 
+  const header = (onBack) => (
+    <CustomerHeader
+      title="Farm Details"
+      showBackButton={true}
+      showNotification={true}
+      onBackPress={onBack}
+      onNotificationPress={handleNotificationPress}
+      navigation={navigation}
+    />
+  );
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Farm Details"
-          showBackButton={true}
-          showNotification={true}
-          onBackPress={() => navigation.goBack()}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
+      <View style={styles.container}>
+        {header(() => navigation.goBack())}
         {renderSkeletonLoader()}
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!selectedFarm && !deleteSuccess) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Farm Details"
-          showBackButton={true}
-          showNotification={true}
-          onBackPress={() => navigation.goBack()}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
+      <View style={styles.container}>
+        {header(() => navigation.goBack())}
         <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={p(60)} color="#dc3545" />
-          <Text style={styles.errorTitle}>Farm Not Found</Text>
-          <Text style={styles.errorMessage}>
-            The farm you're looking for could not be found.
-          </Text>
+          <View style={styles.errorIcon}>
+            <Ionicons name="leaf-outline" size={p(40)} color={COLORS.green} />
+          </View>
+          <Text style={styles.errorTitle}>Farm not found</Text>
+          <Text style={styles.errorMessage}>The farm you're looking for could not be found.</Text>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Text style={styles.backButtonText}>Go back</Text>
+          </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Farm Details"
-        showBackButton={true}
-        showNotification={true}
-        // onBackPress={() => navigation.goBack()}
-        onBackPress={() => navigation.navigate('MyFarms')}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
+    <View style={styles.container}>
+      {header(() => navigation.navigate('MyFarms'))}
 
       {selectedFarm && (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {renderImageGallery()}
-          {renderFarmInfo()}
-          {renderDescription()}
-        </ScrollView>
+        <>
+          <ScrollView style={styles.flex1} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            {renderImageGallery()}
+            <View style={styles.body}>
+              {renderFarmInfo()}
+              {renderDescription()}
+            </View>
+          </ScrollView>
+
+          <View style={styles.bottomBar}>
+            <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteFarm} activeOpacity={0.8}>
+              <Ionicons name="trash-outline" size={p(18)} color={COLORS.red} />
+              <Text style={styles.deleteButtonText}>Delete</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.editButton} onPress={handleEditFarm} activeOpacity={0.85}>
+              <Ionicons name="create-outline" size={p(18)} color={COLORS.white} />
+              <Text style={styles.editButtonText}>Edit farm</Text>
+            </TouchableOpacity>
+          </View>
+        </>
       )}
 
       {/* Success Modal */}
@@ -351,8 +321,8 @@ const FarmDetailsScreen = ({ navigation, route }) => {
       {/* Delete Confirmation Modal */}
       <ConfirmationModal
         visible={showDeleteModal}
-        title="Delete Farm"
-        message={`Are you sure you want to delete "${selectedFarm?.name}"? This action cannot be undone and will permanently remove the farm and all its images.`}
+        title="Delete farm?"
+        message={`"${selectedFarm?.name}" and all its photos will be permanently removed.`}
         confirmText="Delete"
         cancelText="Cancel"
         onConfirm={confirmDeleteFarm}
@@ -361,267 +331,168 @@ const FarmDetailsScreen = ({ navigation, route }) => {
         confirmButtonStyle="destructive"
         icon="delete-alert"
       />
-
-      {/* Options Modal */}
-      <Modal
-        visible={showOptionsModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => {
-          setShowOptionsModal(false);
-        }}
-      >
-        <TouchableOpacity 
-          style={styles.modalOverlay} 
-          activeOpacity={1} 
-          onPress={() => {
-            setShowOptionsModal(false);
-          }}
-        >
-          <View style={[styles.optionsModalContainer, {
-            position: 'absolute',
-            left: modalPosition.x,
-            top: modalPosition.y,
-          }]}>
-            <TouchableOpacity 
-              style={styles.optionItem}
-              onPress={() => handleOptionSelect('edit')}
-            >
-              <Text style={[styles.optionText, { color: '#007bff' }]}>Edit Farm</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={styles.optionItem}
-              onPress={() => handleOptionSelect('delete')}
-            >
-              <Text style={[styles.optionText, { color: '#dc3545' }]}>Delete Farm</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-  imageGalleryContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  sectionHeader: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  scrollContent: { paddingBottom: p(24) },
+  body: { padding: p(14), gap: p(12) },
+
+  // Gallery
+  mainImageContainer: { height: p(250), backgroundColor: '#EEE' },
+  mainImage: { width: '100%', height: '100%' },
+  mainBadge: {
+    position: 'absolute',
+    top: p(12),
+    left: p(12),
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: p(12),
+    gap: p(4),
+    backgroundColor: COLORS.yellow,
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
   },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    flex: 1,
-  },
-  optionsButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: p(12),
-    width: p(28),
-    height: p(28),
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  mainImageContainer: {
-    position: 'relative',
-    marginBottom: p(12),
-  },
-  mainImage: {
-    width: '100%',
-    height: p(180),
-    borderRadius: p(6),
-    backgroundColor: '#f0f0f0',
-  },
+  mainBadgeText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
   imageCounter: {
     position: 'absolute',
-    top: p(10),
-    right: p(10),
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    paddingHorizontal: p(6),
-    paddingVertical: p(3),
-    borderRadius: p(10),
-  },
-  imageCounterText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  thumbnailContainer: {
-    marginTop: p(6),
-  },
-  thumbnail: {
-    marginRight: p(10),
-    position: 'relative',
-  },
-  activeThumbnail: {
-    borderWidth: 2,
-    borderColor: '#019a34',
-    borderRadius: p(6),
-  },
-  thumbnailImage: {
-    width: p(50),
-    height: p(50),
-    borderRadius: p(4),
-    backgroundColor: '#f0f0f0',
-  },
-  mainImageBadge: {
-    position: 'absolute',
-    top: p(-4),
-    right: p(-4),
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(3),
-    paddingVertical: p(1),
-    borderRadius: p(6),
-  },
-  mainImageBadgeText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  noImagesContainer: {
-    alignItems: 'center',
-    paddingVertical: p(30),
-  },
-  noImagesText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginTop: p(10),
-  },
-  farmInfoContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  infoCard: {
-    gap: p(12),
-  },
-  infoRow: {
+    right: p(12),
+    bottom: p(12),
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: p(10),
-  },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#666',
-    marginBottom: p(3),
-  },
-  infoValue: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-    lineHeight: p(16),
-  },
-  descriptionContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  descriptionCard: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(6),
-    padding: p(12),
-  },
-  descriptionText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-    lineHeight: p(18),
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-  },
-  optionsModalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(4),
-    minWidth: p(140),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  optionItem: {
-    paddingVertical: p(10),
-    paddingHorizontal: p(12),
-  },
-  optionText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
-    padding: p(40),
+    gap: p(4),
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
   },
-  errorTitle: {
-    fontSize: fontSizes.xl,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginTop: p(20),
-    marginBottom: p(8),
+  imageCounterText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.white },
+  thumbnailContent: { paddingHorizontal: p(14), paddingTop: p(12), gap: p(8) },
+  thumbnail: {
+    width: p(54),
+    height: p(54),
+    borderRadius: p(10),
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
-  errorMessage: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    lineHeight: p(22),
+  activeThumbnail: { borderColor: COLORS.green },
+  thumbnailImage: { width: '100%', height: '100%' },
+  noImagesContainer: { height: p(200), alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFEFEF' },
+  noImagesText: { marginTop: p(8), fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Cards
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
   },
-  skeletonContainer: {
-    padding: p(12),
-    gap: p(12),
+  cardTitle: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text, marginBottom: p(8) },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: p(5),
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(3),
   },
+  statusDot: { width: p(7), height: p(7), borderRadius: p(4), backgroundColor: COLORS.green },
+  statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  farmName: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(6) },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: p(12),
+    padding: p(10),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+  },
+  locationIcon: {
+    width: p(34),
+    height: p(34),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(10),
+  },
+  infoLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  infoValue: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  descriptionText: { fontSize: p(13), lineHeight: p(20), fontFamily: 'Poppins-Regular', color: '#4A4A4A' },
+
+  // Bottom bar
+  bottomBar: {
+    flexDirection: 'row',
+    gap: p(10),
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(10),
+    paddingBottom: p(14),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
+    height: p(50),
+    paddingHorizontal: p(18),
+    borderRadius: p(12),
+    borderWidth: 1,
+    borderColor: '#F3B8BE',
+    backgroundColor: '#FFF7F8',
+  },
+  deleteButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.red },
+  editButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    height: p(50),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
+  },
+  editButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
+
+  // Not found
+  errorContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(32) },
+  errorIcon: {
+    width: p(88),
+    height: p(88),
+    borderRadius: p(44),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(16) },
+  errorMessage: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, textAlign: 'center', marginTop: p(4) },
+  backButton: {
+    marginTop: p(18),
+    backgroundColor: COLORS.green,
+    borderRadius: p(10),
+    paddingHorizontal: p(24),
+    paddingVertical: p(10),
+  },
+  backButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+
+  // Skeleton
+  skeletonContainer: { gap: p(12) },
   skeletonSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
+    marginHorizontal: p(14),
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
     gap: p(10),
   },
 });

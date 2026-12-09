@@ -3,20 +3,19 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
   Image,
   Alert,
   Platform,
-  KeyboardAvoidingView
+  KeyboardAvoidingView,
+  ActivityIndicator,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
-import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import CustomerHeader from '../../../components/CustomerHeader';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import SuccessModal from '../../../components/SuccessModal';
@@ -260,145 +259,127 @@ const AddFarmScreen = ({ navigation }) => {
     dispatch(addFarm(submitData));
   };
 
-  const renderImagePicker = () => (
-    <View style={styles.imagePickerContainer}>
-      <Text style={styles.sectionTitle}>Farm Images</Text>
-      <Text style={styles.sectionSubtitle}>
-        Add up to 5 images of your farm ({images.length}/5)
+  const SectionHeader = ({ icon, title, subtitle }) => (
+    <View style={styles.sectionHeader}>
+      <View style={styles.sectionIcon}>
+        <Ionicons name={icon} size={p(18)} color={COLORS.green} />
+      </View>
+      <View style={styles.flex1}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+      </View>
+    </View>
+  );
+
+  const renderForm = () => (
+    <View style={styles.section}>
+      <SectionHeader icon="leaf-outline" title="Farm details" subtitle="Name and describe your farm" />
+
+      <Text style={styles.inputLabel}>
+        Farm name<Text style={styles.required}> *</Text>
       </Text>
-      
-      <View style={styles.imagePickerButtons}>
-        <TouchableOpacity style={styles.imagePickerButton} onPress={handleTakePhoto}>
-          <Icon name="camera" size={20} color="#019a34" />
-          <Text style={styles.imagePickerButtonText}>Take Photo</Text>
+      <TextInput
+        style={styles.textInput}
+        value={formData.name}
+        onChangeText={(value) => handleInputChange('name', value)}
+        placeholder="e.g. Green Valley Farm"
+        placeholderTextColor={COLORS.textLight}
+      />
+
+      <Text style={[styles.inputLabel, styles.mt]}>
+        Description<Text style={styles.required}> *</Text>
+      </Text>
+      <TextInput
+        style={[styles.textInput, styles.textArea]}
+        value={formData.description}
+        onChangeText={(value) => handleInputChange('description', value)}
+        placeholder="Location, crops grown, farming practices…"
+        placeholderTextColor={COLORS.textLight}
+        multiline
+        numberOfLines={4}
+        textAlignVertical="top"
+      />
+    </View>
+  );
+
+  const renderImagePicker = () => (
+    <View style={styles.section}>
+      <SectionHeader icon="images-outline" title="Farm photos" subtitle={`Add up to 5 photos (${images.length}/5)`} />
+
+      <View style={styles.pickerButtons}>
+        <TouchableOpacity style={styles.pickerButton} onPress={handleTakePhoto} activeOpacity={0.8}>
+          <Ionicons name="camera-outline" size={p(18)} color={COLORS.green} />
+          <Text style={styles.pickerButtonText}>Take photo</Text>
         </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.imagePickerButton} onPress={handleSelectFromGallery}>
-          <Icon name="photo" size={20} color="#019a34" />
-          <Text style={styles.imagePickerButtonText}>From Gallery</Text>
+        <TouchableOpacity style={styles.pickerButton} onPress={handleSelectFromGallery} activeOpacity={0.8}>
+          <Ionicons name="image-outline" size={p(18)} color={COLORS.green} />
+          <Text style={styles.pickerButtonText}>From gallery</Text>
         </TouchableOpacity>
       </View>
 
       {images.length > 0 && (
-        <View style={styles.selectedImagesContainer}>
-          <Text style={styles.selectedImagesTitle}>Selected Images:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {images.map((image, index) => (
-              <View key={index} style={styles.imagePreviewContainer}>
-                <Image source={{ uri: image.uri }} style={styles.imagePreview} />
-                <TouchableOpacity
-                  style={styles.removeImageButton}
-                  onPress={() => handleRemoveImage(index)}
-                >
-                  <Icon name="times" size={12} color="#fff" />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </ScrollView>
+        <View style={styles.imagesGrid}>
+          {images.map((image, index) => (
+            <View key={index} style={styles.imageItem}>
+              <Image source={{ uri: image.uri }} style={styles.imagePreview} />
+              {index === 0 && (
+                <View style={styles.coverBadge}>
+                  <Text style={styles.coverBadgeText}>Cover</Text>
+                </View>
+              )}
+              <TouchableOpacity style={styles.removeImageButton} onPress={() => handleRemoveImage(index)} hitSlop={6}>
+                <Ionicons name="close" size={p(12)} color={COLORS.white} />
+              </TouchableOpacity>
+            </View>
+          ))}
         </View>
       )}
     </View>
   );
 
-  const renderForm = () => (
-    <View style={styles.formContainer}>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Farm Name *</Text>
-        <TextInput
-          style={styles.textInput}
-          value={formData.name}
-          onChangeText={(value) => handleInputChange('name', value)}
-          placeholder="Enter farm name"
-          placeholderTextColor="#999"
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Description *</Text>
-        <TextInput
-          style={[styles.textInput, styles.textArea]}
-          value={formData.description}
-          onChangeText={(value) => handleInputChange('description', value)}
-          placeholder="Describe your farm..."
-          placeholderTextColor="#999"
-          multiline
-          numberOfLines={4}
-          textAlignVertical="top"
-        />
-      </View>
-
-      {renderImagePicker()}
-    </View>
-  );
-
-  const renderSkeletonLoader = () => (
-    <View style={styles.skeletonContainer}>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(50)} width="100%" borderRadius={p(8)} />
-      </View>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="40%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(100)} width="100%" borderRadius={p(8)} />
-      </View>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="35%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(60)} width="100%" borderRadius={p(8)} />
-      </View>
-    </View>
-  );
-
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Add Farm"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Add Farm"
         showBackButton={true}
         showNotification={true}
         onBackPress={() => navigation.goBack()}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
       />
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoidingView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-      >
-        {loading ? (
-          renderSkeletonLoader()
-        ) : (
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollViewContent}>
-            <View style={styles.header}>
-              <Text style={styles.headerTitle}>Add New Farm</Text>
-              <Text style={styles.headerSubtitle}>
-                Create a new farm location to manage your agricultural operations
-              </Text>
-            </View>
 
-            {renderForm()}
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {renderForm()}
+          {renderImagePicker()}
+        </ScrollView>
 
-            <View style={styles.submitContainer}>
-              <TouchableOpacity
-                style={[styles.submitButton, loading && styles.submitButtonDisabled]}
-                onPress={handleSubmit}
-                disabled={loading}
-              >
-                {loading ? (
-                  <SkeletonLoader height={p(20)} width="60%" borderRadius={p(4)} />
-                ) : (
-                  <>
-                    <Icon name="plus" size={20} color="#fff" />
-                    <Text style={styles.submitButtonText}>Add Farm</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        )}
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+            onPress={handleSubmit}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator size="small" color={COLORS.white} />
+            ) : (
+              <Ionicons name="add-circle-outline" size={p(20)} color={COLORS.white} />
+            )}
+            <Text style={styles.submitButtonText}>{loading ? 'Adding farm…' : 'Add farm'}</Text>
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
+
       {/* Success Modal */}
       <SuccessModal
         visible={showSuccessModal}
+        title="Farm added"
         message={message}
         onClose={() => {
           setShowSuccessModal(false);
@@ -417,174 +398,117 @@ const AddFarmScreen = ({ navigation }) => {
           dispatch(clearFarmsError());
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  keyboardAvoidingView: {
-    flex: 1,
-  },
-  scrollViewContent: {
-    flexGrow: 1,
-    padding: p(12),
-    paddingBottom: p(20),
-  },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-  header: {
-    marginBottom: p(16),
-  },
-  headerTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(6),
-  },
-  headerSubtitle: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    lineHeight: p(18),
-  },
-  formContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  inputGroup: {
-    marginBottom: p(16),
-  },
-  inputLabel: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(6),
-  },
-  textInput: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(24), gap: p(14) },
+  mt: { marginTop: p(14) },
+
+  section: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
+    borderColor: COLORS.border,
+    padding: p(16),
+  },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: p(16) },
+  sectionIcon: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(12),
+  },
+  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  sectionSubtitle: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
+
+  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
+  required: { color: COLORS.red },
+  textInput: {
+    minHeight: p(48),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    backgroundColor: '#FAFAFA',
     paddingHorizontal: p(12),
     paddingVertical: p(10),
-    fontSize: fontSizes.sm,
+    fontSize: p(14),
     fontFamily: 'Poppins-Regular',
-    color: '#333',
-    backgroundColor: '#fff',
+    color: COLORS.text,
   },
-  textArea: {
-    height: p(80),
-    textAlignVertical: 'top',
-  },
-  imagePickerContainer: {
-    marginTop: p(8),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(6),
-  },
-  sectionSubtitle: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginBottom: p(12),
-  },
-  imagePickerButtons: {
-    flexDirection: 'row',
-    gap: p(8),
-    marginBottom: p(16),
-  },
-  imagePickerButton: {
+  textArea: { minHeight: p(110) },
+
+  // Photos
+  pickerButtons: { flexDirection: 'row', gap: p(10) },
+  pickerButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#019a34',
-    borderRadius: p(8),
-    paddingVertical: p(10),
     gap: p(6),
+    height: p(46),
+    borderRadius: p(12),
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLORS.green,
+    backgroundColor: '#F7FFF8',
   },
-  imagePickerButtonText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
+  pickerButtonText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  imagesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: p(10), marginTop: p(14) },
+  imageItem: { position: 'relative' },
+  imagePreview: { width: p(88), height: p(88), borderRadius: p(12), backgroundColor: '#F0F0F0' },
+  coverBadge: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(12,131,31,0.85)',
+    borderBottomLeftRadius: p(12),
+    borderBottomRightRadius: p(12),
+    paddingVertical: p(2),
+    alignItems: 'center',
   },
-  selectedImagesContainer: {
-    marginTop: p(8),
-  },
-  selectedImagesTitle: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(10),
-  },
-  imagePreviewContainer: {
-    position: 'relative',
-    marginRight: p(10),
-  },
-  imagePreview: {
-    width: p(70),
-    height: p(70),
-    borderRadius: p(6),
-    backgroundColor: '#f0f0f0',
-  },
+  coverBadgeText: { color: COLORS.white, fontSize: p(10), fontFamily: 'Poppins-SemiBold' },
   removeImageButton: {
     position: 'absolute',
-    top: p(-4),
-    right: p(-4),
-    backgroundColor: '#dc3545',
-    borderRadius: p(8),
-    width: p(18),
-    height: p(18),
+    top: -p(6),
+    right: -p(6),
+    width: p(22),
+    height: p(22),
+    borderRadius: p(11),
+    backgroundColor: COLORS.text,
+    borderWidth: 2,
+    borderColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  submitContainer: {
-    marginBottom: p(16),
+
+  // Bottom bar
+  bottomBar: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(10),
+    paddingBottom: p(14),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
   submitButton: {
-    backgroundColor: '#019a34',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(12),
-    borderRadius: p(8),
-    gap: p(6),
+    gap: p(8),
+    height: p(50),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
   },
-  submitButtonDisabled: {
-    backgroundColor: '#ccc',
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  skeletonContainer: {
-    padding: p(12),
-    gap: p(16),
-  },
-  skeletonSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    gap: p(10),
-  },
+  submitButtonDisabled: { backgroundColor: '#8BC49A' },
+  submitButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
 });
 
 export default AddFarmScreen;

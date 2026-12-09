@@ -1,27 +1,36 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
-  StatusBar,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
-import CommonHeader from '../../components/CommonHeader';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import { p } from '../../utils/Responsive';
-import { fontSizes } from '../../utils/fonts';
-import { useSelector, useDispatch } from 'react-redux';
-import { 
-  fetchWalletDetails,
-  selectWalletData,
-  selectWalletLoading,
-} from '../../redux/slices/walletSlice';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import CustomerHeader from '../../components/CustomerHeader';
 import SkeletonLoader from '../../components/SkeletonLoader';
+import { p } from '../../utils/Responsive';
+import { COLORS } from '../../utils/theme';
+import { useSelector, useDispatch } from 'react-redux';
+import { fetchWalletDetails, selectWalletData, selectWalletLoading } from '../../redux/slices/walletSlice';
+
+// Soft pill colors: [text, background]
+const STATUS_TONES = {
+  pending: ['#B7791F', '#FFF6E5'],
+  processing: ['#1565C0', '#E3F2FD'],
+  approved: [COLORS.green, COLORS.greenLight],
+  completed: [COLORS.green, COLORS.greenLight],
+  paid: [COLORS.green, COLORS.greenLight],
+  rejected: [COLORS.red, '#FDECEE'],
+  failed: [COLORS.red, '#FDECEE'],
+};
+const getTone = (status) => STATUS_TONES[(status || '').toLowerCase()] || [COLORS.textMuted, COLORS.bg];
+
+const formatAmount = (value) =>
+  (parseFloat(value) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+const formatDate = (value) => {
+  if (!value) return '';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return String(value); // API may already send a formatted date
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const prettyStatus = (status = '') => status.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 
 const WithdrawalRequestScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -32,6 +41,10 @@ const WithdrawalRequestScreen = ({ navigation }) => {
     dispatch(fetchWalletDetails());
   }, [dispatch]);
 
+  // Initial state is zeros/[], so treat "loading with nothing yet" as the first load
+  const isFirstLoad =
+    loading && !Number(walletData?.totalEarnings) && !Number(walletData?.availableBalance) && !walletData?.withdrawals?.length;
+
   const handleRefresh = () => {
     dispatch(fetchWalletDetails());
   };
@@ -41,342 +54,235 @@ const WithdrawalRequestScreen = ({ navigation }) => {
   };
 
   const renderWalletSummary = () => {
-    if (loading) {
-      return (
-        <View style={styles.section}>
-          <SkeletonLoader width="100%" height={p(200)} borderRadius={p(8)} />
-        </View>
-      );
+    if (isFirstLoad) {
+      return <SkeletonLoader width="100%" height={p(210)} borderRadius={p(16)} />;
     }
 
     return (
-      <View style={styles.section}>
-        <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>Wallet Summary</Text>
-          <TouchableOpacity
-            style={styles.requestButton}
-            onPress={handleRequestWithdrawal}
-          >
-            <Icon name="plus" size={p(12)} color="#fff" />
-            <Text style={styles.requestButtonText}>Request Withdrawal</Text>
-          </TouchableOpacity>
+      <View style={styles.card}>
+        <View style={styles.balanceTop}>
+          <View style={styles.balanceIcon}>
+            <Ionicons name="wallet-outline" size={p(18)} color={COLORS.green} />
+          </View>
+          <Text style={styles.balanceLabel}>Available balance</Text>
         </View>
-        
-        <View style={styles.summaryCards}>
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryIcon}>
-              <Icon name="money" size={p(20)} color="#019a34" />
+        <Text style={styles.balanceValue} numberOfLines={1} adjustsFontSizeToFit>
+          ₹{formatAmount(walletData.availableBalance)}
+        </Text>
+
+        <View style={styles.statsRow}>
+          <View style={styles.statTile}>
+            <View style={[styles.statIcon, { backgroundColor: COLORS.greenLight }]}>
+              <Ionicons name="trending-up-outline" size={p(15)} color={COLORS.green} />
             </View>
-            <View style={styles.summaryContent}>
-              <Text style={styles.summaryLabel}>Total Earnings</Text>
-              <Text style={styles.summaryValue}>₹{walletData.totalEarnings || 0}</Text>
+            <View style={styles.flex1}>
+              <Text style={styles.statValue} numberOfLines={1}>₹{formatAmount(walletData.totalEarnings)}</Text>
+              <Text style={styles.statLabel}>Total earnings</Text>
             </View>
           </View>
-
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryIcon}>
-              <Icon name="question-circle" size={p(20)} color="#2196F3" />
+          <View style={styles.statTile}>
+            <View style={[styles.statIcon, { backgroundColor: '#FFF6E5' }]}>
+              <Ionicons name="arrow-up-outline" size={p(15)} color="#D9822B" />
             </View>
-            <View style={styles.summaryContent}>
-              <Text style={styles.summaryLabel}>Available Balance</Text>
-              <Text style={styles.summaryValue}>₹{walletData.availableBalance || 0}</Text>
-            </View>
-          </View>
-
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryIcon}>
-              <Icon name="arrow-up" size={p(20)} color="#FF6B6B" />
-            </View>
-            <View style={styles.summaryContent}>
-              <Text style={styles.summaryLabel}>Total Withdrawal</Text>
-              <Text style={styles.summaryValue}>₹{walletData.totalWithdraw || 0}</Text>
+            <View style={styles.flex1}>
+              <Text style={styles.statValue} numberOfLines={1}>₹{formatAmount(walletData.totalWithdraw)}</Text>
+              <Text style={styles.statLabel}>Withdrawn</Text>
             </View>
           </View>
         </View>
+
+        <TouchableOpacity style={styles.requestButton} onPress={handleRequestWithdrawal} activeOpacity={0.85}>
+          <Ionicons name="arrow-down-circle-outline" size={p(18)} color={COLORS.white} />
+          <Text style={styles.requestButtonText}>Request withdrawal</Text>
+        </TouchableOpacity>
       </View>
     );
   };
 
   const renderWithdrawalHistory = () => {
-    if (loading) {
-      return (
-        <View style={styles.section}>
-          <SkeletonLoader width="100%" height={p(200)} borderRadius={p(8)} />
-        </View>
-      );
+    if (isFirstLoad) {
+      return <SkeletonLoader width="100%" height={p(220)} borderRadius={p(16)} />;
     }
 
-    if (!walletData.withdrawals || walletData.withdrawals.length === 0) {
-      return (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Withdrawal History</Text>
-          <View style={styles.emptyState}>
-            <Icon name="history" size={p(40)} color="#ccc" />
-            <Text style={styles.emptyText}>No withdrawal history found</Text>
-            <Text style={styles.emptySubtext}>Your withdrawal requests will appear here</Text>
-          </View>
-        </View>
-      );
-    }
+    const withdrawals = walletData.withdrawals || [];
 
     return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Withdrawal History</Text>
-        <View style={styles.historyList}>
-          {walletData.withdrawals.map((withdrawal, index) => (
-            <View key={withdrawal.id || index} style={styles.historyItem}>
-              <View style={styles.historyLeft}>
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardIcon}>
+            <Ionicons name="time-outline" size={p(16)} color={COLORS.green} />
+          </View>
+          <Text style={styles.cardTitle}>Withdrawal history</Text>
+          {withdrawals.length > 0 && <Text style={styles.countBadge}>{withdrawals.length}</Text>}
+        </View>
+
+        {withdrawals.length === 0 ? (
+          <View style={styles.emptyState}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="receipt-outline" size={p(28)} color={COLORS.textLight} />
+            </View>
+            <Text style={styles.emptyText}>No withdrawals yet</Text>
+            <Text style={styles.emptySubtext}>Your withdrawal requests will appear here</Text>
+          </View>
+        ) : (
+          withdrawals.map((withdrawal, index) => {
+            const [color, bg] = getTone(withdrawal.status);
+            const isUpi = withdrawal.account_type === 'vpa';
+            return (
+              <View key={withdrawal.id || index} style={[styles.historyItem, index > 0 && styles.historyBorder]}>
                 <View style={styles.historyIcon}>
-                  <Icon name="money" size={p(16)} color="#019a34" />
+                  <Ionicons name={isUpi ? 'phone-portrait-outline' : 'business-outline'} size={p(17)} color={COLORS.text} />
                 </View>
-                <View style={styles.historyDetails}>
-                  <Text style={styles.historyAmount}>₹{withdrawal.amount}</Text>
-                  <Text style={styles.historyDate}>{withdrawal.created_at}</Text>
-                  <Text style={styles.historyType}>
-                    {withdrawal.account_type === 'vpa' ? 'VPA' : 'Bank Account'}
+                <View style={styles.flex1}>
+                  <Text style={styles.historyAmount}>₹{formatAmount(withdrawal.amount)}</Text>
+                  <Text style={styles.historyMeta} numberOfLines={1}>
+                    {isUpi ? 'UPI' : 'Bank account'} • {formatDate(withdrawal.created_at)}
                   </Text>
                 </View>
-              </View>
-              <View style={styles.historyRight}>
-                <View style={[
-                  styles.statusBadge,
-                  { backgroundColor: getStatusColor(withdrawal.status) }
-                ]}>
-                  <Text style={styles.statusText}>{withdrawal.status}</Text>
+                <View style={styles.historyRight}>
+                  <View style={[styles.statusPill, { backgroundColor: bg }]}>
+                    <View style={[styles.statusDot, { backgroundColor: color }]} />
+                    <Text style={[styles.statusText, { color }]}>{prettyStatus(withdrawal.status)}</Text>
+                  </View>
+                  {withdrawal.total_amount ? (
+                    <Text style={styles.finalAmount}>Final ₹{formatAmount(withdrawal.total_amount)}</Text>
+                  ) : null}
                 </View>
-                {withdrawal.total_amount && (
-                  <Text style={styles.finalAmount}>Final: ₹{withdrawal.total_amount}</Text>
-                )}
               </View>
-            </View>
-          ))}
-        </View>
+            );
+          })
+        )}
       </View>
     );
   };
 
-  const getStatusColor = (status) => {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return '#FFA500';
-      case 'approved':
-      case 'completed':
-        return '#019a34';
-      case 'rejected':
-      case 'failed':
-        return '#FF6B6B';
-      default:
-        return '#ccc';
-    }
-  };
-
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f8f9fa" />
-      <CommonHeader
-        screenName="Wallet Summary"
-        onBackPress={() => navigation.goBack()}
-        showBackButton={true}
-      />
-      
-      <KeyboardAvoidingView 
-        style={styles.keyboardAvoidingView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+    <View style={styles.container}>
+      <CustomerHeader title="Wallet" onBackPress={() => navigation.goBack()} showBackButton={true} />
+
+      <ScrollView
+        style={styles.flex1}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={loading && !isFirstLoad} onRefresh={handleRefresh} colors={[COLORS.green]} />}
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl refreshing={loading} onRefresh={handleRefresh} />
-          }
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {renderWalletSummary()}
-          {renderWithdrawalHistory()}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        {renderWalletSummary()}
+        {renderWithdrawalHistory()}
+      </ScrollView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  keyboardAvoidingView: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: p(16),
-    paddingBottom: p(100),
-  },
-  section: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28), gap: p(14) },
+
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
+    padding: p(16),
   },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
-    marginBottom: p(16),
-    fontFamily: 'Poppins-Bold',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+
+  // Balance
+  balanceTop: { flexDirection: 'row', alignItems: 'center' },
+  balanceIcon: {
+    width: p(32),
+    height: p(32),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    marginBottom: p(16),
+    justifyContent: 'center',
+    marginRight: p(10),
   },
+  balanceLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  balanceValue: { fontSize: p(32), lineHeight: p(40), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(10) },
+  statsRow: { flexDirection: 'row', gap: p(10), marginTop: p(14) },
+  statTile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+    padding: p(10),
+  },
+  statIcon: { width: p(32), height: p(32), borderRadius: p(16), alignItems: 'center', justifyContent: 'center' },
+  statValue: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  statLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
   requestButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(5),
-    paddingVertical: p(5),
-    borderRadius: p(6),
-    gap: p(6),
-  },
-  requestButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  summaryCards: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     gap: p(8),
+    height: p(48),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
+    marginTop: p(16),
   },
-  summaryCard: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-    padding: p(12),
-    borderRadius: p(6),
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-  },
-  summaryIcon: {
+  requestButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
+
+  // History
+  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: p(6) },
+  cardIcon: {
     width: p(32),
     height: p(32),
-    borderRadius: p(16),
-    backgroundColor: '#f0f8f0',
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: p(8),
+    marginRight: p(10),
   },
-  summaryContent: {
-    alignItems: 'center',
-  },
-  summaryLabel: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    marginBottom: p(4),
-    textAlign: 'center',
-    fontFamily: 'Poppins-Regular',
-  },
-  summaryValue: {
-    fontSize: fontSizes.sm,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
+  cardTitle: { flex: 1, fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  countBadge: {
+    fontSize: p(11),
     fontFamily: 'Poppins-Bold',
+    color: COLORS.textMuted,
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
+    overflow: 'hidden',
   },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: p(40),
-  },
-  emptyText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    marginTop: p(12),
-    fontFamily: 'Poppins-Regular',
-  },
-  emptySubtext: {
-    fontSize: fontSizes.xs,
-    color: '#999',
-    marginTop: p(4),
-    fontFamily: 'Poppins-Regular',
-  },
-  historyList: {
-    gap: p(12),
-  },
-  historyItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: p(12),
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(6),
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-  },
-  historyLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
+  historyItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: p(12) },
+  historyBorder: { borderTopWidth: 1, borderTopColor: '#F0F0F0' },
   historyIcon: {
-    width: p(32),
-    height: p(32),
-    borderRadius: p(16),
-    backgroundColor: '#f0f8f0',
-    justifyContent: 'center',
+    width: p(38),
+    height: p(38),
+    borderRadius: p(12),
+    backgroundColor: COLORS.bg,
     alignItems: 'center',
+    justifyContent: 'center',
     marginRight: p(12),
   },
-  historyDetails: {
-    flex: 1,
+  historyAmount: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  historyMeta: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  historyRight: { alignItems: 'flex-end', gap: p(4), marginLeft: p(8) },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(5),
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
   },
-  historyAmount: {
-    fontSize: fontSizes.sm,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: p(2),
-    fontFamily: 'Poppins-Bold',
+  statusDot: { width: p(6), height: p(6), borderRadius: p(3) },
+  statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+  finalAmount: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+
+  emptyState: { alignItems: 'center', paddingVertical: p(24) },
+  emptyIcon: {
+    width: p(60),
+    height: p(60),
+    borderRadius: p(30),
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  historyDate: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    marginBottom: p(2),
-    fontFamily: 'Poppins-Regular',
-  },
-  historyType: {
-    fontSize: fontSizes.xs,
-    color: '#019a34',
-    fontFamily: 'Poppins-SemiBold',
-  },
-  historyRight: {
-    alignItems: 'flex-end',
-  },
-  statusBadge: {
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(4),
-    marginBottom: p(4),
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    color: '#fff',
-    fontFamily: 'Poppins-SemiBold',
-  },
-  finalAmount: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
+  emptyText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginTop: p(10) },
+  emptySubtext: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
 });
 
 export default WithdrawalRequestScreen;

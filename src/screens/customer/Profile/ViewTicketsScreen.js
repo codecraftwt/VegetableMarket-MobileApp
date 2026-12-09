@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -12,10 +10,11 @@ import {
   Platform,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { ErrorModal, SkeletonLoader } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { 
   fetchSupportTickets, 
@@ -190,11 +189,9 @@ const ViewTicketsScreen = ({ navigation }) => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="My Support Tickets"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="My Support Tickets"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -269,14 +266,14 @@ const ViewTicketsScreen = ({ navigation }) => {
         buttonText="OK"
         onButtonPress={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   keyboardContainer: {
     flex: 1,
@@ -286,7 +283,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContentContainer: {
     paddingBottom: p(100), // Extra padding for FAB button
@@ -295,30 +292,29 @@ const styles = StyleSheet.create({
 
   // Header Section
   headerSection: {
-    backgroundColor: '#fff',
-    padding: p(20),
-    paddingHorizontal: p(16),
+    backgroundColor: COLORS.white,
+    padding: p(16),
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.border,
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: p(8),
+    marginBottom: p(4),
   },
   headerTitle: {
-    fontSize: fontSizes.xl,
-    color: '#1a1a1a',
+    fontSize: p(18),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
   },
   headerSubtitle: {
     fontSize: fontSizes.sm,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   ticketCountBadge: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingHorizontal: p(12),
     paddingVertical: p(4),
     borderRadius: p(12),
@@ -327,27 +323,22 @@ const styles = StyleSheet.create({
   },
   ticketCountText: {
     fontSize: fontSizes.sm,
-    color: '#fff',
+    color: COLORS.white,
     fontFamily: 'Poppins-Bold',
   },
 
   // Tickets List
   ticketsList: {
-    paddingTop: p(16),
+    paddingTop: p(14),
     paddingBottom: p(20),
   },
   ticketCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(20),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginBottom: p(12),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   ticketHeader: {
     flexDirection: 'row',
@@ -463,15 +454,15 @@ const styles = StyleSheet.create({
   createTicketButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingHorizontal: p(24),
     paddingVertical: p(12),
-    borderRadius: p(8),
+    borderRadius: p(10),
   },
   createTicketButtonText: {
     fontSize: fontSizes.sm,
-    color: '#fff',
-    fontFamily: 'Poppins-SemiBold',
+    color: COLORS.white,
+    fontFamily: 'Poppins-Bold',
     marginLeft: p(8),
   },
 
@@ -486,14 +477,14 @@ const styles = StyleSheet.create({
     width: p(48),
     height: p(48),
     borderRadius: p(24),
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
-    elevation: 8,
+    elevation: 5,
   },
 
   // Skeleton

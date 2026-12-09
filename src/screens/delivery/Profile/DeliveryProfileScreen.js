@@ -531,7 +531,8 @@ const DeliveryProfileScreen = ({ navigation }) => {
         cancelText="Cancel"
         onConfirm={handleConfirmLogout}
         onCancel={() => setShowLogoutModal(false)}
-        type="warning"
+        type="danger"
+        icon="logout"
       />
 
       {/* Delete Account Confirmation Modal */}
@@ -607,7 +608,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.base,
     color: '#333',
     marginBottom: p(3),
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
   },
   userEmail: {
     fontSize: fontSizes.sm,
@@ -631,7 +632,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.base,
     color: '#333',
     marginBottom: p(12),
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
   },
 
   // Action Items

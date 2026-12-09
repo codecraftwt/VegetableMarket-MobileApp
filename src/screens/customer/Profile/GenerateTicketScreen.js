@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -14,10 +12,11 @@ import {
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { CustomModal, SuccessModal, ErrorModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { createSupportTicket, clearSupportTicketError, clearSupportTicketSuccess } from '../../../redux/slices/supportTicketSlice';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
@@ -244,11 +243,9 @@ const GenerateTicketScreen = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Generate New Ticket"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Generate New Ticket"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -321,7 +318,7 @@ const GenerateTicketScreen = ({ navigation }) => {
               </View>
             ) : (
               <TouchableOpacity style={styles.attachmentButton} onPress={handleChooseImagePress}>
-                <Icon name="camera" size={24} color="#019a34" />
+                <Icon name="camera" size={24} color={COLORS.green} />
                 <Text style={styles.attachmentButtonText}>Choose Image</Text>
               </TouchableOpacity>
             )}
@@ -346,13 +343,13 @@ const GenerateTicketScreen = ({ navigation }) => {
         {/* Help Text */}
         <View style={styles.helpSection}>
           <View style={styles.helpItem}>
-            <Icon name="info-circle" size={16} color="#019a34" />
+            <Icon name="info-circle" size={16} color={COLORS.green} />
             <Text style={styles.helpText}>
               We typically respond to support tickets within 24 hours
             </Text>
           </View>
           <View style={styles.helpItem}>
-            <Icon name="clock-o" size={16} color="#019a34" />
+            <Icon name="clock-o" size={16} color={COLORS.green} />
             <Text style={styles.helpText}>
               Business hours: Monday-Friday 9 AM - 9 PM
             </Text>
@@ -387,18 +384,18 @@ const GenerateTicketScreen = ({ navigation }) => {
         onCameraPress={handleCameraOption}
         onGalleryPress={handleGalleryOption}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
 
   // Header Section
@@ -441,43 +438,38 @@ const styles = StyleSheet.create({
 
   // Form Section
   formSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(16),
-    marginVertical: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginVertical: p(14),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   inputGroup: {
-    marginBottom: p(20),
+    marginBottom: p(16),
   },
   inputLabel: {
     fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    marginBottom: p(8),
+    color: COLORS.text,
+    marginBottom: p(6),
     fontFamily: 'Poppins-SemiBold',
   },
   inputSubLabel: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     marginBottom: p(8),
     fontFamily: 'Poppins-Regular',
   },
   textInput: {
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
+    borderColor: COLORS.border,
+    borderRadius: p(10),
     paddingHorizontal: p(12),
-    paddingVertical: p(12),
+    paddingVertical: p(11),
     fontSize: fontSizes.sm,
     fontFamily: 'Poppins-Regular',
-    color: '#1a1a1a',
-    backgroundColor: '#fafafa',
+    color: COLORS.text,
+    backgroundColor: COLORS.bg,
   },
   messageInput: {
     height: p(120),
@@ -496,17 +488,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#019a34',
+    borderWidth: 1.5,
+    borderColor: COLORS.green,
     borderStyle: 'dashed',
-    borderRadius: p(8),
+    borderRadius: p(12),
     paddingVertical: p(16),
     paddingHorizontal: p(20),
-    backgroundColor: '#f9f9f9',
+    backgroundColor: COLORS.greenLight,
   },
   attachmentButtonText: {
     fontSize: fontSizes.sm,
-    color: '#019a34',
+    color: COLORS.green,
     marginLeft: p(8),
     fontFamily: 'Poppins-SemiBold',
   },
@@ -543,19 +535,19 @@ const styles = StyleSheet.create({
 
   // Submit Button
   submitButton: {
-    backgroundColor: '#019a34',
-    borderRadius: p(8),
-    paddingVertical: p(16),
+    backgroundColor: COLORS.green,
+    borderRadius: p(10),
+    paddingVertical: p(14),
     alignItems: 'center',
     marginTop: p(8),
   },
   submitButtonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: COLORS.textLight,
   },
   submitButtonText: {
-    fontSize: fontSizes.sm,
-    color: '#fff',
-    fontFamily: 'Poppins-SemiBold',
+    fontSize: p(14),
+    color: COLORS.white,
+    fontFamily: 'Poppins-Bold',
   },
   loadingContainer: {
     flexDirection: 'row',
@@ -564,17 +556,12 @@ const styles = StyleSheet.create({
 
   // Help Section
   helpSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   helpItem: {
     flexDirection: 'row',

@@ -3,17 +3,16 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   TextInput,
   Platform,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchCart } from '../../../redux/slices/cartSlice';
@@ -694,57 +693,53 @@ const CheckoutScreen = ({ navigation }) => {
 
   if ((loading || placeOrderLoading || paymentVerificationLoading) && !isSilentRefresh) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Checkout"
+      <View style={styles.container}>
+        <CustomerHeader
+          title="Checkout"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
           navigation={navigation}
         />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#019a34" />
+          <ActivityIndicator size="large" color={COLORS.green} />
           <Text style={styles.loadingText}>
             {placeOrderLoading ? 'Processing order...' :
               paymentVerificationLoading ? 'Verifying payment and creating order...' :
                 'Loading checkout...'}
           </Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // Check if cart is empty
   if (cartItems.length === 0) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Checkout"
+      <View style={styles.container}>
+        <CustomerHeader
+          title="Checkout"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
           navigation={navigation}
         />
         <View style={styles.emptyCartContainer}>
-          <Icon name="shopping-cart" size={80} color="#ccc" />
+          <Icon name="shopping-cart" size={80} color={COLORS.textLight} />
           <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
           <Text style={styles.emptyCartText}>Add some vegetables to your cart to proceed with checkout</Text>
           <TouchableOpacity style={styles.shopNowButton} onPress={() => navigation.navigate('Dashboard')}>
             <Text style={styles.shopNowButtonText}>Shop Now</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Checkout"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Checkout"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -782,7 +777,7 @@ const CheckoutScreen = ({ navigation }) => {
               >
                 <View style={styles.addressIconContainer}>
                   {selectedAddress?.id === addr.id ? (
-                    <Icon name="check-circle" size={20} color="#019a34" />
+                    <Icon name="check-circle" size={20} color={COLORS.green} />
                   ) : (
                     <View style={styles.radioButton} />
                   )}
@@ -865,7 +860,7 @@ const CheckoutScreen = ({ navigation }) => {
                 </View>
                 <View style={styles.paymentSelection}>
                   {selectedPaymentMethod?.id === payment.id ? (
-                    <Icon name="check-circle" size={20} color="#019a34" />
+                    <Icon name="check-circle" size={20} color={COLORS.green} />
                   ) : (
                     <View style={styles.radioButton} />
                   )}
@@ -893,11 +888,11 @@ const CheckoutScreen = ({ navigation }) => {
           <Text style={styles.sectionTitle}>Delivery Information</Text>
           <View style={styles.deliveryInfo}>
             <View style={styles.deliveryRow}>
-              <Icon name="truck" size={16} color="#019a34" />
+              <Icon name="truck" size={16} color={COLORS.green} />
               <Text style={styles.deliveryText}>Free delivery on orders above ₹100</Text>
             </View>
             <View style={styles.deliveryRow}>
-              <Icon name="clock-o" size={16} color="#019a34" />
+              <Icon name="clock-o" size={16} color={COLORS.green} />
               <Text style={styles.deliveryText}>Estimated delivery: 2-3 business days</Text>
             </View>
           </View>
@@ -1036,7 +1031,6 @@ const CheckoutScreen = ({ navigation }) => {
           dispatch(clearOrderData());
           navigation.replace('MyOrders');
         }}
-        buttonStyle={styles.successModalButton}
         closeOnBackdropPress={false}
       />
 
@@ -1090,85 +1084,75 @@ const CheckoutScreen = ({ navigation }) => {
         onCancel={() => setShowConfirmPaymentModal(false)}
         type="warning"
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
-    paddingTop: p(16),
+    paddingHorizontal: p(14),
+    paddingTop: p(14),
   },
   scrollContent: {
     paddingBottom: p(120), // Increased padding to account for the improved bottom bar
   },
   section: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginBottom: p(14),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: p(16),
+    marginBottom: p(12),
   },
   sectionTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(16),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
   },
   addNewButton: {
-    fontSize: fontSizes.sm,
-    color: '#019a34',
-    fontFamily: 'Poppins-Medium',
-    paddingVertical: p(6),
+    fontSize: p(12),
+    color: COLORS.green,
+    fontFamily: 'Poppins-SemiBold',
+    paddingVertical: p(5),
     paddingHorizontal: p(12),
-    backgroundColor: '#f0fff4',
+    backgroundColor: COLORS.greenLight,
     borderRadius: p(8),
     borderWidth: 1,
-    borderColor: '#019a34',
+    borderColor: '#D6EEDB',
   },
   sectionInstruction: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
-    marginTop: p(8),
-    marginBottom: p(12),
+    marginTop: p(4),
+    marginBottom: p(10),
   },
   addressCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(14),
+    paddingVertical: p(12),
     paddingHorizontal: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    backgroundColor: '#fafafa',
-    borderRadius: p(8),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
     marginBottom: p(8),
   },
   selectedAddressCard: {
-    borderColor: '#019a34',
-    borderWidth: 2,
-    backgroundColor: '#f8fff8',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: COLORS.green,
+    borderWidth: 1.5,
+    backgroundColor: COLORS.greenLight,
   },
   addressIconContainer: {
     width: p(36),
@@ -1190,7 +1174,7 @@ const styles = StyleSheet.create({
   addressLabel: {
     fontSize: fontSizes.sm,
     color: '#1a1a1a',
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     marginBottom: p(4),
   },
   addressText: {
@@ -1213,19 +1197,14 @@ const styles = StyleSheet.create({
     marginTop: p(8),
   },
   addAddressButton: {
-    backgroundColor: '#019a34',
-    paddingVertical: p(8),
-    paddingHorizontal: p(16),
-    borderRadius: p(8),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(10),
+    paddingHorizontal: p(18),
+    borderRadius: p(10),
     marginTop: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
   },
   addAddressButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: fontSizes.sm,
     fontFamily: 'Poppins-Bold',
   },
@@ -1233,23 +1212,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: p(14),
+    paddingVertical: p(12),
     paddingHorizontal: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    backgroundColor: '#fafafa',
-    borderRadius: p(8),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
     marginBottom: p(8),
   },
   selectedPaymentCard: {
-    borderColor: '#019a34',
-    borderWidth: 2,
-    backgroundColor: '#f8fff8',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: COLORS.green,
+    borderWidth: 1.5,
+    backgroundColor: COLORS.greenLight,
   },
   disabledPaymentCard: {
     opacity: 0.5,
@@ -1279,7 +1253,7 @@ const styles = StyleSheet.create({
   paymentType: {
     fontSize: fontSizes.sm,
     color: '#1a1a1a',
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     marginBottom: p(3),
   },
   paymentNumber: {
@@ -1308,17 +1282,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   orderSummaryCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
+    marginBottom: p(14),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   orderSummaryHeader: {
     flexDirection: 'row',
@@ -1327,53 +1296,53 @@ const styles = StyleSheet.create({
     marginBottom: p(12),
     paddingBottom: p(10),
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.border,
   },
   cartItemsCount: {
     fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Medium',
-    backgroundColor: '#f8f9fa',
+    color: COLORS.textMuted,
+    fontFamily: 'Poppins-SemiBold',
+    backgroundColor: COLORS.bg,
     paddingVertical: p(3),
-    paddingHorizontal: p(8),
+    paddingHorizontal: p(10),
     borderRadius: p(8),
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: p(10),
+    marginTop: p(8),
     paddingVertical: p(8),
     paddingHorizontal: p(10),
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(6),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(8),
   },
   summaryLabel: {
     fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Medium',
+    color: COLORS.textMuted,
+    fontFamily: 'Poppins-SemiBold',
   },
   summaryValue: {
     fontSize: fontSizes.base,
-    color: '#019a34',
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
   },
   totalRow: {
-    marginTop: p(14),
-    borderTopWidth: 2,
-    borderTopColor: '#e9ecef',
-    paddingTop: p(12),
-    backgroundColor: '#f0fff4',
-    borderRadius: p(8),
+    marginTop: p(12),
+    borderWidth: 1,
+    borderColor: '#D6EEDB',
+    paddingVertical: p(10),
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(10),
   },
   totalLabel: {
     fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
   },
   totalValue: {
     fontSize: fontSizes.lg,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
   cartItemRow: {
@@ -1395,7 +1364,7 @@ const styles = StyleSheet.create({
   cartItemName: {
     fontSize: fontSizes.sm,
     color: '#1a1a1a',
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     marginBottom: p(2),
   },
   cartItemDetails: {
@@ -1420,24 +1389,17 @@ const styles = StyleSheet.create({
   },
   bottomBar: {
     position: 'absolute',
-    // bottom: 16,
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.white,
     paddingHorizontal: p(16),
-    paddingVertical: p(16),
+    paddingVertical: p(14),
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    // marginBottom: 32
+    borderTopColor: COLORS.border,
     marginBottom: Platform.OS === 'ios' ? 28 : 22
   },
   totalContainer: {
@@ -1446,52 +1408,46 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
-    marginBottom: p(3),
+    marginBottom: p(2),
   },
   totalAmount: {
-    fontSize: fontSizes.lg,
-    color: '#019a34',
+    fontSize: p(18),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
   },
   paymentButton: {
-    backgroundColor: '#019a34',
-    paddingVertical: p(6),
-    paddingHorizontal: p(12),
-    borderRadius: p(8),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(10),
+    paddingHorizontal: p(22),
+    borderRadius: p(10),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-    minWidth: p(112),
+    minWidth: p(120),
   },
   paymentButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.base,
+    color: COLORS.white,
+    fontSize: p(14),
     fontFamily: 'Poppins-Bold',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   loadingText: {
     marginTop: p(16),
     fontSize: fontSizes.sm,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   primaryIndicator: {
     fontSize: fontSizes.xs,
-    color: '#019a34',
-    fontFamily: 'Poppins-Regular',
+    color: COLORS.green,
+    fontFamily: 'Poppins-SemiBold',
     marginLeft: p(4),
   },
   deliveryInfo: {
@@ -1531,23 +1487,23 @@ const styles = StyleSheet.create({
     marginRight: p(8),
   },
   applyCouponButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingVertical: p(12),
     paddingHorizontal: p(16),
-    borderRadius: p(8),
+    borderRadius: p(10),
     alignItems: 'center',
     justifyContent: 'center',
   },
   applyCouponButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
+    fontFamily: 'Poppins-Bold',
   },
   removeCouponButton: {
-    backgroundColor: '#dc3545',
+    backgroundColor: COLORS.red,
     paddingVertical: p(12),
     paddingHorizontal: p(12),
-    borderRadius: p(8),
+    borderRadius: p(10),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1564,7 +1520,7 @@ const styles = StyleSheet.create({
   appliedCouponText: {
     fontSize: fontSizes.sm,
     color: '#155724',
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     marginLeft: p(6),
   },
   couponErrorText: {
@@ -1600,7 +1556,7 @@ const styles = StyleSheet.create({
   discountLabel: {
     fontSize: fontSizes.sm,
     color: '#155724',
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
   },
   discountValue: {
     fontSize: fontSizes.base,
@@ -1612,35 +1568,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: p(16),
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
   },
   emptyCartTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(18),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
     marginTop: p(16),
   },
   emptyCartText: {
     fontSize: fontSizes.sm,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     marginTop: p(8),
     textAlign: 'center',
   },
   shopNowButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingVertical: p(12),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
+    borderRadius: p(10),
     marginTop: p(24),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
   },
   shopNowButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: fontSizes.sm,
     fontFamily: 'Poppins-Bold',
   },

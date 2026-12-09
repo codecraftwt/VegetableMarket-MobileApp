@@ -3,20 +3,22 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
   Image,
   Alert,
   Platform,
+  KeyboardAvoidingView,
+  ActivityIndicator,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { requestStoragePermissionAndroid } from '../../../utils/permissions';
@@ -448,331 +450,248 @@ const EditVegetableScreen = ({ navigation, route }) => {
     </View>
   );
 
+  const SectionHeader = ({ icon, title, subtitle }) => (
+    <View style={styles.sectionHeader}>
+      <View style={styles.sectionIcon}>
+        <Ionicons name={icon} size={p(18)} color={COLORS.green} />
+      </View>
+      <View style={styles.flex1}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+      </View>
+    </View>
+  );
+
+  const Label = ({ children, required }) => (
+    <Text style={styles.inputLabel}>
+      {children}
+      {required ? <Text style={styles.required}> *</Text> : null}
+    </Text>
+  );
+
+  const totalImages = existingImages.length + selectedImages.length;
+
   const renderImagePicker = () => (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Images</Text>
-      
-      {/* Existing Images */}
-      {existingImages.length > 0 && (
-        <View style={styles.existingImagesContainer}>
-          <Text style={styles.existingImagesTitle}>Current Images:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {existingImages.map((image, index) => (
-              <View key={index} style={styles.existingImageContainer}>
-                <Image source={{ uri: `https://kisancart.in/storage/${image.image_path}` }} style={styles.existingImage} />
-                <Text style={styles.existingImageText}>Current</Text>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* New Images */}
-      {selectedImages.length > 0 && (
-        <View style={styles.selectedImagesContainer}>
-          <Text style={styles.selectedImagesTitle}>New Images:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {selectedImages.map((image, index) => (
-              <View key={index} style={styles.selectedImageContainer}>
-                <Image source={{ uri: image.uri }} style={styles.selectedImage} />
-                <TouchableOpacity
-                  style={styles.removeImageButton}
-                  onPress={() => removeSelectedImage(index)}
-                >
-                  <Icon name="times" size={12} color="#fff" />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      <TouchableOpacity style={styles.imagePickerButton} onPress={handleImagePicker}>
-        <Icon name="camera" size={20} color="#019a34" />
-        <Text style={styles.imagePickerText}>
-          {selectedImages.length > 0 ? 'Add More Images' : 'Add Images'}
-        </Text>
-      </TouchableOpacity>
-      <Text style={styles.imagePickerHint}>
-        You can add up to {5 - existingImages.length} more images
-      </Text>
+      <SectionHeader icon="images-outline" title="Photos" subtitle={`Up to 5 photos (${totalImages}/5)`} />
+      <View style={styles.imagesGrid}>
+        {existingImages.map((image, index) => (
+          <View key={`existing-${index}`} style={styles.imageItem}>
+            <Image source={{ uri: `https://kisancart.in/storage/${image.image_path}` }} style={styles.selectedImage} />
+            <View style={styles.coverBadge}>
+              <Text style={styles.coverBadgeText}>{index === 0 ? 'Cover' : 'Current'}</Text>
+            </View>
+          </View>
+        ))}
+        {selectedImages.map((image, index) => (
+          <View key={`new-${index}`} style={styles.imageItem}>
+            <Image source={{ uri: image.uri }} style={styles.selectedImage} />
+            <View style={[styles.coverBadge, styles.newBadge]}>
+              <Text style={styles.coverBadgeText}>New</Text>
+            </View>
+            <TouchableOpacity style={styles.removeImageButton} onPress={() => removeSelectedImage(index)} hitSlop={6}>
+              <Ionicons name="close" size={p(12)} color={COLORS.white} />
+            </TouchableOpacity>
+          </View>
+        ))}
+        {totalImages < 5 && (
+          <TouchableOpacity style={styles.addImageTile} onPress={handleImagePicker} activeOpacity={0.7}>
+            <Ionicons name="camera-outline" size={p(24)} color={COLORS.green} />
+            <Text style={styles.addImageText}>Add photo</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
+  );
+
+  const renderFormField = (label, field, placeholder, keyboardType = 'default', { required, prefix, suffix } = {}) => (
+    <View style={styles.inputGroup}>
+      <Label required={required}>{label}</Label>
+      <View style={[styles.inputWrap, field === 'description' && styles.inputWrapMultiline]}>
+        {prefix ? <Text style={styles.affix}>{prefix}</Text> : null}
+        <TextInput
+          style={[styles.textInput, field === 'description' && styles.textInputMultiline]}
+          value={formData[field]}
+          onChangeText={(value) => handleInputChange(field, value)}
+          placeholder={placeholder}
+          placeholderTextColor={COLORS.textLight}
+          keyboardType={keyboardType}
+          multiline={field === 'description'}
+          numberOfLines={field === 'description' ? 4 : 1}
+          textAlignVertical={field === 'description' ? 'top' : 'center'}
+        />
+        {suffix ? <Text style={styles.affixMuted}>{suffix}</Text> : null}
+      </View>
+    </View>
+  );
+
+  const renderChips = (field, options, { withCheck } = {}) => (
+    <View style={styles.chipsWrap}>
+      {options.map((option) => {
+        const selected = formData[field] === option.id;
+        return (
+          <TouchableOpacity
+            key={option.id}
+            style={[styles.chip, selected && styles.chipSelected]}
+            onPress={() => handleInputChange(field, option.id)}
+            activeOpacity={0.7}
+          >
+            {withCheck && selected ? <Ionicons name="checkmark-circle" size={p(14)} color={COLORS.green} /> : null}
+            <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.name}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
+  const renderSegment = (field, options) => (
+    <View style={styles.segment}>
+      {options.map((option) => {
+        const selected = formData[field] === option.id;
+        return (
+          <TouchableOpacity
+            key={option.id}
+            style={[styles.segmentItem, selected && styles.segmentItemSelected]}
+            onPress={() => handleInputChange(field, option.id)}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.segmentText, selected && styles.segmentTextSelected]} numberOfLines={1}>
+              {option.name}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
+  const UNIT_LABELS = { kg: 'Per kg', qty: 'Per piece', bunch: 'Bunch', packet: 'Packet' };
+  const unitLabel = formData.unit_type || 'kg';
+
+  const header = (
+    <CustomerHeader
+      title="Edit Vegetable"
+      showBackButton={true}
+      showNotification={true}
+      onBackPress={() => navigation.goBack()}
+      onNotificationPress={handleNotificationPress}
+      navigation={navigation}
+    />
   );
 
   if (loading && !selectedVegetable) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Edit Vegetable"
-          showBackButton={true}
-          showNotification={true}
-          onBackPress={() => navigation.goBack()}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
+      <View style={styles.container}>
+        {header}
         {renderSkeletonLoader()}
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!selectedVegetable && !loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Edit Vegetable"
-          showBackButton={true}
-          showNotification={true}
-          onBackPress={() => navigation.goBack()}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Vegetable not found</Text>
+      <View style={styles.container}>
+        {header}
+        <View style={styles.notFound}>
+          <View style={styles.notFoundIcon}>
+            <Ionicons name="leaf-outline" size={p(40)} color={COLORS.green} />
+          </View>
+          <Text style={styles.notFoundTitle}>Vegetable not found</Text>
+          <Text style={styles.notFoundText}>It may have been deleted. Go back and try again.</Text>
+          <TouchableOpacity style={styles.notFoundButton} onPress={() => navigation.goBack()}>
+            <Text style={styles.notFoundButtonText}>Go back</Text>
+          </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Edit Vegetable"
-        showBackButton={true}
-        showNotification={true}
-        onBackPress={() => navigation.goBack()}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
+    <View style={styles.container}>
+      {header}
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.form}>
-          {/* Basic Information */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Basic Information</Text>
-            
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Vegetable Name *</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.name}
-                onChangeText={(text) => handleInputChange('name', text)}
-                placeholder="Enter vegetable name"
-                placeholderTextColor="#999"
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Description *</Text>
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                value={formData.description}
-                onChangeText={(text) => handleInputChange('description', text)}
-                placeholder="Enter description"
-                placeholderTextColor="#999"
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Category *</Text>
-              {categoriesLoading ? (
-                <View style={styles.loadingContainer}>
-                  <Text style={styles.loadingText}>Loading categories...</Text>
-                </View>
-              ) : categoriesError ? (
-                <View style={styles.errorContainer}>
-                  <Text style={styles.errorText}>Failed to load categories</Text>
-                </View>
-              ) : (
-                <View style={styles.pickerContainer}>
-                  {categories.map((category) => (
-                    <TouchableOpacity
-                      key={category.id}
-                      style={[
-                        styles.pickerOption,
-                        formData.category_id === category.id.toString() && styles.pickerOptionSelected
-                      ]}
-                      onPress={() => handleInputChange('category_id', category.id.toString())}
-                    >
-                      <Text style={[
-                        styles.pickerOptionText,
-                        formData.category_id === category.id.toString() && styles.pickerOptionTextSelected
-                      ]}>
-                        {category.name}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-            </View>
-          </View>
-
-          {/* Pricing & Stock */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Pricing & Stock</Text>
-            
-            <View style={styles.row}>
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={styles.label}>Price per {formData.unit_type} *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={formData.price}
-                  onChangeText={(text) => handleInputChange('price', text)}
-                  placeholder="0.00"
-                  placeholderTextColor="#999"
-                  keyboardType="numeric"
-                />
-              </View>
-
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={styles.label}>Unit Type *</Text>
-                <View style={styles.pickerContainer}>
-                  {unitTypes.map((unit) => (
-                    <TouchableOpacity
-                      key={unit}
-                      style={[
-                        styles.pickerOption,
-                        formData.unit_type === unit && styles.pickerOptionSelected
-                      ]}
-                      onPress={() => handleInputChange('unit_type', unit)}
-                    >
-                      <Text style={[
-                        styles.pickerOptionText,
-                        formData.unit_type === unit && styles.pickerOptionTextSelected
-                      ]}>
-                        {unit}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.row}>
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={styles.label}>Total Stock *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={formData.stock}
-                  onChangeText={(text) => handleInputChange('stock', text)}
-                  placeholder="0"
-                  placeholderTextColor="#999"
-                  keyboardType="numeric"
-                />
-              </View>
-
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={styles.label}>Available Stock *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={formData.availablestock}
-                  onChangeText={(text) => handleInputChange('availablestock', text)}
-                  placeholder="0"
-                  placeholderTextColor="#999"
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
-          </View>
-
-          {/* Quality & Details */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Quality & Details</Text>
-            
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Is Organic?</Text>
-              <View style={styles.pickerContainer}>
-                <TouchableOpacity
-                  style={[
-                    styles.pickerOption,
-                    formData.is_organic === '1' && styles.pickerOptionSelected
-                  ]}
-                  onPress={() => handleInputChange('is_organic', '1')}
-                >
-                  <Text style={[
-                    styles.pickerOptionText,
-                    formData.is_organic === '1' && styles.pickerOptionTextSelected
-                  ]}>
-                    Yes
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.pickerOption,
-                    formData.is_organic === '0' && styles.pickerOptionSelected
-                  ]}
-                  onPress={() => handleInputChange('is_organic', '0')}
-                >
-                  <Text style={[
-                    styles.pickerOptionText,
-                    formData.is_organic === '0' && styles.pickerOptionTextSelected
-                  ]}>
-                    No
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.row}>
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={styles.label}>Harvest Date *</Text>
-                <TouchableOpacity 
-                  style={styles.datePickerButton}
-                  onPress={() => setShowDatePicker(true)}
-                >
-                  <Icon name="calendar" size={16} color="#019a34" />
-                  <Text style={styles.datePickerText}>
-                    {formatDate(formData.harvest_date)}
-                  </Text>
-                  <Icon name="chevron-down" size={14} color="#666" />
-                </TouchableOpacity>
-              </View>
-
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={styles.label}>Grade *</Text>
-                <View style={styles.pickerContainer}>
-                  {grades.map((grade) => (
-                    <TouchableOpacity
-                      key={grade}
-                      style={[
-                        styles.pickerOption,
-                        formData.grade === grade && styles.pickerOptionSelected
-                      ]}
-                      onPress={() => handleInputChange('grade', grade)}
-                    >
-                      <Text style={[
-                        styles.pickerOptionText,
-                        formData.grade === grade && styles.pickerOptionTextSelected
-                      ]}>
-                        Grade {grade}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            </View>
-          </View>
-
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          style={styles.flex1}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollViewContent}
+          keyboardShouldPersistTaps="handled"
+        >
           {renderImagePicker()}
 
+          <View style={styles.section}>
+            <SectionHeader icon="leaf-outline" title="Basic details" subtitle="Name, description and category" />
+            {renderFormField('Vegetable name', 'name', 'e.g. Fresh Tomato', 'default', { required: true })}
+            {renderFormField('Description', 'description', 'Describe taste, freshness, how it was grown…', 'default', { required: true })}
+            <Label required>Category</Label>
+            {categoriesLoading ? (
+              <View style={styles.inlineInfo}>
+                <ActivityIndicator size="small" color={COLORS.green} />
+                <Text style={styles.inlineInfoText}>Loading categories…</Text>
+              </View>
+            ) : categoriesError ? (
+              <View style={[styles.inlineInfo, styles.inlineError]}>
+                <Ionicons name="alert-circle-outline" size={p(16)} color={COLORS.red} />
+                <Text style={[styles.inlineInfoText, { color: COLORS.red }]}>Failed to load categories</Text>
+              </View>
+            ) : (
+              renderChips('category_id', categories.map(c => ({ id: c.id.toString(), name: c.name })), { withCheck: true })
+            )}
+          </View>
+
+          <View style={styles.section}>
+            <SectionHeader icon="pricetag-outline" title="Pricing & stock" subtitle="Update price and available quantity" />
+            <Label required>Sell by</Label>
+            {renderSegment('unit_type', unitTypes.map(type => ({ id: type, name: UNIT_LABELS[type] || type })))}
+            <View style={styles.spacer} />
+            {renderFormField('Price', 'price', '0', 'numeric', { required: true, prefix: '₹', suffix: `/ ${unitLabel}` })}
+            <View style={styles.row}>
+              <View style={styles.flex1}>
+                {renderFormField('Total stock', 'stock', '0', 'numeric', { required: true, suffix: unitLabel })}
+              </View>
+              <View style={styles.flex1}>
+                {renderFormField('Available', 'availablestock', '0', 'numeric', { required: true, suffix: unitLabel })}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <SectionHeader icon="ribbon-outline" title="Quality" subtitle="Help customers trust your produce" />
+            <Label>Organic</Label>
+            {renderSegment('is_organic', [
+              { id: '0', name: 'No' },
+              { id: '1', name: 'Yes, organic' },
+            ])}
+            <View style={styles.spacer} />
+            <Label required>Grade</Label>
+            {renderChips('grade', grades.map(grade => ({ id: grade, name: `Grade ${grade}` })))}
+            <View style={styles.spacer} />
+            <Label required>Harvest date</Label>
+            <TouchableOpacity style={styles.inputWrap} onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
+              <Ionicons name="calendar-outline" size={p(18)} color={COLORS.green} />
+              <Text style={[styles.dateText, !formData.harvest_date && { color: COLORS.textLight }]}>
+                {formatDate(formData.harvest_date)}
+              </Text>
+              <Ionicons name="chevron-down" size={p(16)} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+
+        <View style={styles.bottomBar}>
           <TouchableOpacity
             style={[styles.submitButton, loading && styles.submitButtonDisabled]}
             onPress={handleSubmit}
             disabled={loading}
+            activeOpacity={0.85}
           >
             {loading ? (
-              <Text style={styles.submitButtonText}>Updating...</Text>
+              <ActivityIndicator size="small" color={COLORS.white} />
             ) : (
-              <Text style={styles.submitButtonText}>Update Vegetable</Text>
+              <Ionicons name="checkmark-circle-outline" size={p(20)} color={COLORS.white} />
             )}
+            <Text style={styles.submitButtonText}>{loading ? 'Saving changes…' : 'Save changes'}</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Success Modal */}
       <SuccessModal
@@ -816,259 +735,208 @@ const EditVegetableScreen = ({ navigation, route }) => {
           maximumDate={new Date()}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    flex: 1,
-    padding: p(20),
-  },
-  form: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: p(20),
-    marginBottom: p(20),
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  scrollViewContent: { padding: p(14), paddingBottom: p(24), gap: p(14) },
+  row: { flexDirection: 'row', gap: p(12) },
+  spacer: { height: p(14) },
+
   section: {
-    marginBottom: p(25),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.large,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: p(15),
-    borderBottomWidth: 2,
-    borderBottomColor: '#019a34',
-    paddingBottom: p(8),
-  },
-  inputContainer: {
-    marginBottom: p(15),
-  },
-  label: {
-    fontSize: fontSizes.medium,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: p(8),
-  },
-  input: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    padding: p(16),
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: p(12),
-    fontSize: fontSizes.medium,
-    color: '#333',
-    backgroundColor: '#f8f9fa',
+    borderColor: COLORS.border,
   },
-  textArea: {
-    height: p(100),
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  halfWidth: {
-    width: '48%',
-  },
-  pickerContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: p(8),
-  },
-  pickerOption: {
-    paddingHorizontal: p(16),
-    paddingVertical: p(8),
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    backgroundColor: '#f8f9fa',
-  },
-  pickerOptionSelected: {
-    backgroundColor: '#019a34',
-    borderColor: '#019a34',
-  },
-  pickerOptionText: {
-    fontSize: fontSizes.small,
-    color: '#666',
-    fontWeight: '500',
-  },
-  pickerOptionTextSelected: {
-    color: '#fff',
-  },
-  imagePickerButton: {
-    flexDirection: 'row',
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: p(16) },
+  sectionIcon: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#019a34',
-    borderStyle: 'dashed',
-    borderRadius: 8,
-    padding: p(20),
-    backgroundColor: '#f8fff8',
+    marginRight: p(12),
   },
-  imagePickerText: {
-    fontSize: fontSizes.medium,
-    color: '#019a34',
-    marginLeft: p(8),
-    fontWeight: '500',
+  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  sectionSubtitle: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
+
+  inputGroup: { marginBottom: p(14) },
+  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
+  required: { color: COLORS.red },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: p(48),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    backgroundColor: '#FAFAFA',
+    paddingHorizontal: p(12),
+    gap: p(8),
   },
-  imagePickerHint: {
-    fontSize: fontSizes.small,
-    color: '#666',
-    textAlign: 'center',
-    marginTop: p(8),
+  inputWrapMultiline: { alignItems: 'flex-start', paddingVertical: p(10) },
+  textInput: {
+    flex: 1,
+    fontSize: p(14),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.text,
+    paddingVertical: p(10),
   },
-  existingImagesContainer: {
-    marginBottom: p(15),
+  textInputMultiline: { minHeight: p(84), paddingVertical: 0 },
+  affix: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  affixMuted: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  dateText: { flex: 1, fontSize: p(14), fontFamily: 'Poppins-Regular', color: COLORS.text },
+
+  // Chips
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: p(8) },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    paddingHorizontal: p(14),
+    paddingVertical: p(8),
+    borderRadius: p(20),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
   },
-  existingImagesTitle: {
-    fontSize: fontSizes.medium,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: p(8),
+  chipSelected: { borderColor: COLORS.green, backgroundColor: COLORS.greenLight },
+  chipText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  chipTextSelected: { color: COLORS.green },
+
+  // Segmented control
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+    padding: p(4),
   },
-  existingImageContainer: {
-    marginRight: p(10),
+  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: p(9), borderRadius: p(9) },
+  segmentItemSelected: {
+    backgroundColor: COLORS.white,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  segmentText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  segmentTextSelected: { color: COLORS.green },
+
+  inlineInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(8),
+    padding: p(12),
+    borderRadius: p(10),
+    backgroundColor: COLORS.bg,
+  },
+  inlineError: { backgroundColor: '#FDECEE' },
+  inlineInfoText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Photos
+  imagesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: p(10) },
+  imageItem: { position: 'relative' },
+  selectedImage: { width: p(88), height: p(88), borderRadius: p(12), backgroundColor: '#F0F0F0' },
+  coverBadge: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(12,131,31,0.85)',
+    borderBottomLeftRadius: p(12),
+    borderBottomRightRadius: p(12),
+    paddingVertical: p(2),
     alignItems: 'center',
   },
-  existingImage: {
-    width: p(80),
-    height: p(80),
-    borderRadius: 8,
-    marginBottom: p(4),
-  },
-  existingImageText: {
-    fontSize: fontSizes.small,
-    color: '#666',
-  },
-  selectedImagesContainer: {
-    marginBottom: p(15),
-  },
-  selectedImagesTitle: {
-    fontSize: fontSizes.medium,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: p(8),
-  },
-  selectedImageContainer: {
-    marginRight: p(10),
-    position: 'relative',
-  },
-  selectedImage: {
-    width: p(80),
-    height: p(80),
-    borderRadius: 8,
-  },
+  coverBadgeText: { color: COLORS.white, fontSize: p(10), fontFamily: 'Poppins-SemiBold' },
   removeImageButton: {
     position: 'absolute',
-    top: -5,
-    right: -5,
-    backgroundColor: '#ff4444',
-    borderRadius: 10,
-    width: 20,
-    height: 20,
+    top: -p(6),
+    right: -p(6),
+    width: p(22),
+    height: p(22),
+    borderRadius: p(11),
+    backgroundColor: COLORS.text,
+    borderWidth: 2,
+    borderColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  addImageTile: {
+    width: p(88),
+    height: p(88),
+    borderRadius: p(12),
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLORS.green,
+    backgroundColor: '#F7FFF8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addImageText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.green, marginTop: p(4) },
+
+  // Bottom bar
+  bottomBar: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(10),
+    paddingBottom: p(14),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
   submitButton: {
-    backgroundColor: '#019a34',
-    borderRadius: 8,
-    padding: p(15),
-    alignItems: 'center',
-    marginTop: p(20),
-  },
-  submitButtonDisabled: {
-    backgroundColor: '#ccc',
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.large,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: p(40),
-  },
-  loadingText: {
-    fontSize: fontSizes.large,
-    color: '#666',
-    textAlign: 'center',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: p(40),
-  },
-  errorText: {
-    fontSize: fontSizes.large,
-    color: '#dc3545',
-    textAlign: 'center',
-  },
-  skeletonContainer: {
-    padding: p(20),
-    gap: p(20),
-  },
-  skeletonSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(20),
-    gap: p(15),
-  },
-  skeletonRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: p(10),
-  },
-  // Category loading and error styles
-  loadingContainer: {
-    padding: p(20),
-    alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#ddd',
-  },
-  loadingText: {
-    fontSize: fontSizes.medium,
-    color: '#666',
-    fontStyle: 'italic',
-  },
-  errorContainer: {
-    padding: p(20),
-    alignItems: 'center',
-    backgroundColor: '#fff5f5',
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#fed7d7',
-  },
-  errorText: {
-    fontSize: fontSizes.medium,
-    color: '#e53e3e',
-    textAlign: 'center',
-  },
-  datePickerButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: p(12),
-    backgroundColor: '#f8f9fa',
+    justifyContent: 'center',
     gap: p(8),
+    backgroundColor: COLORS.green,
+    borderRadius: p(12),
+    height: p(50),
   },
-  datePickerText: {
-    fontSize: fontSizes.medium,
-    color: '#333',
-    flex: 1,
+  submitButtonDisabled: { backgroundColor: '#8BC49A' },
+  newBadge: { backgroundColor: 'rgba(37,111,239,0.85)' },
+
+  // Skeleton
+  skeletonContainer: { padding: p(14), gap: p(14) },
+  skeletonSection: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
+    gap: p(12),
   },
+  skeletonRow: { flexDirection: 'row', justifyContent: 'space-between', gap: p(10) },
+
+  // Not found
+  notFound: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(32) },
+  notFoundIcon: {
+    width: p(88),
+    height: p(88),
+    borderRadius: p(44),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notFoundTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(16) },
+  notFoundText: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, textAlign: 'center', marginTop: p(4) },
+  notFoundButton: {
+    marginTop: p(18),
+    backgroundColor: COLORS.green,
+    borderRadius: p(10),
+    paddingHorizontal: p(24),
+    paddingVertical: p(10),
+  },
+  notFoundButtonText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-Bold' },
+
+  submitButtonText: { color: COLORS.white, fontSize: p(15), fontFamily: 'Poppins-Bold' },
 });
 
 export default EditVegetableScreen;

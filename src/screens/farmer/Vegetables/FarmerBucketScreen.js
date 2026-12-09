@@ -3,17 +3,17 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
   TextInput,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SkeletonLoader } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import SuccessModal from '../../../components/SuccessModal';
@@ -207,302 +207,226 @@ const FarmerBucketScreen = ({ navigation }) => {
     return currentImageIndices[vegetableId] || 0;
   };
 
+  const IMAGE_BASE = 'https://kisancart.in/storage/';
+  const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400';
+
+  const getStockInfo = (vegetable) => {
+    const qty = Number(vegetable.quantity_available) || 0;
+    if (qty <= 0) {
+      return { label: 'Out of stock', color: COLORS.red, bg: '#FDECEE', icon: 'close-circle' };
+    }
+    return { label: `${qty} ${vegetable.unit_type} in stock`, color: COLORS.green, bg: COLORS.greenLight, icon: 'checkmark-circle' };
+  };
+
+  const StatusPill = ({ vegetable }) => {
+    const isActive = vegetable.status === 'active';
+    return (
+      <TouchableOpacity
+        style={[styles.statusPill, isActive ? styles.statusPillActive : styles.statusPillPaused]}
+        onPress={() => handleStatusPress(vegetable)}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.statusDot, { backgroundColor: isActive ? COLORS.green : '#B7791F' }]} />
+        <Text style={[styles.statusPillText, { color: isActive ? COLORS.green : '#B7791F' }]}>
+          {isActive ? 'Active' : 'Paused'}
+        </Text>
+        <Ionicons name="chevron-down" size={p(11)} color={isActive ? COLORS.green : '#B7791F'} />
+      </TouchableOpacity>
+    );
+  };
+
+  const renderThumbnails = (vegetable, images, currentIndex, key, small) => (
+    <ScrollView
+      ref={(ref) => {
+        if (ref) {
+          thumbnailScrollRefs.current[key] = ref;
+        }
+      }}
+      horizontal
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator={false}
+      style={small ? styles.listThumbnailContainer : styles.cardThumbnailContainer}
+      contentContainerStyle={styles.thumbnailContent}
+    >
+      {images.map((image, index) => (
+        <TouchableOpacity
+          key={image.id || index}
+          style={[
+            small ? styles.listThumbnail : styles.cardThumbnail,
+            index === currentIndex && styles.activeThumbnail,
+          ]}
+          onPress={(e) => {
+            e.stopPropagation();
+            handleImagePress(vegetable.id, index);
+          }}
+          activeOpacity={0.7}
+        >
+          <Image source={{ uri: `${IMAGE_BASE}${image.image_path}` }} style={styles.thumbnailImage} resizeMode="cover" />
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
+
   const renderSearchBar = () => (
-    <View style={styles.searchContainer}>
-      <View style={styles.searchInputContainer}>
-        <Icon name="search" size={16} color="#666" style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search vegetables..."
-          placeholderTextColor="#999"
-          value={searchQuery}
-          onChangeText={handleSearchChange}
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={clearSearch} style={styles.clearButton}>
-            <Icon name="times" size={16} color="#666" />
-          </TouchableOpacity>
-        )}
-      </View>
+    <View style={styles.searchInputContainer}>
+      <Ionicons name="search-outline" size={p(18)} color={COLORS.textMuted} />
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Search your vegetables"
+        placeholderTextColor={COLORS.textLight}
+        value={searchQuery}
+        onChangeText={handleSearchChange}
+      />
+      {searchQuery.length > 0 && (
+        <TouchableOpacity onPress={clearSearch} style={styles.clearButton} hitSlop={8}>
+          <Ionicons name="close-circle" size={p(18)} color={COLORS.textLight} />
+        </TouchableOpacity>
+      )}
     </View>
   );
 
   const renderVegetableCard = (vegetable) => {
-    // Get all images
-    const images = vegetable.images && vegetable.images.length > 0 
-      ? vegetable.images
-      : [];
-    
+    const images = vegetable.images?.length > 0 ? vegetable.images : [];
     const currentIndex = getCurrentImageIndex(vegetable.id);
-    const currentImageUrl = images.length > 0
-      ? `https://kisancart.in/storage/${images[currentIndex].image_path}`
-      : 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400';
+    const currentImageUrl = images.length > 0 ? `${IMAGE_BASE}${images[currentIndex].image_path}` : FALLBACK_IMAGE;
+    const stock = getStockInfo(vegetable);
 
     return (
-      <TouchableOpacity 
-        key={vegetable.id} 
+      <TouchableOpacity
+        key={vegetable.id}
         style={styles.vegetableCard}
         onPress={() => handleVegetablePress(vegetable)}
-        activeOpacity={0.7}
+        activeOpacity={0.85}
       >
         <View style={styles.imageContainer}>
           <Image source={{ uri: currentImageUrl }} style={styles.vegetableImage} />
-          {images.length > 1 && (
-            <View style={styles.imageCounter}>
-              <Text style={styles.imageCounterText}>
-                {currentIndex + 1} / {images.length}
-              </Text>
-            </View>
-          )}
-          {vegetable.is_organic === 1 && (
-            <View style={styles.organicBadge}>
-              <Text style={styles.organicBadgeText}>Organic</Text>
-            </View>
-          )}
-          <TouchableOpacity 
-            style={styles.threeDotsButton}
-            onPress={(event) => handleThreeDotsPress(event, vegetable)}
-            activeOpacity={0.7}
-          >
-            <Icon name="ellipsis-v" size={16} color="#666" />
-          </TouchableOpacity>
-        </View>
-        
-        {/* Thumbnail Images */}
-          {images.length > 1 && (
-            <ScrollView 
-              ref={(ref) => {
-                if (ref) {
-                  thumbnailScrollRefs.current[vegetable.id] = ref;
-                }
-              }}
-              horizontal 
-              nestedScrollEnabled
-              showsHorizontalScrollIndicator={false}
-              style={styles.cardThumbnailContainer}
-              contentContainerStyle={styles.cardThumbnailContent}
-              decelerationRate="fast"
-              snapToInterval={p(46)}
-              snapToAlignment="start"
-            >
-              {images.map((image, index) => (
-                <TouchableOpacity
-                  key={image.id || index}
-                  style={[
-                    styles.cardThumbnail,
-                    index === currentIndex && styles.activeCardThumbnail
-                  ]}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    handleImagePress(vegetable.id, index);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Image
-                    source={{ uri: `https://kisancart.in/storage/${image.image_path}` }}
-                    style={styles.cardThumbnailImage}
-                    resizeMode="cover"
-                  />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          )}
-        <View style={styles.vegetableContent}>
-          <View style={styles.vegetableHeader}>
-            <Text style={styles.vegetableName}>{vegetable.name}</Text>
-            <TouchableOpacity 
-              style={[
-                styles.statusBadge, 
-                vegetable.status === 'active' ? styles.activeBadge : styles.pausedBadge
-              ]}
-              onPress={() => handleStatusPress(vegetable)}
+          <View style={styles.imageTopRow}>
+            {vegetable.is_organic === 1 ? (
+              <View style={styles.organicBadge}>
+                <Ionicons name="leaf" size={p(10)} color={COLORS.white} />
+                <Text style={styles.organicBadgeText}>Organic</Text>
+              </View>
+            ) : <View />}
+            <TouchableOpacity
+              style={styles.menuButton}
+              onPress={(event) => handleThreeDotsPress(event, vegetable)}
               activeOpacity={0.7}
             >
-              {/* <Text style={[
-                styles.statusText,
-                vegetable.status === 'active' ? styles.activeText : styles.pausedText
-              ]}>
-                {vegetable.status}
-              </Text> */}
-              <Text style={[
-                styles.statusText,
-                vegetable.quantity_available === 0
-                  ? { color: 'red', fontWeight: 'bold' }
-                  : vegetable.status === 'active'
-                    ? styles.activeText
-                    : styles.pausedText
-              ]}>
-                {vegetable.quantity_available === 0 ? 'Out of Stock' : vegetable.status}
-              </Text>
+              <Ionicons name="ellipsis-vertical" size={p(16)} color={COLORS.text} />
             </TouchableOpacity>
           </View>
-          
-          <View style={styles.vegetableInfo}>
-            <View style={styles.infoRow}>
-              <Icon name="tag" size={14} color="#666" />
-              <Text style={styles.infoText}>{vegetable.category.name}</Text>
+          <View style={styles.imageBottomRow}>
+            <View style={[styles.stockBadge, { backgroundColor: stock.bg }]}>
+              <Ionicons name={stock.icon} size={p(12)} color={stock.color} />
+              <Text style={[styles.stockBadgeText, { color: stock.color }]}>{stock.label}</Text>
             </View>
-            
-            <View style={styles.infoRow}>
-              <Icon name="dollar" size={14} color="#666" />
-              <Text style={styles.infoText}>₹{vegetable.price_per_kg} per {vegetable.unit_type}</Text>
-            </View>
-
-            {/* <View style={styles.infoRow}>
-              <Icon name="cube" size={14} color="#666" />
-              <Text style={styles.infoText}>Stock: {vegetable.quantity_available} {vegetable.unit_type}</Text>
-            </View> */}
-            <View style={styles.infoRow}>
-              <Icon name="cube" size={14} color="#666" />
-              {vegetable.quantity_available > 0 ? (
-                <Text style={styles.infoText}>
-                  Stock: {vegetable.quantity_available} {vegetable.unit_type}
-                </Text>
-              ) : (
-                <Text style={[styles.infoText, { color: 'red', fontWeight: 'bold' }]}>
-                  Out of Stock
-                </Text>
-              )}
-            </View>
-            
-            {vegetable.grade && (
-              <View style={styles.infoRow}>
-                <Icon name="star" size={14} color="#666" />
-                <Text style={styles.infoText}>Grade: {vegetable.grade}</Text>
+            {images.length > 1 && (
+              <View style={styles.imageCounter}>
+                <Ionicons name="images-outline" size={p(11)} color={COLORS.white} />
+                <Text style={styles.imageCounterText}>{currentIndex + 1}/{images.length}</Text>
               </View>
             )}
           </View>
-          
-          {vegetable.description && (
-            <Text style={styles.descriptionText} numberOfLines={2}>
-              {vegetable.description}
+        </View>
+
+        {images.length > 1 && renderThumbnails(vegetable, images, currentIndex, vegetable.id, false)}
+
+        <View style={styles.vegetableContent}>
+          <View style={styles.titleRow}>
+            <Text style={styles.vegetableName} numberOfLines={1}>{vegetable.name}</Text>
+            <Text style={styles.priceText}>
+              ₹{parseFloat(vegetable.price_per_kg)}
+              <Text style={styles.priceUnit}> /{vegetable.unit_type}</Text>
             </Text>
-          )}
+          </View>
+
+          <View style={styles.chipsRow}>
+            {vegetable.category?.name ? (
+              <View style={styles.chip}>
+                <Ionicons name="pricetag-outline" size={p(11)} color={COLORS.textMuted} />
+                <Text style={styles.chipText}>{vegetable.category.name}</Text>
+              </View>
+            ) : null}
+            {vegetable.grade ? (
+              <View style={styles.chip}>
+                <Ionicons name="star" size={p(11)} color="#F5A623" />
+                <Text style={styles.chipText}>Grade {vegetable.grade}</Text>
+              </View>
+            ) : null}
+          </View>
+
+          {vegetable.description ? (
+            <Text style={styles.descriptionText} numberOfLines={2}>{vegetable.description}</Text>
+          ) : null}
+
+          <View style={styles.cardFooter}>
+            <StatusPill vegetable={vegetable} />
+            <View style={styles.detailsLink}>
+              <Text style={styles.detailsLinkText}>View details</Text>
+              <Ionicons name="chevron-forward" size={p(14)} color={COLORS.green} />
+            </View>
+          </View>
         </View>
       </TouchableOpacity>
     );
   };
 
   const renderVegetableListItem = (vegetable) => {
-    // Get all images
-    const images = vegetable.images && vegetable.images.length > 0 
-      ? vegetable.images
-      : [];
-    
+    const images = vegetable.images?.length > 0 ? vegetable.images : [];
     const currentIndex = getCurrentImageIndex(vegetable.id);
-    const currentImageUrl = images.length > 0
-      ? `https://kisancart.in/storage/${images[currentIndex].image_path}`
-      : 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400';
+    const currentImageUrl = images.length > 0 ? `${IMAGE_BASE}${images[currentIndex].image_path}` : FALLBACK_IMAGE;
+    const stock = getStockInfo(vegetable);
 
     return (
-      <TouchableOpacity 
-        key={vegetable.id} 
-        style={styles.vegetableListItem}
+      <TouchableOpacity
+        key={vegetable.id}
+        style={styles.listItem}
         onPress={() => handleVegetablePress(vegetable)}
-        activeOpacity={0.7}
+        activeOpacity={0.85}
       >
-        <TouchableOpacity 
-          style={styles.listThreeDotsButton}
-          onPress={(event) => handleThreeDotsPress(event, vegetable)}
-          activeOpacity={0.7}
-        >
-          <Icon name="ellipsis-v" size={16} color="#666" />
-        </TouchableOpacity>
-        <View style={styles.listItemImageContainer}>
-          <Image source={{ uri: currentImageUrl }} style={styles.listItemImage} />
-          {images.length > 1 && (
-            <View style={styles.listImageCounter}>
-              <Text style={styles.listImageCounterText}>
-                {currentIndex + 1}/{images.length}
-              </Text>
-            </View>
-          )}
-          {images.length > 1 && (
-            <ScrollView 
-              ref={(ref) => {
-                if (ref) {
-                  thumbnailScrollRefs.current[`${vegetable.id}_list`] = ref;
-                }
-              }}
-              horizontal 
-              nestedScrollEnabled
-              showsHorizontalScrollIndicator={false}
-              style={styles.listThumbnailContainer}
-              contentContainerStyle={styles.listThumbnailContent}
-              decelerationRate="fast"
-              snapToInterval={p(24)}
-              snapToAlignment="start"
-            >
-              {images.map((image, index) => (
-                <TouchableOpacity
-                  key={image.id || index}
-                  style={[
-                    styles.listThumbnail,
-                    index === currentIndex && styles.activeListThumbnail
-                  ]}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    handleImagePress(vegetable.id, index);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Image
-                    source={{ uri: `https://kisancart.in/storage/${image.image_path}` }}
-                    style={styles.listThumbnailImage}
-                    resizeMode="cover"
-                  />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          )}
-        </View>
-        <View style={styles.listItemContent}>
-          <View style={styles.listItemHeader}>
-            <Text style={styles.listItemName}>{vegetable.name}</Text>
-          </View>
-          
-          <View style={styles.listItemInfo}>
-            <Text style={styles.listItemCategory}>{vegetable.category.name}</Text>
-            <Text style={styles.listItemPrice}>₹{vegetable.price_per_kg} per {vegetable.unit_type}</Text>
-            <Text style={styles.listItemStock}>Stock: {vegetable.quantity_available} {vegetable.unit_type}</Text>
-          </View>
-        </View>
-        <View style={styles.listItemStatus}>
-          <TouchableOpacity 
-            style={[
-              styles.statusBadge, 
-              vegetable.status === 'active' ? styles.activeBadge : styles.pausedBadge
-            ]}
-            onPress={() => handleStatusPress(vegetable)}
-            activeOpacity={0.7}
-          >
-            <Text style={[
-              styles.statusText, 
-              vegetable.status === 'active' ? styles.activeText : styles.pausedText
-            ]}>
-              {vegetable.status}
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.listImageWrap}>
+          <Image source={{ uri: currentImageUrl }} style={styles.listImage} />
           {vegetable.is_organic === 1 && (
-            <View style={styles.listOrganicBadge}>
-              <Text style={styles.listOrganicBadgeText}>Organic</Text>
+            <View style={styles.listOrganicDot}>
+              <Ionicons name="leaf" size={p(9)} color={COLORS.white} />
             </View>
           )}
+          {images.length > 1 && renderThumbnails(vegetable, images, currentIndex, `${vegetable.id}_list`, true)}
+        </View>
+
+        <View style={styles.listContent}>
+          <View style={styles.listTitleRow}>
+            <Text style={styles.listName} numberOfLines={1}>{vegetable.name}</Text>
+            <TouchableOpacity
+              style={styles.listMenuButton}
+              onPress={(event) => handleThreeDotsPress(event, vegetable)}
+              hitSlop={8}
+            >
+              <Ionicons name="ellipsis-vertical" size={p(15)} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.listCategory}>{vegetable.category?.name}</Text>
+          <Text style={styles.listPrice}>
+            ₹{parseFloat(vegetable.price_per_kg)}<Text style={styles.priceUnit}> /{vegetable.unit_type}</Text>
+          </Text>
+          <View style={styles.listFooter}>
+            <Text style={[styles.listStock, { color: stock.color }]} numberOfLines={1}>{stock.label}</Text>
+            <StatusPill vegetable={vegetable} />
+          </View>
         </View>
       </TouchableOpacity>
     );
   };
 
   const renderSkeletonLoader = () => (
-    <View style={styles.skeletonContainer}>
+    <View style={styles.content}>
       {[1, 2, 3].map((index) => (
         <View key={index} style={styles.skeletonCard}>
-          <SkeletonLoader height={p(120)} width="100%" borderRadius={p(12)} />
+          <SkeletonLoader height={p(150)} width="100%" borderRadius={p(12)} />
           <View style={styles.skeletonContent}>
-            <SkeletonLoader height={p(20)} width="60%" borderRadius={p(4)} />
-            <SkeletonLoader height={p(16)} width="80%" borderRadius={p(4)} />
-            <SkeletonLoader height={p(16)} width="70%" borderRadius={p(4)} />
-            <SkeletonLoader height={p(16)} width="50%" borderRadius={p(4)} />
+            <SkeletonLoader height={p(18)} width="60%" borderRadius={p(4)} />
+            <SkeletonLoader height={p(14)} width="40%" borderRadius={p(4)} />
+            <SkeletonLoader height={p(14)} width="80%" borderRadius={p(4)} />
           </View>
         </View>
       ))}
@@ -511,71 +435,86 @@ const FarmerBucketScreen = ({ navigation }) => {
 
   const renderEmptyState = () => (
     <View style={styles.emptyContainer}>
-      <Icon name="leaf" size={p(80)} color="#ccc" />
-      <Text style={styles.emptyTitle}>No Vegetables Added</Text>
+      <View style={styles.emptyIconCircle}>
+        <Ionicons name="leaf-outline" size={p(44)} color={COLORS.green} />
+      </View>
+      <Text style={styles.emptyTitle}>No vegetables yet</Text>
       <Text style={styles.emptySubtitle}>
-        Start by adding your first vegetable to manage your inventory
+        Add your first vegetable to start selling to customers
       </Text>
-      <TouchableOpacity style={styles.addVegetableButton} onPress={handleAddVegetable}>
-        <Icon name="plus" size={20} color="#fff" />
-        <Text style={styles.addVegetableButtonText}>Add Your First Vegetable</Text>
+      <TouchableOpacity style={styles.primaryButton} onPress={handleAddVegetable} activeOpacity={0.85}>
+        <Ionicons name="add" size={p(18)} color={COLORS.white} />
+        <Text style={styles.primaryButtonText}>Add vegetable</Text>
       </TouchableOpacity>
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="My Vegetables"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="My Vegetables"
+        showBackButton={false}
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
       />
 
-      {loading ? (
+      {loading && vegetables.length === 0 ? (
         renderSkeletonLoader()
       ) : vegetables.length === 0 ? (
         renderEmptyState()
       ) : (
-        <View style={styles.content}>
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Your Vegetable Inventory</Text>
-            <View style={styles.headerButtons}>
-              <TouchableOpacity style={styles.viewModeButton} onPress={toggleViewMode}>
-                <Icon 
-                  name={viewMode === 'cards' ? 'list' : 'th-large'} 
-                  size={16} 
-                  color="#019a34" 
-                />
+            <View style={styles.flex1}>
+              <Text style={styles.headerTitle}>Your inventory</Text>
+              <Text style={styles.headerSubtitle}>
+                {filteredVegetables.length} item{filteredVegetables.length === 1 ? '' : 's'}
+              </Text>
+            </View>
+            <View style={styles.viewToggle}>
+              <TouchableOpacity
+                style={[styles.toggleButton, viewMode === 'cards' && styles.toggleButtonActive]}
+                onPress={() => viewMode !== 'cards' && toggleViewMode()}
+              >
+                <Ionicons name="grid-outline" size={p(15)} color={viewMode === 'cards' ? COLORS.white : COLORS.textMuted} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.addButton} onPress={handleAddVegetable}>
-                <Icon name="plus" size={16} color="#fff" />
+              <TouchableOpacity
+                style={[styles.toggleButton, viewMode === 'list' && styles.toggleButtonActive]}
+                onPress={() => viewMode !== 'list' && toggleViewMode()}
+              >
+                <Ionicons name="list-outline" size={p(16)} color={viewMode === 'list' ? COLORS.white : COLORS.textMuted} />
               </TouchableOpacity>
             </View>
           </View>
 
           {renderSearchBar()}
 
-          <ScrollView style={styles.scrollableContent} showsVerticalScrollIndicator={false}>
-            {filteredVegetables.length === 0 && searchQuery.trim() !== '' ? (
-              <View style={styles.noResultsContainer}>
-                <Icon name="search" size={p(60)} color="#ccc" />
-                <Text style={styles.noResultsTitle}>No Results Found</Text>
-                <Text style={styles.noResultsSubtitle}>
-                  No vegetables match your search "{searchQuery}"
-                </Text>
-                <TouchableOpacity style={styles.clearSearchButton} onPress={clearSearch}>
-                  <Text style={styles.clearSearchButtonText}>Clear Search</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={viewMode === 'cards' ? styles.vegetablesList : styles.vegetablesListContainer}>
-                {!isViewChanging && filteredVegetables.map(viewMode === 'cards' ? renderVegetableCard : renderVegetableListItem)}
-              </View>
-            )}
-          </ScrollView>
-        </View>
+          {filteredVegetables.length === 0 && searchQuery.trim() !== '' ? (
+            <View style={styles.noResultsContainer}>
+              <Ionicons name="search-outline" size={p(48)} color="#ccc" />
+              <Text style={styles.noResultsTitle}>No results found</Text>
+              <Text style={styles.noResultsSubtitle}>No vegetables match "{searchQuery}"</Text>
+              <TouchableOpacity style={styles.clearSearchButton} onPress={clearSearch}>
+                <Text style={styles.clearSearchButtonText}>Clear search</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            !isViewChanging && filteredVegetables.map(viewMode === 'cards' ? renderVegetableCard : renderVegetableListItem)
+          )}
+        </ScrollView>
+      )}
+
+      {vegetables.length > 0 && (
+        <TouchableOpacity style={styles.fab} onPress={handleAddVegetable} activeOpacity={0.85}>
+          <Ionicons name="add" size={p(22)} color={COLORS.white} />
+          <Text style={styles.fabText}>Add vegetable</Text>
+        </TouchableOpacity>
       )}
 
       {/* Success Modal */}
@@ -620,14 +559,14 @@ const FarmerBucketScreen = ({ navigation }) => {
               style={styles.actionButton}
               onPress={handleEditVegetable}
             >
-              <Icon name="edit" size={16} color="#019a34" />
+              <Ionicons name="create-outline" size={18} color={COLORS.green} />
               <Text style={styles.actionButtonText}>Edit</Text>
             </TouchableOpacity>
             <TouchableOpacity 
               style={styles.actionButton}
               onPress={handleDeleteVegetable}
             >
-              <Icon name="trash" size={16} color="#dc3545" />
+              <Ionicons name="trash-outline" size={18} color={COLORS.red} />
               <Text style={[styles.actionButtonText, styles.deleteText]}>Delete</Text>
             </TouchableOpacity>
           </View>
@@ -663,513 +602,326 @@ const FarmerBucketScreen = ({ navigation }) => {
         onCancel={handleCancelStatusChange}
         onClose={handleCancelStatusChange}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-  scrollableContent: {
-    flex: 1,
-    marginBottom: p(100),
-  },
-  header: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(90) },
+
+  // Header + view toggle
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: p(12) },
+  headerTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  headerSubtitle: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
+  viewToggle: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    backgroundColor: COLORS.white,
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(3),
+  },
+  toggleButton: {
+    width: p(34),
+    height: p(30),
+    borderRadius: p(8),
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toggleButtonActive: { backgroundColor: COLORS.green },
+
+  // Search
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: p(12),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: p(12),
+    height: p(46),
     marginBottom: p(16),
   },
-  headerTitle: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
+  searchInput: {
+    flex: 1,
+    marginLeft: p(8),
+    fontSize: p(14),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.text,
+    paddingVertical: 0,
   },
-  headerButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: p(6),
-  },
-  viewModeButton: {
-    backgroundColor: '#fff',
-    width: p(30),
-    height: p(30),
-    borderRadius: p(15),
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  addButton: {
-    backgroundColor: '#019a34',
-    width: p(30),
-    height: p(30),
-    borderRadius: p(15),
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  vegetablesList: {
-    gap: p(12),
-    paddingBottom: p(20),
-  },
-  vegetablesListContainer: {
-    paddingBottom: p(20),
-  },
+  clearButton: { padding: p(2) },
+
+  // Card view
   vegetableCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: p(14),
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
   },
-  imageContainer: {
-    position: 'relative',
-  },
-  vegetableImage: {
-    width: '100%',
-    height: p(120),
-    resizeMode: 'cover',
-  },
-  imageCounter: {
+  imageContainer: { height: p(170), backgroundColor: '#F2F2F2' },
+  vegetableImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  imageTopRow: {
     position: 'absolute',
-    top: p(8),
-    right: p(8),
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    paddingHorizontal: p(6),
-    paddingVertical: p(3),
-    borderRadius: p(10),
-  },
-  imageCounterText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  cardThumbnailContainer: {
-    paddingHorizontal: p(8),
-    paddingTop: p(6),
-    paddingBottom: p(4),
-    height: p(56),
-    maxHeight: p(56),
-    flexGrow: 0,
-    flexShrink: 0,
-    overflow: 'hidden',
-  },
-  cardThumbnailContent: {
-    paddingHorizontal: p(4),
-    alignItems: 'center',
-  },
-  cardThumbnail: {
-    marginRight: p(6),
-    borderRadius: p(4),
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'transparent', // Default transparent border
-  },
-  activeCardThumbnail: {
-    borderWidth: 2,
-    borderColor: '#019a34',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  cardThumbnailImage: {
-    width: p(40),
-    height: p(40),
-    borderRadius: p(2),
-    backgroundColor: '#f0f0f0',
-  },
-  organicBadge: {
-    position: 'absolute',
-    top: p(8),
-    left: p(8),
-    backgroundColor: '#28a745',
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(12),
-  },
-  organicBadgeText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  vegetableContent: {
-    padding: p(16),
-  },
-  vegetableHeader: {
+    top: p(10),
+    left: p(10),
+    right: p(10),
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: p(12),
   },
-  vegetableName: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    flex: 1,
+  imageBottomRow: {
+    position: 'absolute',
+    bottom: p(10),
+    left: p(10),
+    right: p(10),
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  statusBadge: {
+  organicBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    backgroundColor: COLORS.green,
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
+  },
+  organicBadgeText: { color: COLORS.white, fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+  menuButton: {
+    width: p(32),
+    height: p(32),
+    borderRadius: p(16),
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stockBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
+  },
+  stockBadgeText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+  imageCounter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: p(20),
     paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(12),
+    paddingVertical: p(3),
   },
-  activeBadge: {
-    backgroundColor: '#d4edda',
+  imageCounterText: { color: COLORS.white, fontSize: p(10), fontFamily: 'Poppins-SemiBold' },
+
+  cardThumbnailContainer: { paddingHorizontal: p(12), paddingTop: p(10) },
+  thumbnailContent: { gap: p(6) },
+  cardThumbnail: {
+    width: p(40),
+    height: p(40),
+    borderRadius: p(8),
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
-  pausedBadge: {
-    backgroundColor: '#f8d7da',
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  activeText: {
-    color: '#155724',
-  },
-  pausedText: {
-    color: '#721c24',
-  },
-  vegetableInfo: {
-    marginBottom: p(12),
-  },
-  infoRow: {
+  activeThumbnail: { borderColor: COLORS.green },
+  thumbnailImage: { width: '100%', height: '100%' },
+
+  vegetableContent: { padding: p(14) },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  vegetableName: { flex: 1, fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text, marginRight: p(8) },
+  priceText: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  priceUnit: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6), marginTop: p(8) },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: p(8),
-    gap: p(8),
+    gap: p(4),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(6),
+    paddingHorizontal: p(8),
+    paddingVertical: p(3),
   },
-  infoText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    flex: 1,
-  },
+  chipText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
   descriptionText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#555',
+    fontSize: p(12),
     lineHeight: p(18),
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: p(40),
-  },
-  emptyTitle: {
-    fontSize: fontSizes.xl,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginTop: p(20),
-    marginBottom: p(8),
-  },
-  emptySubtitle: {
-    fontSize: fontSizes.base,
     fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: p(30),
-    lineHeight: p(24),
-  },
-  addVegetableButton: {
-    backgroundColor: '#019a34',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: p(24),
-    paddingVertical: p(12),
-    borderRadius: p(8),
-    gap: p(8),
-  },
-  addVegetableButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  skeletonContainer: {
-    padding: p(12),
-    gap: p(12),
-  },
-  skeletonCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-  },
-  skeletonContent: {
+    color: COLORS.textMuted,
     marginTop: p(10),
-    gap: p(6),
   },
-  // List view styles
-  vegetableListItem: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
+  cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-    minHeight: p(80),
-    marginBottom: p(8),
+    justifyContent: 'space-between',
+    marginTop: p(12),
+    paddingTop: p(12),
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
   },
-  listItemImageContainer: {
-    position: 'relative',
-    alignSelf: 'flex-start',
-  },
-  listItemImage: {
-    width: p(50),
-    height: p(50),
-    borderRadius: p(8),
-    backgroundColor: '#f0f0f0',
-    resizeMode: 'cover',
-  },
-  listImageCounter: {
-    position: 'absolute',
-    top: p(2),
-    right: p(2),
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    paddingHorizontal: p(4),
-    paddingVertical: p(2),
-    borderRadius: p(8),
-  },
-  listImageCounterText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  listThumbnailContainer: {
-    marginTop: p(4),
-    height: p(28),
-    maxHeight: p(28),
-    flexGrow: 0,
-    flexShrink: 0,
-    overflow: 'hidden',
-  },
-  listThumbnailContent: {
-    paddingHorizontal: p(2),
+  detailsLink: { flexDirection: 'row', alignItems: 'center' },
+  detailsLinkText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green, marginRight: p(2) },
+
+  // Status pill
+  statusPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  listThumbnail: {
-    marginRight: p(4),
-    borderRadius: p(3),
-    overflow: 'hidden',
+    gap: p(5),
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
     borderWidth: 1,
-    borderColor: 'transparent', // Default transparent border
   },
-  activeListThumbnail: {
-    borderWidth: 1.5,
-    borderColor: '#019a34',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 1,
-    elevation: 1,
+  statusPillActive: { backgroundColor: COLORS.greenLight, borderColor: '#CDEBD2' },
+  statusPillPaused: { backgroundColor: '#FFF6E5', borderColor: '#F7DFAE' },
+  statusDot: { width: p(7), height: p(7), borderRadius: p(4) },
+  statusPillText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+
+  // List view
+  listItem: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(10),
+    marginBottom: p(10),
   },
-  listThumbnailImage: {
-    width: p(20),
-    height: p(20),
-    borderRadius: p(2),
-    backgroundColor: '#f0f0f0',
-  },
-  listItemContent: {
-    flex: 1,
-    marginLeft: p(12),
+  listImageWrap: { width: p(84) },
+  listImage: { width: p(84), height: p(84), borderRadius: p(10), backgroundColor: '#F2F2F2' },
+  listOrganicDot: {
+    position: 'absolute',
+    top: p(4),
+    left: p(4),
+    width: p(18),
+    height: p(18),
+    borderRadius: p(9),
+    backgroundColor: COLORS.green,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  listItemHeader: {
+  listThumbnailContainer: { marginTop: p(6) },
+  listThumbnail: {
+    width: p(22),
+    height: p(22),
+    borderRadius: p(5),
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  listContent: { flex: 1, marginLeft: p(12) },
+  listTitleRow: { flexDirection: 'row', alignItems: 'center' },
+  listName: { flex: 1, fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  listMenuButton: { paddingLeft: p(8) },
+  listCategory: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  listPrice: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.green, marginTop: p(2) },
+  listFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: p(6) },
+  listStock: { flex: 1, fontSize: p(11), fontFamily: 'Poppins-SemiBold', marginRight: p(6) },
+
+  // Skeleton
+  skeletonCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    padding: p(12),
+    marginBottom: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  skeletonContent: { marginTop: p(12), gap: p(8) },
+
+  // Empty / no results
+  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(32) },
+  emptyIconCircle: {
+    width: p(96),
+    height: p(96),
+    borderRadius: p(48),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(18) },
+  emptySubtitle: {
+    fontSize: p(13),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    marginTop: p(4),
+    marginBottom: p(22),
+  },
+  primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: p(6),
+    gap: p(6),
+    backgroundColor: COLORS.green,
+    borderRadius: p(10),
+    paddingHorizontal: p(22),
+    paddingVertical: p(12),
   },
-  listItemName: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    flex: 1,
-  },
-  listOrganicBadge: {
-    backgroundColor: '#28a745',
-    paddingHorizontal: p(6),
-    paddingVertical: p(2),
+  primaryButtonText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-Bold' },
+  noResultsContainer: { alignItems: 'center', paddingVertical: p(40) },
+  noResultsTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(12) },
+  noResultsSubtitle: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(4) },
+  clearSearchButton: {
+    marginTop: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.green,
     borderRadius: p(8),
-    marginLeft: p(8),
+    paddingHorizontal: p(18),
+    paddingVertical: p(8),
   },
-  listOrganicBadgeText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  listItemInfo: {
-    gap: p(3),
-  },
-  listItemCategory: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  listItemPrice: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-  },
-  listItemStock: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  listItemStatus: {
-    marginLeft: p(12),
-    alignItems: 'center',
-    gap: p(8),
-  },
-  // Three dots button styles
-  threeDotsButton: {
+  clearSearchButtonText: { color: COLORS.green, fontSize: p(13), fontFamily: 'Poppins-Bold' },
+
+  // Floating add button
+  fab: {
     position: 'absolute',
-    top: p(8),
-    right: p(8),
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    width: p(28),
-    height: p(28),
-    borderRadius: p(14),
+    right: p(16),
+    bottom: p(18),
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: p(4),
+    backgroundColor: COLORS.green,
+    borderRadius: p(28),
+    paddingHorizontal: p(18),
+    height: p(50),
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  listThreeDotsButton: {
-    position: 'absolute',
-    top: p(8),
-    right: p(8),
-    width: p(24),
-    height: p(24),
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-  },
-  // Action modal styles
-  modalOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1000,
-  },
+  fabText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-Bold' },
+
+  // Action menu (three dots)
+  modalOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 },
   actionModal: {
     position: 'absolute',
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(12),
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
-    minWidth: p(120),
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 8,
+    minWidth: p(130),
+    paddingVertical: p(4),
     zIndex: 1001,
   },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: p(16),
-    paddingVertical: p(12),
-    gap: p(8),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    paddingVertical: p(11),
+    gap: p(10),
   },
-  actionButtonText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Medium',
-    color: '#333',
-  },
-  deleteText: {
-    color: '#dc3545',
-  },
-  // Search bar styles
-  searchContainer: {
-    marginBottom: p(16),
-  },
-  searchInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: p(6),
-    paddingHorizontal: p(8),
-    paddingVertical: p(5),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  searchIcon: {
-    marginRight: p(8),
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    color: '#333',
-  },
-  clearButton: {
-    padding: p(3),
-    marginLeft: p(6),
-  },
-  // No results styles
-  noResultsContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: p(40),
-    minHeight: p(300),
-  },
-  noResultsTitle: {
-    fontSize: fontSizes.xl,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginTop: p(20),
-    marginBottom: p(8),
-  },
-  noResultsSubtitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: p(30),
-    lineHeight: p(24),
-  },
-  clearSearchButton: {
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(24),
-    paddingVertical: p(12),
-    borderRadius: p(8),
-  },
-  clearSearchButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-  },
+  actionButtonText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  deleteText: { color: COLORS.red },
 });
 
 export default FarmerBucketScreen;

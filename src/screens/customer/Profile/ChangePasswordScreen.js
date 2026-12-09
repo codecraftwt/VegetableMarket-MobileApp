@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal } from '../../../components';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { changePassword } from '../../../redux/slices/profileSlice';
@@ -121,11 +122,9 @@ const ChangePasswordScreen = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      
-      <CommonHeader 
-        screenName="Change Password"
+    <View style={styles.container}>
+      <CustomerHeader 
+        title="Change Password"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
@@ -225,7 +224,7 @@ const ChangePasswordScreen = ({ navigation }) => {
               disabled={changePasswordLoading}
             >
               {changePasswordLoading ? (
-                <ActivityIndicator size="small" color="#000" />
+                <ActivityIndicator size="small" color={COLORS.white} />
               ) : (
                 <Text style={styles.changePasswordButtonText}>Change Password</Text>
               )}
@@ -253,18 +252,18 @@ const ChangePasswordScreen = ({ navigation }) => {
         buttonText="OK"
         onButtonPress={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
     flexGrow: 1,
@@ -272,34 +271,29 @@ const styles = StyleSheet.create({
   },
   
   formContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
     padding: p(16),
     marginTop: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   
   title: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
-    marginBottom: p(24),
+    fontSize: p(18),
+    color: COLORS.text,
+    marginBottom: p(20),
     textAlign: 'center',
     fontFamily: 'Poppins-Bold',
   },
   
   inputGroup: {
-    marginBottom: p(20),
+    marginBottom: p(16),
   },
   
   inputLabel: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     marginBottom: p(6),
     fontFamily: 'Poppins-SemiBold',
   },
@@ -310,20 +304,20 @@ const styles = StyleSheet.create({
   
   textInput: {
     fontSize: fontSizes.sm,
-    color: '#333',
+    color: COLORS.text,
     paddingVertical: p(12),
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
     paddingRight: p(48), // Make space for the eye icon
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: COLORS.border,
     fontFamily: 'Poppins-Regular',
   },
   
   eyeIcon: {
     position: 'absolute',
-    right: p(16),
+    right: p(14),
     top: '50%',
     transform: [{ translateY: -p(9) }], // Center vertically
     padding: p(4),
@@ -331,22 +325,17 @@ const styles = StyleSheet.create({
   },
   
   changePasswordButton: {
-    backgroundColor: '#FFD700', // Yellow color as shown in the image
+    backgroundColor: COLORS.green,
     paddingVertical: p(12),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
+    borderRadius: p(10),
     alignItems: 'center',
     marginTop: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
   },
   
   changePasswordButtonText: {
-    color: '#000', // Black text as shown in the image
-    fontSize: fontSizes.sm,
+    color: COLORS.white,
+    fontSize: p(14),
     fontFamily: 'Poppins-Bold',
   },
   

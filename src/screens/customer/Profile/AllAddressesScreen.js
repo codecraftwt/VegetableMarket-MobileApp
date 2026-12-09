@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchAllAddresses, setPrimaryAddress, deleteAddress } from '../../../redux/slices/addressesSlice';
@@ -153,6 +154,9 @@ const AllAddressesScreen = ({ navigation, route }) => {
     <View style={[styles.addressCard, isPrimary && styles.primaryAddressCard]}>
       <View style={styles.addressHeader}>
         <View style={styles.addressTitleContainer}>
+          <View style={styles.locationIconCircle}>
+            <Icon name="map-marker" size={16} color={COLORS.green} />
+          </View>
           <Text style={[styles.addressLabel, isPrimary && styles.primaryAddressLabel]}>
             {address.address_label || 'Unnamed Address'}
           </Text>
@@ -164,21 +168,21 @@ const AllAddressesScreen = ({ navigation, route }) => {
         </View>
         <View style={styles.actionButtons}>
           <TouchableOpacity 
-            style={[styles.actionButton, deleteLoading && styles.actionButtonDisabled]}
+            style={[styles.deleteActionButton, deleteLoading && styles.actionButtonDisabled]}
             onPress={() => handleDeleteAddress(address)}
             disabled={deleteLoading}
           >
             {deleteLoading ? (
-              <ActivityIndicator size="small" color="#dc3545" />
+              <ActivityIndicator size="small" color={COLORS.red} />
             ) : (
-              <Icon name="trash" size={16} color="#dc3545" />
+              <Icon name="trash" size={16} color={COLORS.red} />
             )}
           </TouchableOpacity>
           <TouchableOpacity 
-            style={styles.actionButton}
+            style={styles.editActionButton}
             onPress={() => handleEditAddress(address)}
           >
-            <Icon name="edit" size={16} color="#007bff" />
+            <Icon name="edit" size={16} color={COLORS.green} />
           </TouchableOpacity>
         </View>
       </View>
@@ -194,10 +198,10 @@ const AllAddressesScreen = ({ navigation, route }) => {
           disabled={setPrimaryLoading}
         >
           {setPrimaryLoading ? (
-            <ActivityIndicator size="small" color="#856404" />
+            <ActivityIndicator size="small" color={COLORS.green} />
           ) : (
             <>
-              <Icon name="star" size={14} color="#ffc107" />
+              <Icon name="star" size={14} color={COLORS.green} />
               <Text style={styles.setPrimaryButtonText}>Set as Primary</Text>
             </>
           )}
@@ -208,7 +212,9 @@ const AllAddressesScreen = ({ navigation, route }) => {
 
   const EmptyState = useMemo(() => (
     <View style={styles.emptyContainer}>
-      <Icon name="map-marker" size={60} color="#ccc" />
+      <View style={styles.emptyIconCircle}>
+        <Icon name="map-marker" size={38} color={COLORS.green} />
+      </View>
       <Text style={styles.emptyTitle}>No Addresses Found</Text>
       <Text style={styles.emptySubtitle}>
         You haven't added any addresses yet. Add your first address to get started.
@@ -218,7 +224,7 @@ const AllAddressesScreen = ({ navigation, route }) => {
           style={styles.addFirstAddressButton}
           onPress={handleAddNewAddress}
         >
-          <Icon name="plus" size={16} color="#fff" />
+          <Icon name="plus" size={16} color={COLORS.white} />
           <Text style={styles.addFirstAddressButtonText}>Add Address</Text>
         </TouchableOpacity>
       )}
@@ -226,11 +232,9 @@ const AllAddressesScreen = ({ navigation, route }) => {
   ), [isCustomer, handleAddNewAddress]);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      
-      <CommonHeader 
-        screenName="All Addresses"
+    <View style={styles.container}>
+      <CustomerHeader 
+        title="All Addresses"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
@@ -238,12 +242,12 @@ const AllAddressesScreen = ({ navigation, route }) => {
       
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#019a34" />
+          <ActivityIndicator size="large" color={COLORS.green} />
           <Text style={styles.loadingText}>Loading addresses...</Text>
         </View>
       ) : error ? (
         <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={50} color="#dc3545" />
+          <Icon name="exclamation-triangle" size={48} color={COLORS.red} />
           <Text style={styles.errorText}>Failed to load addresses</Text>
           <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchAllAddresses())}>
             <Text style={styles.retryButtonText}>Retry</Text>
@@ -272,7 +276,7 @@ const AllAddressesScreen = ({ navigation, route }) => {
               style={styles.addNewAddressButton}
               onPress={handleAddNewAddress}
             >
-              <Icon name="plus" size={16} color="#007bff" />
+              <Icon name="plus" size={16} color={COLORS.green} />
               <Text style={styles.addNewAddressButtonText}>Add New Address</Text>
             </TouchableOpacity>
           )}
@@ -326,18 +330,18 @@ const AllAddressesScreen = ({ navigation, route }) => {
         confirmButtonStyle="destructive"
         icon="delete-alert"
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
     flexGrow: 1,
@@ -346,25 +350,20 @@ const styles = StyleSheet.create({
   
   // Addresses List
   addressesList: {
-    marginTop: p(16),
+    marginTop: p(14),
   },
   addressCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: COLORS.border,
   },
   primaryAddressCard: {
-    borderColor: '#019a34',
-    borderWidth: 2,
-    backgroundColor: '#f8fff9',
+    borderColor: COLORS.green,
+    borderWidth: 1.5,
+    backgroundColor: COLORS.white,
   },
   addressHeader: {
     flexDirection: 'row',
@@ -377,70 +376,84 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
   },
+  locationIconCircle: {
+    width: p(28),
+    height: p(28),
+    borderRadius: p(14),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(8),
+  },
   addressLabel: {
-    fontSize: fontSizes.md,
-    color: '#1a1a1a',
+    fontSize: p(15),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
     marginRight: p(8),
   },
   primaryAddressLabel: {
-    color: '#019a34',
+    color: COLORS.text,
   },
   primaryBadge: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.greenLight,
     paddingHorizontal: p(8),
     paddingVertical: p(2),
-    borderRadius: p(12),
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: '#D6EEDB',
   },
   primaryBadgeText: {
-    color: '#fff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Bold',
+    color: COLORS.green,
+    fontSize: p(11),
+    fontFamily: 'Poppins-SemiBold',
   },
   actionButtons: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(8),
   },
-  actionButton: {
-    padding: p(8),
-    borderRadius: p(6),
-    backgroundColor: '#f8f9fa',
+  deleteActionButton: {
+    padding: p(7),
+    borderRadius: p(8),
+    backgroundColor: '#FDECEE',
+  },
+  editActionButton: {
+    padding: p(7),
+    borderRadius: p(8),
+    backgroundColor: COLORS.greenLight,
   },
   actionButtonDisabled: {
     opacity: 0.6,
   },
-  editButton: {
-    padding: p(8),
-    borderRadius: p(6),
-    backgroundColor: '#f8f9fa',
-  },
   addressText: {
     fontSize: fontSizes.sm,
-    color: '#666',
+    color: COLORS.textMuted,
     lineHeight: p(20),
     fontFamily: 'Poppins-Regular',
     marginBottom: p(8),
+    paddingLeft: p(36),
   },
   primaryAddressText: {
-    color: '#333',
+    color: COLORS.textMuted,
+    marginBottom: 0,
   },
   setPrimaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+    marginLeft: p(36),
     paddingVertical: p(6),
     paddingHorizontal: p(12),
-    borderRadius: p(6),
-    backgroundColor: '#fff3cd',
+    borderRadius: p(8),
+    backgroundColor: COLORS.greenLight,
     borderWidth: 1,
-    borderColor: '#ffeaa7',
+    borderColor: '#D6EEDB',
   },
   setPrimaryButtonText: {
-    color: '#856404',
+    color: COLORS.green,
     fontSize: fontSizes.xs,
     fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(4),
+    marginLeft: p(5),
   },
   setPrimaryButtonDisabled: {
     opacity: 0.6,
@@ -451,18 +464,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
-    paddingVertical: p(16),
+    backgroundColor: COLORS.white,
+    paddingVertical: p(14),
     paddingHorizontal: p(24),
-    borderRadius: p(12),
-    marginTop: p(16),
-    borderWidth: 2,
-    borderColor: '#007bff',
+    borderRadius: p(14),
+    marginTop: p(12),
+    borderWidth: 1.5,
+    borderColor: COLORS.green,
     borderStyle: 'dashed',
   },
   addNewAddressButtonText: {
-    color: '#007bff',
-    fontSize: fontSizes.md,
+    color: COLORS.green,
+    fontSize: p(14),
     fontFamily: 'Poppins-Bold',
     marginLeft: p(8),
   },
@@ -473,6 +486,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: p(32),
+  },
+  emptyIconCircle: {
+    width: p(84),
+    height: p(84),
+    borderRadius: p(42),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyTitle: {
     fontSize: fontSizes.lg,
@@ -492,13 +513,13 @@ const styles = StyleSheet.create({
   addFirstAddressButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingVertical: p(12),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
+    borderRadius: p(10),
   },
   addFirstAddressButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: fontSizes.sm,
     fontFamily: 'Poppins-Bold',
     marginLeft: p(8),
@@ -509,34 +530,34 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   loadingText: {
     marginTop: p(16),
     fontSize: fontSizes.sm,
-    color: '#1a1a1a',
+    color: COLORS.text,
     fontFamily: 'Poppins-SemiBold',
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
     padding: p(16),
   },
   errorText: {
     marginTop: p(16),
     fontSize: fontSizes.sm,
-    color: '#dc3545',
+    color: COLORS.red,
     fontFamily: 'Poppins-SemiBold',
     textAlign: 'center',
   },
   retryButton: {
     marginTop: p(16),
-    backgroundColor: '#019a34',
-    paddingVertical: p(8),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(10),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
+    borderRadius: p(10),
   },
   retryButtonText: {
     color: '#fff',

@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -12,11 +10,13 @@ import {
   RefreshControl,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
-import CommonHeader from '../../components/CommonHeader';
+import CustomerHeader from '../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../utils/Responsive';
+import { COLORS } from '../../utils/theme';
 import { fontSizes } from '../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import { 
@@ -31,6 +31,17 @@ import {
   selectSubmitSuccess
 } from '../../redux/slices/walletSlice';
 import SkeletonLoader from '../../components/SkeletonLoader';
+
+// Defined outside the screen so TextInputs inside keep focus between renders
+const Field = ({ label, children }) => (
+  <View style={styles.inputGroup}>
+    <Text style={styles.inputLabel}>
+      {label}
+      <Text style={styles.required}> *</Text>
+    </Text>
+    {children}
+  </View>
+);
 
 const WithdrawalFormScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -63,7 +74,7 @@ const WithdrawalFormScreen = ({ navigation }) => {
 
   useEffect(() => {
     if (submitSuccess) {
-      setSuccessMessage('Withdrawal request submitted successfully!');
+      setSuccessMessage('Your withdrawal request has been submitted. You can track it in Wallet.');
       setShowSuccessModal(true);
       dispatch(clearSubmitSuccess());
       // Reset form
@@ -175,12 +186,9 @@ const WithdrawalFormScreen = ({ navigation }) => {
     const finalAmount = calculateFinalAmount(amount);
 
     setSuccessMessage(
-      `Withdrawal Details:\n` +
-      `Amount: ₹${amount}\n` +
-      `Convenience Fee: ₹${convenienceFee}\n` +
-      `Final Amount: ₹${finalAmount}\n\n` +
-      `Account Type: ${accountType === 'vpa' ? 'VPA' : 'Bank Account'}\n` +
-      `Account: ${useNewAccount ? 'New Account' : 'Existing Account'}`
+      `₹${amount} − ₹${convenienceFee} fee\nYou will receive ₹${finalAmount} via ` +
+      `${accountType === 'vpa' ? 'UPI' : 'bank account'}` +
+      `${useNewAccount ? ' (new account)' : ''}.`
     );
     setShowConfirmationModal(true);
   };
@@ -222,282 +230,243 @@ const WithdrawalFormScreen = ({ navigation }) => {
     setShowErrorModal(false);
   };
 
-  const renderWalletSummary = () => {
-    if (loading) {
-      return (
-        <View style={styles.section}>
-          <SkeletonLoader width="100%" height={p(200)} borderRadius={p(8)} />
-        </View>
-      );
-    }
+  const formatAmount = (value) =>
+    (parseFloat(value) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-    return (
-      <View style={styles.section}>
-        <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>Wallet Summary</Text>
-          {/* <TouchableOpacity
-            style={styles.requestButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Icon name="plus" size={p(12)} color="#fff" />
-            <Text style={styles.requestButtonText}>Request Withdrawal</Text>
-          </TouchableOpacity> */}
-        </View>
-        <View style={styles.summaryCards}>
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryIcon}>
-              <Icon name="money" size={p(20)} color="#019a34" />
-            </View>
-            <View style={styles.summaryContent}>
-              <Text style={styles.summaryLabel}>Total Earnings</Text>
-              <Text style={styles.summaryValue}>₹{walletData.totalEarnings || 0}</Text>
-            </View>
-          </View>
+  const amountNum = parseFloat(withdrawalAmount) || 0;
+  const available = parseFloat(walletData.availableBalance) || 0;
+  const overBalance = amountNum > available;
+  const savedAccounts = (walletData.previousFundAccounts || []).filter(
+    (account) => (account.account_type === 'vpa' ? 'vpa' : 'bank_account') === accountType,
+  );
 
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryIcon}>
-              <Icon name="question-circle" size={p(20)} color="#2196F3" />
-            </View>
-            <View style={styles.summaryContent}>
-              <Text style={styles.summaryLabel}>Available Balance</Text>
-              <Text style={styles.summaryValue}>₹{walletData.availableBalance || 0}</Text>
-            </View>
-          </View>
-
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryIcon}>
-              <Icon name="arrow-up" size={p(20)} color="#FF6B6B" />
-            </View>
-            <View style={styles.summaryContent}>
-              <Text style={styles.summaryLabel}>Total Withdrawal</Text>
-              <Text style={styles.summaryValue}>₹{walletData.totalWithdraw || 0}</Text>
-            </View>
-          </View>
-        </View>
-      </View>
-    );
+  const chooseNewAccount = () => {
+    if (!useNewAccount) handleNewAccountToggle();
   };
 
-  const renderWithdrawalForm = () => {
-    return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Withdrawal Details</Text>
-
-        {/* Withdrawal Amount */}
-        <View style={styles.inputGroup}>
-          <Text style={styles.inputLabel}>Withdrawal Amount *</Text>
-          <TextInput
-            style={styles.textInput}
-            placeholder="Enter amount"
-            value={withdrawalAmount}
-            onChangeText={setWithdrawalAmount}
-            keyboardType="numeric"
-            placeholderTextColor="#999"
-          />
-        </View>
-
-        {/* Account Type */}
-        <View style={styles.inputGroup}>
-          <Text style={styles.inputLabel}>Account Type *</Text>
-          <View style={styles.accountTypeContainer}>
-            <TouchableOpacity
-              style={[
-                styles.accountTypeButton,
-                accountType === 'vpa' && styles.accountTypeButtonSelected
-              ]}
-              onPress={() => handleAccountTypeChange('vpa')}
-            >
-              <Icon name="mobile" size={p(16)} color={accountType === 'vpa' ? '#fff' : '#666'} />
-              <Text style={[
-                styles.accountTypeText,
-                accountType === 'vpa' && styles.accountTypeTextSelected
-              ]}>VPA</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.accountTypeButton,
-                accountType === 'bank_account' && styles.accountTypeButtonSelected
-              ]}
-              onPress={() => handleAccountTypeChange('bank_account')}
-            >
-              <Icon name="bank" size={p(16)} color={accountType === 'bank_account' ? '#fff' : '#666'} />
-              <Text style={[
-                styles.accountTypeText,
-                accountType === 'bank_account' && styles.accountTypeTextSelected
-              ]}>Bank Account</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Select Existing Account */}
-        {walletData.previousFundAccounts && walletData.previousFundAccounts.length > 0 && (
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Select Existing Account</Text>
-            
-            <TouchableOpacity
-              style={[
-                styles.newAccountButton,
-                useNewAccount && styles.newAccountButtonSelected
-              ]}
-              onPress={handleNewAccountToggle}
-            >
-              <Text style={[
-                styles.newAccountText,
-                useNewAccount && styles.newAccountTextSelected
-              ]}>Use New Account Details</Text>
-            </TouchableOpacity>
-
-            {!useNewAccount && (
-              <View style={styles.existingAccountsContainer}>
-                {walletData.previousFundAccounts.map((account) => (
-                  <TouchableOpacity
-                    key={account.id}
-                    style={[
-                      styles.existingAccountCard,
-                      selectedAccountId === account.id && styles.existingAccountCardSelected
-                    ]}
-                    onPress={() => handleExistingAccountSelect(account)}
-                  >
-                    <Icon
-                      name={account.account_type === 'vpa' ? 'mobile' : 'bank'}
-                      size={p(16)}
-                      color={selectedAccountId === account.id ? '#019a34' : '#666'}
-                    />
-                    <View style={styles.existingAccountDetails}>
-                      <Text style={[
-                        styles.existingAccountType,
-                        selectedAccountId === account.id && styles.existingAccountTypeSelected
-                      ]}>
-                        {account.account_type === 'vpa' ? 'VPA' : 'Bank Account'}
-                      </Text>
-                      <Text style={[
-                        styles.existingAccountInfo,
-                        selectedAccountId === account.id && styles.existingAccountInfoSelected
-                      ]}>
-                        {account.account_type === 'vpa' 
-                          ? account.vpa 
-                          : `${account.account_number} (${account.ifsc})`
-                        }
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Account Details */}
-        <View style={styles.inputGroup}>
-          <Text style={styles.inputLabel}>Account Holder Name *</Text>
-          <TextInput
-            style={styles.textInput}
-            placeholder="Enter account holder name"
-            value={accountHolderName}
-            onChangeText={setAccountHolderName}
-            placeholderTextColor="#999"
-          />
-        </View>
-
-        {accountType === 'vpa' ? (
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>VPA Address *</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="Enter VPA address"
-              value={vpa}
-              onChangeText={setVpa}
-              placeholderTextColor="#999"
-            />
-          </View>
+  const renderAmountCard = () => (
+    <View style={styles.card}>
+      <View style={styles.amountHeader}>
+        <Text style={styles.cardTitle}>Amount</Text>
+        {loading && !available ? (
+          <SkeletonLoader width={p(110)} height={p(14)} borderRadius={p(4)} />
         ) : (
-          <>
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Account Number *</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Enter account number"
-                value={accountNumber}
-                onChangeText={setAccountNumber}
-                keyboardType="numeric"
-                placeholderTextColor="#999"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>IFSC Code *</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Enter IFSC code"
-                value={ifsc}
-                onChangeText={setIfsc}
-                placeholderTextColor="#999"
-                autoCapitalize="characters"
-              />
-            </View>
-          </>
-        )}
-
-        {/* Fee Information */}
-        {withdrawalAmount && parseFloat(withdrawalAmount) > 0 && (
-          <View style={styles.feeContainer}>
-            <Text style={styles.feeTitle}>Fee Breakdown</Text>
-            <View style={styles.feeRow}>
-              <Text style={styles.feeLabel}>Withdrawal Amount:</Text>
-              <Text style={styles.feeValue}>₹{withdrawalAmount}</Text>
-            </View>
-            <View style={styles.feeRow}>
-              <Text style={styles.feeLabel}>Convenience Fee (5%):</Text>
-              <Text style={styles.feeValue}>₹{calculateConvenienceFee(parseFloat(withdrawalAmount))}</Text>
-            </View>
-            <View style={[styles.feeRow, styles.feeTotalRow]}>
-              <Text style={styles.feeTotalLabel}>Final Amount:</Text>
-              <Text style={styles.feeTotalValue}>₹{calculateFinalAmount(parseFloat(withdrawalAmount))}</Text>
-            </View>
-          </View>
-        )}
-
-        {/* Submit Button */}
-        <TouchableOpacity
-          style={[styles.submitButton, submitLoading && styles.submitButtonDisabled]}
-          onPress={handleSubmit}
-          disabled={submitLoading}
-        >
-          <Text style={styles.submitButtonText}>
-            {submitLoading ? 'Submitting...' : 'Submit Withdrawal Request'}
+          <Text style={styles.balanceText}>
+            Available <Text style={styles.balanceStrong}>₹{formatAmount(available)}</Text>
           </Text>
+        )}
+      </View>
+
+      <View style={[styles.amountBox, overBalance && styles.amountBoxError]}>
+        <Text style={styles.rupee}>₹</Text>
+        <TextInput
+          style={styles.amountInput}
+          placeholder="0"
+          value={withdrawalAmount}
+          onChangeText={(text) => setWithdrawalAmount(text.replace(/[^0-9.]/g, ''))}
+          keyboardType="numeric"
+          placeholderTextColor={COLORS.textLight}
+        />
+        <TouchableOpacity
+          style={styles.maxChip}
+          onPress={() => setWithdrawalAmount(String(available))}
+          disabled={!available}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.maxChipText}>Withdraw all</Text>
         </TouchableOpacity>
       </View>
-    );
-  };
+      {overBalance ? (
+        <Text style={styles.errorHint}>Amount is more than your available balance</Text>
+      ) : (
+        <Text style={styles.hint}>A 5% convenience fee is deducted from the amount</Text>
+      )}
+    </View>
+  );
+
+  const renderAccountCard = () => (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Send to</Text>
+
+      <View style={styles.segment}>
+        {[
+          { key: 'vpa', label: 'UPI', icon: 'phone-portrait-outline' },
+          { key: 'bank_account', label: 'Bank account', icon: 'business-outline' },
+        ].map((opt) => {
+          const active = accountType === opt.key;
+          return (
+            <TouchableOpacity
+              key={opt.key}
+              style={[styles.segmentItem, active && styles.segmentItemActive]}
+              onPress={() => handleAccountTypeChange(opt.key)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name={opt.icon} size={p(16)} color={active ? COLORS.green : COLORS.textMuted} />
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{opt.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {savedAccounts.length > 0 && (
+        <View style={styles.savedList}>
+          <Text style={styles.subLabel}>Saved accounts</Text>
+          {savedAccounts.map((account) => {
+            const selected = !useNewAccount && selectedAccountId === account.id;
+            return (
+              <TouchableOpacity
+                key={account.id}
+                style={[styles.optionCard, selected && styles.optionCardActive]}
+                onPress={() => handleExistingAccountSelect(account)}
+                activeOpacity={0.8}
+              >
+                <View style={styles.optionIcon}>
+                  <Ionicons
+                    name={account.account_type === 'vpa' ? 'phone-portrait-outline' : 'business-outline'}
+                    size={p(17)}
+                    color={COLORS.text}
+                  />
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={styles.optionTitle} numberOfLines={1}>
+                    {account.name || (account.account_type === 'vpa' ? 'UPI ID' : 'Bank account')}
+                  </Text>
+                  <Text style={styles.optionSub} numberOfLines={1}>
+                    {account.account_type === 'vpa' ? account.vpa : `${account.account_number} • ${account.ifsc}`}
+                  </Text>
+                </View>
+                <View style={[styles.radio, selected && styles.radioActive]}>
+                  {selected && <View style={styles.radioDot} />}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+
+          <TouchableOpacity
+            style={[styles.optionCard, useNewAccount && styles.optionCardActive]}
+            onPress={chooseNewAccount}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.optionIcon, { backgroundColor: COLORS.greenLight }]}>
+              <Ionicons name="add" size={p(18)} color={COLORS.green} />
+            </View>
+            <Text style={[styles.optionTitle, styles.flex1]}>Add new account</Text>
+            <View style={[styles.radio, useNewAccount && styles.radioActive]}>
+              {useNewAccount && <View style={styles.radioDot} />}
+            </View>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {useNewAccount && (
+        <View style={styles.newAccountFields}>
+          <Field label="Account holder name">
+            <TextInput
+              style={styles.textInput}
+              placeholder="As per bank records"
+              value={accountHolderName}
+              onChangeText={setAccountHolderName}
+              placeholderTextColor={COLORS.textLight}
+            />
+          </Field>
+
+          {accountType === 'vpa' ? (
+            <Field label="UPI ID">
+              <TextInput
+                style={styles.textInput}
+                placeholder="e.g. name@upi"
+                value={vpa}
+                onChangeText={setVpa}
+                autoCapitalize="none"
+                placeholderTextColor={COLORS.textLight}
+              />
+            </Field>
+          ) : (
+            <>
+              <Field label="Account number">
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Enter account number"
+                  value={accountNumber}
+                  onChangeText={setAccountNumber}
+                  keyboardType="numeric"
+                  placeholderTextColor={COLORS.textLight}
+                />
+              </Field>
+              <Field label="IFSC code">
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. SBIN0001234"
+                  value={ifsc}
+                  onChangeText={setIfsc}
+                  autoCapitalize="characters"
+                  placeholderTextColor={COLORS.textLight}
+                />
+              </Field>
+            </>
+          )}
+        </View>
+      )}
+    </View>
+  );
+
+  const renderSummary = () =>
+    amountNum > 0 ? (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Summary</Text>
+        <View style={styles.feeRow}>
+          <Text style={styles.feeLabel}>Withdrawal amount</Text>
+          <Text style={styles.feeValue}>₹{formatAmount(amountNum)}</Text>
+        </View>
+        <View style={styles.feeRow}>
+          <Text style={styles.feeLabel}>Convenience fee (5%)</Text>
+          <Text style={[styles.feeValue, { color: COLORS.red }]}>− ₹{formatAmount(calculateConvenienceFee(amountNum))}</Text>
+        </View>
+        <View style={styles.receiveRow}>
+          <Text style={styles.receiveLabel}>You will receive</Text>
+          <Text style={styles.receiveValue}>₹{formatAmount(calculateFinalAmount(amountNum))}</Text>
+        </View>
+      </View>
+    ) : null;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f8f9fa" />
-      <CommonHeader
-        screenName="Withdrawal Request"
-        onBackPress={() => navigation.goBack()}
-        showBackButton={true}
-      />
-      
-      <KeyboardAvoidingView 
-        style={styles.keyboardAvoidingView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-      >
+    <View style={styles.container}>
+      <CustomerHeader title="Withdraw" onBackPress={() => navigation.goBack()} showBackButton={true} />
+
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl refreshing={loading} onRefresh={handleRefresh} />
-          }
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} colors={[COLORS.green]} />}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {renderWalletSummary()}
-          {renderWithdrawalForm()}
+          {renderAmountCard()}
+          {renderAccountCard()}
+          {renderSummary()}
         </ScrollView>
+
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            style={[styles.submitButton, (submitLoading || overBalance) && styles.submitButtonDisabled]}
+            onPress={handleSubmit}
+            disabled={submitLoading}
+            activeOpacity={0.85}
+          >
+            {submitLoading ? (
+              <ActivityIndicator size="small" color={COLORS.white} />
+            ) : (
+              <Ionicons name="arrow-down-circle-outline" size={p(19)} color={COLORS.white} />
+            )}
+            <Text style={styles.submitButtonText}>
+              {submitLoading
+                ? 'Submitting…'
+                : amountNum > 0
+                  ? `Withdraw ₹${formatAmount(amountNum)}`
+                  : 'Request withdrawal'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
 
       {/* Modals */}
@@ -505,290 +474,197 @@ const WithdrawalFormScreen = ({ navigation }) => {
         visible={showConfirmationModal}
         onClose={() => setShowConfirmationModal(false)}
         onConfirm={handleConfirmSubmit}
-        title="Confirm Withdrawal"
+        title="Confirm withdrawal"
         message={successMessage}
         confirmText="Submit"
         cancelText="Cancel"
-        loading={submitLoading}
+        icon="bank-transfer-out"
       />
 
       <SuccessModal
         visible={showSuccessModal}
         onClose={handleSuccessModalClose}
-        title="Success!"
+        title="Request submitted"
         message={successMessage}
-        buttonText="OK"
+        buttonText="Done"
         onButtonPress={handleSuccessModalClose}
       />
 
       <ErrorModal
         visible={showErrorModal}
         onClose={handleErrorModalClose}
-        title="Error"
+        title="Withdrawal failed"
         message={errorMessage}
         buttonText="OK"
         onButtonPress={handleErrorModalClose}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  keyboardAvoidingView: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(24), gap: p(14) },
+
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
     padding: p(16),
-    paddingBottom: p(100), // Extra padding for keyboard
   },
-  section: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
+  cardTitle: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+
+  // Amount
+  amountHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: p(12) },
+  balanceText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  balanceStrong: { fontFamily: 'Poppins-Bold', color: COLORS.green },
+  amountBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: p(14),
+    backgroundColor: '#FAFAFA',
+    paddingHorizontal: p(14),
+    height: p(64),
+  },
+  amountBoxError: { borderColor: COLORS.red, backgroundColor: '#FFF7F8' },
+  rupee: { fontSize: p(26), fontFamily: 'Poppins-Bold', color: COLORS.text, marginRight: p(6) },
+  amountInput: {
+    flex: 1,
+    fontSize: p(26),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
+    paddingVertical: 0,
+  },
+  maxChip: {
+    backgroundColor: COLORS.greenLight,
+    borderRadius: p(20),
+    paddingHorizontal: p(12),
+    paddingVertical: p(6),
+  },
+  maxChipText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  hint: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(8) },
+  errorHint: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.red, marginTop: p(8) },
+
+  // Account type
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+    padding: p(4),
+    marginTop: p(12),
+  },
+  segmentItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
+    paddingVertical: p(10),
+    borderRadius: p(9),
+  },
+  segmentItemActive: {
+    backgroundColor: COLORS.white,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
-    shadowRadius: 6,
+    shadowRadius: 3,
     elevation: 2,
+  },
+  segmentText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  segmentTextActive: { color: COLORS.green },
+
+  // Saved accounts
+  savedList: { marginTop: p(16), gap: p(8) },
+  subLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  optionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(12),
     borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(16),
-  },
-  requestButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(10),
-    paddingVertical: p(2),
-    borderRadius: p(6),
-    gap: p(6),
-  },
-  requestButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  summaryCards: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: p(8),
-  },
-  summaryCard: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
+    borderColor: COLORS.border,
+    borderRadius: p(12),
     padding: p(12),
-    borderRadius: p(6),
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e9ecef',
   },
-  summaryIcon: {
-    width: p(32),
-    height: p(32),
-    borderRadius: p(16),
-    backgroundColor: '#f0f8f0',
+  optionCardActive: { borderColor: COLORS.green, backgroundColor: '#F7FFF8' },
+  optionIcon: {
+    width: p(36),
+    height: p(36),
+    borderRadius: p(10),
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  optionTitle: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  optionSub: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  radio: {
+    width: p(20),
+    height: p(20),
+    borderRadius: p(10),
+    borderWidth: 2,
+    borderColor: '#CFCFCF',
     alignItems: 'center',
-    marginBottom: p(8),
+    justifyContent: 'center',
   },
-  summaryContent: {
-    alignItems: 'center',
-  },
-  summaryLabel: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    marginBottom: p(4),
-    textAlign: 'center',
-    fontFamily: 'Poppins-Regular',
-  },
-  summaryValue: {
-    fontSize: fontSizes.sm,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-  },
-  inputGroup: {
-    marginBottom: p(16),
-  },
-  inputLabel: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    marginBottom: p(8),
-    fontFamily: 'Poppins-SemiBold',
-  },
+  radioActive: { borderColor: COLORS.green },
+  radioDot: { width: p(10), height: p(10), borderRadius: p(5), backgroundColor: COLORS.green },
+
+  // New account fields
+  newAccountFields: { marginTop: p(16) },
+  inputGroup: { marginBottom: p(14) },
+  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
+  required: { color: COLORS.red },
   textInput: {
+    height: p(48),
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
-    padding: p(12),
-    fontSize: fontSizes.sm,
-    backgroundColor: '#f9f9f9',
-    color: '#1a1a1a',
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    backgroundColor: '#FAFAFA',
+    paddingHorizontal: p(12),
+    fontSize: p(14),
     fontFamily: 'Poppins-Regular',
+    color: COLORS.text,
   },
-  accountTypeContainer: {
-    flexDirection: 'row',
-    gap: p(12),
-  },
-  accountTypeButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: p(12),
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#ddd',
-    backgroundColor: '#fff',
-    gap: p(8),
-  },
-  accountTypeButtonSelected: {
-    backgroundColor: '#019a34',
-    borderColor: '#019a34',
-  },
-  accountTypeText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-SemiBold',
-  },
-  accountTypeTextSelected: {
-    color: '#fff',
-  },
-  newAccountButton: {
-    padding: p(12),
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#ddd',
-    backgroundColor: '#f9f9f9',
-    alignItems: 'center',
-    marginBottom: p(12),
-  },
-  newAccountButtonSelected: {
-    backgroundColor: '#019a34',
-    borderColor: '#019a34',
-  },
-  newAccountText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-SemiBold',
-  },
-  newAccountTextSelected: {
-    color: '#fff',
-  },
-  existingAccountsContainer: {
-    gap: p(8),
-  },
-  existingAccountCard: {
+
+  // Summary
+  feeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: p(10) },
+  feeLabel: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  feeValue: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  receiveRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: p(12),
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#ddd',
-    backgroundColor: '#fff',
-    gap: p(12),
-  },
-  existingAccountCardSelected: {
-    backgroundColor: '#f0f9f0',
-    borderColor: '#019a34',
-  },
-  existingAccountDetails: {
-    flex: 1,
-  },
-  existingAccountType: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    marginBottom: p(2),
-    fontFamily: 'Poppins-SemiBold',
-  },
-  existingAccountTypeSelected: {
-    color: '#019a34',
-  },
-  existingAccountInfo: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
-  existingAccountInfoSelected: {
-    color: '#019a34',
-  },
-  feeContainer: {
-    backgroundColor: '#f8f9fa',
-    padding: p(16),
-    borderRadius: p(8),
-    marginBottom: p(20),
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-  },
-  feeTitle: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    marginBottom: p(12),
-    fontFamily: 'Poppins-Bold',
-  },
-  feeRow: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: p(8),
+    marginTop: p(12),
+    padding: p(12),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
   },
-  feeTotalRow: {
+  receiveLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  receiveValue: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.green },
+
+  // Bottom bar
+  bottomBar: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(10),
+    paddingBottom: p(14),
     borderTopWidth: 1,
-    borderTopColor: '#ddd',
-    paddingTop: p(8),
-    marginTop: p(8),
-  },
-  feeLabel: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
-  feeValue: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-SemiBold',
-  },
-  feeTotalLabel: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-  },
-  feeTotalValue: {
-    fontSize: fontSizes.sm,
-    color: '#019a34',
-    fontFamily: 'Poppins-Bold',
+    borderTopColor: COLORS.border,
   },
   submitButton: {
-    backgroundColor: '#019a34',
-    padding: p(16),
-    borderRadius: p(8),
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    height: p(50),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
   },
-  submitButtonDisabled: {
-    backgroundColor: '#ccc',
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
+  submitButtonDisabled: { backgroundColor: '#8BC49A' },
+  submitButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
 });
 
 export default WithdrawalFormScreen;

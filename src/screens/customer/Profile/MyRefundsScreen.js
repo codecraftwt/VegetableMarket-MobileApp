@@ -3,16 +3,15 @@ import {
   View, 
   Text, 
   StyleSheet, 
-  SafeAreaView, 
-  StatusBar, 
   ScrollView, 
   TouchableOpacity, 
   Alert, 
   RefreshControl 
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchMyRefunds, clearRefundsError } from '../../../redux/slices/ordersSlice';
@@ -147,10 +146,9 @@ const MyRefundsScreen = ({ navigation }) => {
 
   if (refundsLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader 
-          screenName="My Refunds"
+      <View style={styles.container}>
+        <CustomerHeader 
+          title="My Refunds"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
@@ -198,16 +196,14 @@ const MyRefundsScreen = ({ navigation }) => {
             ))}
           </ScrollView>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#019a34" />
-      
-      <CommonHeader 
-        screenName="My Refunds"
+    <View style={styles.container}>
+      <CustomerHeader 
+        title="My Refunds"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
@@ -219,7 +215,7 @@ const MyRefundsScreen = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#019a34']} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} />
         }
       >
         {refunds.length > 0 ? (
@@ -251,18 +247,18 @@ const MyRefundsScreen = ({ navigation }) => {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
     paddingBottom: p(16),
@@ -270,34 +266,29 @@ const styles = StyleSheet.create({
 
   // Header Section
   headerSection: {
-    marginTop: p(16),
+    marginTop: p(14),
     marginBottom: p(12),
   },
   sectionTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(18),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
+    marginBottom: p(2),
   },
   sectionSubtitle: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   
   // Refund Card
   refundCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   
   // Refund Header
@@ -305,23 +296,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: p(12),
-    paddingBottom: p(12),
+    marginBottom: p(10),
+    paddingBottom: p(10),
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.border,
   },
   refundInfo: {
     flex: 1,
   },
   refundId: {
     fontSize: fontSizes.base,
-    color: '#1a1a1a',
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
+    marginBottom: p(2),
   },
   orderId: {
     fontSize: fontSizes.xs,
-    color: '#666',
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
   refundAmount: {
@@ -329,7 +320,7 @@ const styles = StyleSheet.create({
   },
   amountText: {
     fontSize: fontSizes.lg,
-    color: '#019a34',
+    color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
 
@@ -417,18 +408,13 @@ const styles = StyleSheet.create({
     marginBottom: p(24),
   },
   shopNowButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingHorizontal: p(24),
     paddingVertical: p(12),
-    borderRadius: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    borderRadius: p(10),
   },
   shopNowText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: fontSizes.sm,
     fontFamily: 'Poppins-Bold',
   },
@@ -449,17 +435,12 @@ const styles = StyleSheet.create({
     marginBottom: p(4),
   },
   skeletonRefundCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    padding: p(14),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
+    borderColor: COLORS.border,
   },
   skeletonRefundHeader: {
     flexDirection: 'row',

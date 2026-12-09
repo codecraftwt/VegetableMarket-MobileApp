@@ -1,108 +1,72 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions } from 'react-native';
-import { p } from '../utils/Responsive';
-import { fontSizes } from '../utils/fonts';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Pressable } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { p } from '../utils/Responsive';
+import { COLORS } from '../utils/theme';
 
-const { width } = Dimensions.get('window');
+const DEFAULT_MESSAGE = 'Something went wrong. Please try again.';
+
+// Error payloads can be strings or objects; always render a string
+const getSafeMessage = (message) => {
+  if (!message) return DEFAULT_MESSAGE;
+  if (typeof message === 'string') return message;
+  if (typeof message === 'object') {
+    if (typeof message.message === 'string') return message.message;
+    if (typeof message.error === 'string') return message.error;
+    return DEFAULT_MESSAGE;
+  }
+  return String(message);
+};
 
 const ErrorModal = ({
   visible,
   onClose,
-  title = 'Error!',
-  message = 'Something went wrong. Please try again.',
+  title = 'Something went wrong',
+  message = DEFAULT_MESSAGE,
   buttonText = 'OK',
   onButtonPress,
   showRetry = false,
-  onRetry
+  onRetry,
 }) => {
-
-  //  Safely extract message as string to prevent React rendering errors
-  const getSafeMessage = () => {
-    if (!message) {
-      return 'Something went wrong. Please try again.';
-    }
-    if (typeof message === 'string') {
-      return message;
-    }
-    if (typeof message === 'object') {
-      if (message.message && typeof message.message === 'string') {
-        return message.message;
-      }
-      if (message.error && typeof message.error === 'string') {
-        return message.error;
-      }
-      return 'Something went wrong. Please try again.';
-    }
-    return String(message);
-  };
-  const safeMessage = getSafeMessage();
+  const close = () => onClose && onClose();
 
   const handleButtonPress = () => {
     if (onButtonPress) {
       onButtonPress();
     } else {
-      onClose();
+      close();
     }
   };
 
   const handleRetry = () => {
-    if (onRetry) {
-      onRetry();
-    }
-    onClose();
+    onRetry && onRetry();
+    close();
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent={true}
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <TouchableOpacity
-          style={styles.modalContainer}
-          activeOpacity={1}
-          onPress={() => { }}
-        >
-          {/* Error Icon */}
-          <View style={styles.iconContainer}>
-            <Icon name="alert-circle" size={p(50)} color="#F44336" />
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+      <Pressable style={styles.overlay} onPress={close}>
+        <Pressable style={styles.card} onPress={() => {}}>
+          <View style={styles.iconCircle}>
+            <Icon name="exclamation" size={p(28)} color={COLORS.white} />
           </View>
 
-          {/* Title */}
           <Text style={styles.title}>{title}</Text>
+          <Text style={styles.message}>{getSafeMessage(message)}</Text>
 
-          {/* Message */}
-          <Text style={styles.message}>{safeMessage}</Text>
-
-          {/* Buttons Container */}
-          <View style={styles.buttonsContainer}>
+          <View style={styles.buttons}>
             {showRetry && (
-              <TouchableOpacity
-                style={[styles.button, styles.retryButton]}
-                onPress={handleRetry}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.retryButtonText}>Retry</Text>
+              <TouchableOpacity style={[styles.button, styles.secondaryButton]} onPress={handleRetry} activeOpacity={0.8}>
+                <Icon name="refresh" size={p(16)} color={COLORS.text} />
+                <Text style={styles.secondaryText}>Retry</Text>
               </TouchableOpacity>
             )}
-
-            <TouchableOpacity
-              style={[styles.button, styles.primaryButton]}
-              onPress={handleButtonPress}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.buttonText}>{buttonText}</Text>
+            <TouchableOpacity style={[styles.button, styles.primaryButton]} onPress={handleButtonPress} activeOpacity={0.85}>
+              <Text style={styles.primaryText} numberOfLines={1}>{buttonText}</Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 };
@@ -110,80 +74,66 @@ const ErrorModal = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(28),
   },
-  modalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+  card: {
+    width: '100%',
+    maxWidth: p(340),
+    backgroundColor: COLORS.white,
+    borderRadius: p(20),
+    paddingHorizontal: p(20),
+    paddingTop: p(24),
+    paddingBottom: p(18),
     alignItems: 'center',
-    width: width * 0.85,
-    maxWidth: p(320),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
   },
-  iconContainer: {
-    marginBottom: p(12),
+  iconCircle: {
+    width: p(56),
+    height: p(56),
+    borderRadius: p(28),
+    backgroundColor: COLORS.red,
+    borderWidth: p(6),
+    borderColor: '#FDECEE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: p(14),
   },
   title: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(18),
     fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
     textAlign: 'center',
-    marginBottom: p(8),
   },
   message: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(13),
+    lineHeight: p(20),
     fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: p(18),
-    marginBottom: p(20),
-    paddingHorizontal: p(8),
+    marginTop: p(6),
   },
-  buttonsContainer: {
+  buttons: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: p(12),
+    gap: p(10),
     width: '100%',
-    flexWrap: 'wrap',
+    marginTop: p(22),
   },
   button: {
-    paddingVertical: p(10),
-    paddingHorizontal: p(16),
-    borderRadius: p(8),
-    minWidth: p(80),
-    alignItems: 'center',
     flex: 1,
-    maxWidth: p(100),
+    flexDirection: 'row',
+    gap: p(6),
+    height: p(46),
+    borderRadius: p(12),
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: p(8),
   },
-  primaryButton: {
-    backgroundColor: '#F44336',
-  },
-  retryButton: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#F44336',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
-  retryButtonText: {
-    color: '#F44336',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
+  primaryButton: { backgroundColor: COLORS.text },
+  secondaryButton: { backgroundColor: COLORS.bg },
+  primaryText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  secondaryText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
 });
 
 export default ErrorModal;

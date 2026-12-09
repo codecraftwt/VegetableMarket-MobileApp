@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import ProductCard from '../../../components/ProductCard';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
@@ -189,7 +190,9 @@ const WishlistScreen = ({ navigation }) => {
 
   const EmptyState = useMemo(() => (
     <View style={styles.emptyContainer}>
-      <Icon name="heart" size={60} color="#ccc" />
+      <View style={styles.emptyIconCircle}>
+        <Icon name="heart" size={p(36)} color={COLORS.green} />
+      </View>
       <Text style={styles.emptyTitle}>Your Wishlist is Empty</Text>
       <Text style={styles.emptySubtitle}>
         Start adding items to your wishlist by tapping the heart icon on any product.
@@ -198,18 +201,16 @@ const WishlistScreen = ({ navigation }) => {
         style={styles.browseButton}
         onPress={() => navigation.navigate('App', { screen: 'HomeTab' })}
       >
-        <Icon name="search" size={16} color="#fff" />
+        <Icon name="search" size={p(15)} color={COLORS.white} />
         <Text style={styles.browseButtonText}>Browse Products</Text>
       </TouchableOpacity>
     </View>
   ), [navigation]);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      
-      <CommonHeader 
-        screenName="My Wishlist"
+    <View style={styles.container}>
+      <CustomerHeader 
+        title="My Wishlist"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
@@ -217,12 +218,12 @@ const WishlistScreen = ({ navigation }) => {
       
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#019a34" />
+          <ActivityIndicator size="large" color={COLORS.green} />
           <Text style={styles.loadingText}>Loading wishlist...</Text>
         </View>
       ) : error ? (
         <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={50} color="#dc3545" />
+          <Icon name="exclamation-triangle" size={p(44)} color={COLORS.red} />
           <Text style={styles.errorText}>Failed to load wishlist</Text>
           <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchWishlist())}>
             <Text style={styles.retryButtonText}>Retry</Text>
@@ -336,18 +337,18 @@ const WishlistScreen = ({ navigation }) => {
         onCancel={handleCancelRemove}
         type="warning"
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(16),
+    paddingHorizontal: p(14),
   },
   scrollContent: {
     flexGrow: 1,
@@ -363,8 +364,8 @@ const styles = StyleSheet.create({
   },
   productCardContainer: {
     position: 'relative',
-    width: '48%',
-    marginBottom: p(16),
+    width: p(162),
+    marginBottom: p(8),
   },
   removeButton: {
     position: 'absolute',
@@ -394,33 +395,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: p(32),
   },
+  emptyIconCircle: {
+    width: p(88),
+    height: p(88),
+    borderRadius: p(44),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
+    fontSize: p(18),
+    color: COLORS.text,
     fontFamily: 'Poppins-Bold',
     marginTop: p(16),
-    marginBottom: p(8),
+    marginBottom: p(4),
   },
   emptySubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     textAlign: 'center',
-    lineHeight: p(20),
-    marginBottom: p(24),
+    lineHeight: p(18),
+    marginBottom: p(20),
   },
   browseButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#019a34',
-    paddingVertical: p(12),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(11),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
+    borderRadius: p(10),
     gap: p(8),
   },
   browseButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
+    color: COLORS.white,
+    fontSize: p(13),
     fontFamily: 'Poppins-Bold',
   },
 
@@ -429,38 +438,38 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
   },
   loadingText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
+    marginTop: p(14),
+    fontSize: p(13),
+    color: COLORS.text,
     fontFamily: 'Poppins-SemiBold',
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
     padding: p(16),
   },
   errorText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: '#dc3545',
+    marginTop: p(14),
+    fontSize: p(13),
+    color: COLORS.red,
     fontFamily: 'Poppins-SemiBold',
     textAlign: 'center',
   },
   retryButton: {
     marginTop: p(16),
-    backgroundColor: '#019a34',
-    paddingVertical: p(8),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(10),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
+    borderRadius: p(10),
   },
   retryButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
+    color: COLORS.white,
+    fontSize: p(13),
     fontFamily: 'Poppins-Bold',
   },
 });

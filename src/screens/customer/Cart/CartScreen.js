@@ -3,14 +3,14 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
 } from 'react-native';
 import SkeletonLoader from '../../../components/SkeletonLoader';
-import CommonHeader from '../../../components/CommonHeader';
+import BlinkitHeader from '../../../components/BlinkitHeader';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { COLORS } from '../../../utils/theme';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
 import { fontSizes } from '../../../utils/fonts';
@@ -301,7 +301,7 @@ const CartScreen = ({ navigation }) => {
               onPress={() => handleQuantityChange(item.id, 1)}
               disabled={(item.quantity_kg || item.quantity || 0) >= 99}
             >
-              <Icon name="plus" size={16} color={(item.quantity_kg || item.quantity || 0) >= 99 ? "#ccc" : "#019a34"} />
+              <Icon name="plus" size={16} color={(item.quantity_kg || item.quantity || 0) >= 99 ? "#ccc" : "#0C831F"} />
             </TouchableOpacity>
           </View>
 
@@ -324,14 +324,13 @@ const CartScreen = ({ navigation }) => {
   // Empty Cart View
   const EmptyCart = () => (
     <View style={styles.emptyCartContainer}>
-      <Icon name="shopping-cart" size={80} color="#ccc" />
-      <Text style={styles.emptyCartTitle}>Your Cart is Empty</Text>
-      <Text style={styles.emptyCartSubtitle}>
-        Add some items to your cart to get started
-      </Text>
-
-      <TouchableOpacity style={styles.shopNowButton} onPress={() => navigation.navigate('App', { screen: 'BucketTab' })}>
-        <Text style={styles.shopNowText}>Start Shopping</Text>
+      <View style={styles.emptyIconCircle}>
+        <Ionicons name="bag-handle-outline" size={p(40)} color={COLORS.green} />
+      </View>
+      <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
+      <Text style={styles.emptyCartSubtitle}>Add items to get started</Text>
+      <TouchableOpacity style={styles.shopNowButton} onPress={() => navigation.navigate('App', { screen: 'HomeTab' })}>
+        <Text style={styles.shopNowText}>Start shopping</Text>
       </TouchableOpacity>
     </View>
   );
@@ -388,16 +387,9 @@ const CartScreen = ({ navigation }) => {
   // Show loading state while initializing or if still loading
   if (loading || !isInitialized) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-        <CommonHeader
-          screenName="Cart"
-          showBackButton={false}
-          onBackPress={handleBackPress}
-          showNotification={true}
-          onNotificationPress={handleNotificationPress}
-          navigation={navigation}
-        />
+      <View style={styles.container}>
+      <BlinkitHeader navigation={navigation} />
+      <Text style={styles.pageTitle}>My cart</Text>
         <View style={styles.content}>
           {/* Skeleton loader for cart items */}
           <View style={styles.cartItemsSection}>
@@ -435,22 +427,14 @@ const CartScreen = ({ navigation }) => {
             ))}
           </View>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-
-      <CommonHeader
-        screenName="Cart"
-        showBackButton={true}
-        onBackPress={handleBackPress}
-        showNotification={true}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
+    <View style={styles.container}>
+      <BlinkitHeader navigation={navigation} />
+      <Text style={styles.pageTitle}>My cart</Text>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {localCartItems.length === 0 ? <EmptyCart /> : <CartWithItems />}
@@ -503,14 +487,22 @@ const CartScreen = ({ navigation }) => {
         onCancel={handleConfirmationModalClose}
         confirmButtonStyle="destructive"
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.white,
+  },
+  pageTitle: {
+    fontSize: p(22),
+    color: COLORS.text,
+    fontFamily: 'Poppins-Bold',
+    paddingHorizontal: p(14),
+    paddingTop: p(16),
+    paddingBottom: p(4),
   },
   content: {
     flex: 1,
@@ -521,37 +513,39 @@ const styles = StyleSheet.create({
   emptyCartContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(48),
+    paddingVertical: p(64),
+  },
+  emptyIconCircle: {
+    width: p(88),
+    height: p(88),
+    borderRadius: p(44),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyCartTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
-    marginTop: p(16),
-    marginBottom: p(8),
+    fontSize: p(18),
+    color: COLORS.text,
+    marginTop: p(18),
     fontFamily: 'Poppins-Bold',
   },
   emptyCartSubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     textAlign: 'center',
-    marginBottom: p(24),
-    lineHeight: 18,
+    marginTop: p(2),
+    marginBottom: p(20),
     fontFamily: 'Poppins-Regular',
   },
   shopNowButton: {
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(24),
-    paddingVertical: p(12),
+    backgroundColor: COLORS.green,
+    paddingHorizontal: p(28),
+    paddingVertical: p(11),
     borderRadius: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
   },
   shopNowText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
+    color: COLORS.white,
+    fontSize: p(13),
     fontFamily: 'Poppins-Bold',
   },
 
@@ -613,7 +607,7 @@ const styles = StyleSheet.create({
   },
   itemPrice: {
     fontSize: fontSizes.sm,
-    color: '#019a34',
+    color: '#0C831F',
     fontFamily: 'Poppins-Bold',
   },
   itemRight: {
@@ -679,7 +673,7 @@ const styles = StyleSheet.create({
     borderColor: '#e9ecef',
   },
   applyButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: '#0C831F',
     paddingHorizontal: p(20),
     paddingVertical: p(12),
     borderRadius: p(8),
@@ -738,7 +732,7 @@ const styles = StyleSheet.create({
   },
   finalTotalValue: {
     fontSize: fontSizes.base,
-    color: '#019a34',
+    color: '#0C831F',
     fontFamily: 'Poppins-Bold',
   },
 
@@ -764,11 +758,11 @@ const styles = StyleSheet.create({
   },
   totalPrice: {
     fontSize: fontSizes.base,
-    color: '#019a34',
+    color: '#0C831F',
     fontFamily: 'Poppins-Bold',
   },
   checkoutButton: {
-    backgroundColor: '#019a34',
+    backgroundColor: '#0C831F',
     paddingHorizontal: p(24),
     paddingVertical: p(8),
     borderRadius: p(8),

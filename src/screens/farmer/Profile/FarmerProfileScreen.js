@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
@@ -12,13 +10,14 @@ import {
   Alert
 } from 'react-native';
 import { SkeletonLoader } from '../../../components';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout } from '../../../redux/slices/authSlice';
+import { logout, ROLES } from '../../../redux/slices/authSlice';
 import { fetchProfile, updateProfile, deleteProfile } from '../../../redux/slices/profileSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
@@ -318,6 +317,9 @@ const FarmerProfileScreen = ({ navigation }) => {
     }
   };
 
+  // Role name from the account (role_id), e.g. "Farmer"
+  const roleName = Object.values(ROLES).find(role => role.id === user?.role_id)?.name;
+
   const ProfileHeader = () => (
     <View style={styles.profileHeader}>
       <View style={styles.avatarContainer}>
@@ -344,142 +346,99 @@ const FarmerProfileScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
       <Text style={styles.userName}>{user?.name || 'Farmer'}</Text>
+      {roleName ? <Text style={styles.roleText}>{roleName}</Text> : null}
       <Text style={styles.userEmail}>{user?.email || 'Loading...'}</Text>
     </View>
   );
 
+  const MenuRow = ({ icon, title, subtitle, onPress, danger, last, right, disabled }) => (
+    <TouchableOpacity
+      style={[styles.menuRow, !last && styles.menuRowBorder]}
+      onPress={onPress}
+      activeOpacity={0.7}
+      disabled={disabled || !onPress}
+    >
+      <View style={[styles.menuIcon, danger && styles.menuIconDanger]}>
+        <Icon name={icon} size={p(16)} color={danger ? COLORS.red : COLORS.green} />
+      </View>
+      <View style={styles.menuContent}>
+        <Text style={[styles.menuTitle, danger && styles.menuTitleDanger]}>{title}</Text>
+        {subtitle ? <Text style={styles.menuSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+      {right || <Icon name="chevron-right" size={p(13)} color={COLORS.textLight} />}
+    </TouchableOpacity>
+  );
+
   const QuickActionsSection = () => (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
+    <>
+      <View style={styles.menuCard}>
+        <MenuRow
+          icon="user"
+          title="Manage profile"
+          subtitle="Edit personal information & address"
+          onPress={() => navigation.navigate('ProfileEdit')}
+        />
+        <MenuRow
+          icon="leaf"
+          title="My farms"
+          subtitle="Manage your farm locations"
+          onPress={() => navigation.navigate('MyFarms')}
+          last
+        />
+      </View>
 
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ProfileEdit')}>
-        <View style={styles.actionIcon}>
-          <Icon name="user" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Manage Profile</Text>
-          <Text style={styles.actionSubtitle}>
-            Edit personal information & address
+      <View style={styles.menuCard}>
+        <MenuRow
+          icon="life-ring"
+          title="Help & support"
+          subtitle="FAQs and customer care"
+          onPress={handleHelpCenterPress}
+        />
+        <MenuRow
+          icon="lock"
+          title="Change password"
+          subtitle="Update your account password"
+          onPress={() => navigation.navigate('ChangePassword')}
+          last
+        />
+      </View>
+
+      <View style={styles.menuCard}>
+        <TouchableOpacity
+          style={[styles.centerRow, styles.menuRowBorder]}
+          onPress={handleLogout}
+          activeOpacity={0.7}
+        >
+          <Icon name="sign-out" size={p(16)} color={COLORS.red} />
+          <Text style={styles.centerRowText}>Log out</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.centerRow}
+          onPress={handleDeleteAccount}
+          disabled={deleteProfileLoading}
+          activeOpacity={0.7}
+        >
+          {deleteProfileLoading ? (
+            <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
+          ) : (
+            <Icon name="trash" size={p(16)} color={COLORS.red} />
+          )}
+          <Text style={styles.centerRowText}>
+            {deleteProfileLoading ? 'Deleting account…' : 'Delete account'}
           </Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </View>
 
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ChangePassword')}>
-        <View style={styles.actionIcon}>
-          <Icon name="lock" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Change Password</Text>
-          <Text style={styles.actionSubtitle}>
-            Update your account password
-          </Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('MyFarms')}>
-        <View style={styles.actionIcon}>
-          <Icon name="leaf" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>My Farms</Text>
-          <Text style={styles.actionSubtitle}>Manage your farm locations</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('SalesReport')}>
-        <View style={styles.actionIcon}>
-          <Icon name="bar-chart" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Sales Report</Text>
-          <Text style={styles.actionSubtitle}>View your sales analytics</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('WithdrawalRequest')}>
-        <View style={styles.actionIcon}>
-          <Icon name="money" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Request Withdrawal</Text>
-          <Text style={styles.actionSubtitle}>Withdraw your earnings</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('AdvertisementManagement')}>
-        <View style={styles.actionIcon}>
-          <Icon name="bullhorn" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Advertisement Management</Text>
-          <Text style={styles.actionSubtitle}>Manage your product advertisements</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.actionItem}
-        onPress={handleHelpCenterPress}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="life-ring" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Help Center</Text>
-          <Text style={styles.actionSubtitle}>Get support and help</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      {/* temporary delete account */}
-      <TouchableOpacity
-        style={[styles.actionItem, deleteProfileLoading && styles.actionItemDisabled]}
-        onPress={handleDeleteAccount}
-        disabled={deleteProfileLoading}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="trash" size={20} color="#dc3545" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={[styles.actionTitle, styles.logoutTitle]}>
-            {deleteProfileLoading ? 'Deleting Account...' : 'Delete Account'}
-          </Text>
-          <Text style={[styles.actionSubtitle]}>
-            Delete your account
-          </Text>
-        </View>
-        {deleteProfileLoading ? (
-          <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-        ) : (
-          <Icon name="chevron-right" size={16} color="#999" />
-        )}
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={handleLogout}>
-        <View style={[styles.actionIcon, styles.logoutIcon]}>
-          <Icon name="sign-out" size={20} color="#dc3545" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={[styles.actionTitle, styles.logoutTitle]}>Logout</Text>
-          <Text style={styles.actionSubtitle}>Sign out of your account</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-    </View>
+      <Text style={styles.footerNote}>Kisan Cart • Made for fresh living</Text>
+    </>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Profile"
-        showNotification={true}
-        onNotificationPress={handleNotificationPress}
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Profile"
+        showBackButton={false}
+        showNotification={false}
         navigation={navigation}
       />
 
@@ -558,45 +517,36 @@ const FarmerProfileScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showLogoutModal}
         onClose={() => setShowLogoutModal(false)}
-        title="Confirm Logout"
-        message="Are you sure you want to logout?"
-        confirmText="Logout"
+        title="Log out?"
+        message="You will need to sign in again to continue."
+        confirmText="Log out"
         cancelText="Cancel"
         onConfirm={handleConfirmLogout}
         onCancel={() => setShowLogoutModal(false)}
-        type="warning"
+        type="danger"
+        icon="logout"
       />
 
       <ConfirmationModal
         visible={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
-        title="Delete Account"
-        message="Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently lost."
-        confirmText={deleteProfileLoading ? "Deleting..." : "Delete Account"}
+        title="Delete account?"
+        message="Your account and data will be permanently removed. This cannot be undone."
+        confirmText={deleteProfileLoading ? "Deleting…" : "Delete"}
         cancelText="Cancel"
         onConfirm={handleConfirmDelete}
         onCancel={() => setShowDeleteModal(false)}
         type="danger"
         confirmDisabled={deleteProfileLoading}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: p(12),
-  },
-
-  // Profile Header
   profileHeader: {
     alignItems: 'center',
-    paddingVertical: p(20),
+    paddingVertical: p(24),
   },
   avatarContainer: {
     alignItems: 'center',
@@ -606,7 +556,7 @@ const styles = StyleSheet.create({
     width: p(80),
     height: p(80),
     borderRadius: p(40),
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: '#019a34',
     backgroundColor: '#f0f8f0',
     justifyContent: 'center',
@@ -637,77 +587,72 @@ const styles = StyleSheet.create({
   },
   userName: {
     fontSize: fontSizes.lg,
-    color: '#333',
+    color: '#1a1a1a',
     marginBottom: p(4),
-    fontFamily: 'Montserrat-Bold',
+    fontFamily: 'Poppins-Bold',
   },
   userEmail: {
     fontSize: fontSizes.sm,
     color: '#666',
     fontFamily: 'Poppins-Regular',
   },
-
-  // Sections
-  section: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    color: '#333',
-    marginBottom: p(16),
-    fontFamily: 'Montserrat-Bold',
-  },
-
-  // Action Items
-  actionItem: {
+  menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: p(12),
     paddingVertical: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
   },
-  actionIcon: {
+  menuRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+  menuIcon: {
     width: p(36),
     height: p(36),
     borderRadius: p(18),
-    backgroundColor: '#f0f8f0',
-    justifyContent: 'center',
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
+    justifyContent: 'center',
     marginRight: p(12),
   },
-  actionContent: {
-    flex: 1,
+  menuIconDanger: { backgroundColor: '#FDECEE' },
+  menuContent: { flex: 1 },
+  menuTitle: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  menuTitleDanger: { color: COLORS.red },
+  // Centered Log out / Delete account rows
+  centerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    paddingVertical: p(15),
   },
-  actionTitle: {
-    fontSize: fontSizes.sm,
-    color: '#333',
-    marginBottom: p(1),
-    fontFamily: 'Poppins-SemiBold',
+  centerRowText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.red },
+  menuSubtitle: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  menuCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: p(14),
+    overflow: 'hidden',
   },
-  actionSubtitle: {
-    fontSize: fontSizes.xs,
-    color: '#666',
+  footerNote: {
+    textAlign: 'center',
+    fontSize: p(11),
+    color: COLORS.textLight,
     fontFamily: 'Poppins-Regular',
+    marginTop: p(6),
+    marginBottom: p(28),
   },
-  logoutIcon: {
-    backgroundColor: '#ffebee', // A light red background for destructive actions
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
   },
-  logoutTitle: {
-    color: '#dc3545', // Red color for destructive action
+  content: {
+    flex: 1,
+    paddingHorizontal: p(14),
   },
-
-  // Skeleton Loader Styles
   skeletonProfileHeader: {
     alignItems: 'center',
-    paddingVertical: p(20),
+    paddingVertical: p(24),
   },
   skeletonAvatarContainer: {
     alignItems: 'center',
@@ -735,8 +680,10 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
-    shadowRadius: 3,
+    shadowRadius: 6,
     elevation: 2,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
   },
   skeletonSectionTitle: {
     marginBottom: p(16),
@@ -753,36 +700,48 @@ const styles = StyleSheet.create({
     marginLeft: p(12),
   },
   skeletonActionTitle: {
-    marginBottom: p(1),
+    marginBottom: p(2),
   },
   skeletonActionSubtitle: {
-    marginTop: p(1),
+    marginTop: p(2),
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#f6fbf7',
-    padding: p(20),
+    padding: p(16),
   },
   errorText: {
-    marginTop: p(10),
-    fontSize: fontSizes.base,
+    marginTop: p(8),
+    fontSize: fontSizes.sm,
     color: '#dc3545',
     fontFamily: 'Poppins-Regular',
     textAlign: 'center',
   },
   retryButton: {
-    marginTop: p(20),
+    marginTop: p(16),
     backgroundColor: '#019a34',
-    paddingVertical: p(10),
-    paddingHorizontal: p(20),
+    paddingVertical: p(8),
+    paddingHorizontal: p(16),
     borderRadius: p(8),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 2,
   },
   retryButtonText: {
     color: '#fff',
-    fontSize: fontSizes.base,
+    fontSize: fontSizes.sm,
     fontFamily: 'Poppins-SemiBold',
+  },
+  roleText: {
+    fontSize: p(13),
+    fontFamily: 'Poppins-SemiBold',
+    color: COLORS.green,
+    textAlign: 'center',
+    marginTop: p(2),
   },
 });
 

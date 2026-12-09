@@ -4,10 +4,13 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchCart, loadGuestCart } from '../redux/slices/cartSlice';
 import { fetchWishlist, loadGuestWishlist } from '../redux/slices/wishlistSlice';
+import { fetchProfile } from '../redux/slices/profileSlice';
 import ProfileScreen from '../screens/customer/Profile/ProfileScreen';
 import DashboardScreen from '../screens/customer/Dashboard/DashboardScreen';
 import CartScreen from '../screens/customer/Cart/CartScreen';
 import BucketScreen from '../screens/customer/Bucket/BucketScreen';
+import CategoriesScreen from '../screens/customer/Category/CategoriesScreen';
+import { COLORS } from '../utils/theme';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../utils/Responsive';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -49,6 +52,7 @@ const BottomTabNavigator = () => {
       // If logged in, fetch from server
       dispatch(fetchCart());
       dispatch(fetchWishlist());
+      dispatch(fetchProfile()); // address + avatar for the header
     } else {
       // If not logged in, load from AsyncStorage (guest mode)
       dispatch(loadGuestCart());
@@ -67,22 +71,22 @@ const BottomTabNavigator = () => {
           let iconName;
           if (route.name === 'HomeTab') {
             iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'BucketTab') {
-            iconName = focused ? 'basket' : 'basket-outline';
+          } else if (route.name === 'CategoriesTab') {
+            iconName = focused ? 'grid' : 'grid-outline';
           } else if (route.name === 'ProfileTab') {
             iconName = focused ? 'person' : 'person-outline';
           }
           
           return <Icon name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: '#019a34',
-        tabBarInactiveTintColor: '#999',
+        tabBarActiveTintColor: COLORS.green,
+        tabBarInactiveTintColor: '#6F6F6F',
         tabBarStyle: {
           backgroundColor: '#fff',
           borderTopWidth: 1,
-          borderTopColor: '#e9ecef',
-          paddingVertical: 4,
-          paddingHorizontal: 20,
+          borderTopColor: COLORS.border,
+          paddingTop: 4,
+          paddingHorizontal: 8,
           // height: 75,
            height: 55 + insets.bottom,
         },
@@ -101,11 +105,21 @@ const BottomTabNavigator = () => {
           tabBarLabel: 'Home',
         }}
       />
-      <Tab.Screen 
-        name="BucketTab" 
+      <Tab.Screen
+        name="CategoriesTab"
+        component={CategoriesScreen}
+        options={{
+          tabBarLabel: 'Categories',
+        }}
+      />
+      {/* All-products / search results: reachable via navigate, hidden from the tab bar */}
+      <Tab.Screen
+        name="BucketTab"
         component={BucketScreen}
         options={{
-          tabBarLabel: 'Bucket',
+          tabBarLabel: 'Products',
+          tabBarButton: () => null,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
       <Tab.Screen 
@@ -119,7 +133,7 @@ const BottomTabNavigator = () => {
         name="ProfileTab" 
         component={ProfileScreen}
         options={{
-          tabBarLabel: 'Profile',
+          tabBarLabel: 'Account',
         }}
       />
     </Tab.Navigator>
@@ -134,7 +148,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -2,
     right: -2,
-    backgroundColor: '#dc3545',
+    backgroundColor: COLORS.red,
     borderRadius: p(7),
     minWidth: p(14),
     height: p(14),
