@@ -3,18 +3,18 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Linking,
+  ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { 
   fetchDeliveryDetails,
@@ -116,15 +116,15 @@ const DeliveryDetailsScreen = ({ navigation, route }) => {
   const getStatusColor = (status) => {
     switch (status) {
       case 'ready_for_delivery':
-        return '#ffc107';
+        return '#D9822B';
       case 'in_progress':
-        return '#019a34';
+        return COLORS.green;
       case 'delivered':
-        return '#28a745';
+        return COLORS.green;
       case 'cancelled':
-        return '#dc3545';
+        return COLORS.red;
       default:
-        return '#6c757d';
+        return COLORS.textMuted;
     }
   };
 
@@ -143,32 +143,53 @@ const DeliveryDetailsScreen = ({ navigation, route }) => {
     }
   };
 
+  const prettyText = (value = '') =>
+    String(value || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+  const softBg = (color) =>
+    ({ '#D9822B': '#FFF6E5', [COLORS.green]: COLORS.greenLight, [COLORS.red]: '#FDECEE' }[color] || COLORS.bg);
+
+  const CardTitle = ({ icon, title, right }) => (
+    <View style={styles.cardTitleRow}>
+      <View style={styles.cardIcon}>
+        <Icon name={icon} size={p(16)} color={COLORS.green} />
+      </View>
+      <Text style={styles.cardTitle}>{title}</Text>
+      {right}
+    </View>
+  );
+
+  const ItemStatus = ({ status }) => {
+    const ok = status === 'accepted';
+    return (
+      <View style={[styles.itemStatus, { backgroundColor: ok ? COLORS.greenLight : '#FDECEE' }]}>
+        <Text style={[styles.itemStatusText, { color: ok ? COLORS.green : COLORS.red }]}>{prettyText(status)}</Text>
+      </View>
+    );
+  };
+
   const renderCustomerInfo = () => {
     if (!deliveryDetails?.order?.customer) return null;
-    
     const { customer } = deliveryDetails.order;
-    
+
     return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Customer Information</Text>
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Icon name="user" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Name:</Text>
-            <Text style={styles.infoValue}>{customer.name}</Text>
+      <View style={styles.card}>
+        <CardTitle icon="person-outline" title="Customer" />
+        <View style={styles.personRow}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(customer.name || '?').charAt(0).toUpperCase()}</Text>
           </View>
-          <View style={styles.infoRow}>
-            <Icon name="phone" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Phone:</Text>
-            <TouchableOpacity onPress={() => handleCallCustomer(customer.phone)}>
-              <Text style={[styles.infoValue, styles.phoneNumber]}>{customer.phone}</Text>
-            </TouchableOpacity>
+          <View style={styles.flex1}>
+            <Text style={styles.personName} numberOfLines={1}>{customer.name}</Text>
+            <View style={styles.metaRow}>
+              <Icon name="mail-outline" size={p(12)} color={COLORS.textMuted} />
+              <Text style={styles.metaText} numberOfLines={1}>{customer.email}</Text>
+            </View>
           </View>
-          <View style={styles.infoRow}>
-            <Icon name="envelope" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Email:</Text>
-            <Text style={styles.infoValue}>{customer.email}</Text>
-          </View>
+          <TouchableOpacity style={styles.callButton} onPress={() => handleCallCustomer(customer.phone)} activeOpacity={0.8}>
+            <Icon name="call-outline" size={p(15)} color={COLORS.green} />
+            <Text style={styles.callButtonText}>{customer.phone}</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -176,15 +197,12 @@ const DeliveryDetailsScreen = ({ navigation, route }) => {
 
   const renderDeliveryAddress = () => {
     if (!deliveryDetails?.customerAddress) return null;
-    
+
     return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Delivery Address</Text>
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Icon name="map-marker" size={p(16)} color="#019a34" />
-            <Text style={styles.infoValue}>{deliveryDetails.customerAddress}</Text>
-          </View>
+      <View style={styles.card}>
+        <CardTitle icon="location-outline" title="Delivery address" />
+        <View style={styles.addressBox}>
+          <Text style={styles.addressText}>{deliveryDetails.customerAddress}</Text>
         </View>
       </View>
     );
@@ -192,43 +210,37 @@ const DeliveryDetailsScreen = ({ navigation, route }) => {
 
   const renderOrderInfo = () => {
     if (!deliveryDetails?.order) return null;
-    
     const { order } = deliveryDetails;
-    
+    const color = getStatusColor(order.delivery_status);
+    const paid = order.payment_status === 'paid';
+
     return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Order Information</Text>
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Icon name="hashtag" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Order ID:</Text>
-            <Text style={styles.infoValue}>#{order.id}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Icon name="calendar" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Order Date:</Text>
-            <Text style={styles.infoValue}>
-              {new Date(order.created_at).toLocaleDateString()}
-            </Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Icon name="credit-card" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Payment:</Text>
-            <Text style={styles.infoValue}>
-              {order.payment_method} ({order.payment_status})
-            </Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Icon name="truck" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Status:</Text>
-            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(order.delivery_status) }]}>
-              <Text style={styles.statusText}>{getStatusText(order.delivery_status)}</Text>
+      <View style={styles.card}>
+        <View style={styles.summaryTop}>
+          <View style={styles.flex1}>
+            <Text style={styles.orderTitle}>Order #{order.id}</Text>
+            <View style={[styles.statusPill, { backgroundColor: softBg(color) }]}>
+              <View style={[styles.statusDot, { backgroundColor: color }]} />
+              <Text style={[styles.statusText, { color }]}>{getStatusText(order.delivery_status)}</Text>
             </View>
           </View>
-          <View style={styles.infoRow}>
-            <Icon name="rupee" size={p(16)} color="#019a34" />
-            <Text style={styles.infoLabel}>Total Amount:</Text>
-            <Text style={[styles.infoValue, styles.totalAmount]}>₹{deliveryDetails.final_total}</Text>
+          <View style={styles.amountBox}>
+            <Text style={styles.amountLabel}>Total</Text>
+            <Text style={styles.amountValue}>₹{deliveryDetails.final_total}</Text>
+          </View>
+        </View>
+
+        <View style={styles.summaryGrid}>
+          <View style={styles.summaryTile}>
+            <Text style={styles.tileLabel}>Payment</Text>
+            <Text style={styles.tileValue} numberOfLines={1}>{prettyText(order.payment_method)}</Text>
+            <Text style={[styles.tileSub, { color: paid ? COLORS.green : '#D9822B' }]}>{prettyText(order.payment_status)}</Text>
+          </View>
+          <View style={styles.summaryTile}>
+            <Text style={styles.tileLabel}>Ordered on</Text>
+            <Text style={styles.tileValue}>
+              {new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </Text>
           </View>
         </View>
       </View>
@@ -237,68 +249,73 @@ const DeliveryDetailsScreen = ({ navigation, route }) => {
 
   const renderOrderItems = () => {
     if (!deliveryDetails?.order?.order_items) return null;
-    
+    const items = deliveryDetails.order.order_items;
+
     return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Order Items</Text>
-        <View style={styles.infoCard}>
-          {deliveryDetails.order.order_items.map((item, index) => (
-            <View key={index} style={styles.itemRow}>
-              <View style={styles.itemInfo}>
-                <Text style={styles.itemName}>{item.vegetable.name}</Text>
-                <Text style={styles.itemDetails}>
-                  {item.quantity_kg}kg × ₹{item.price_per_kg} = ₹{item.subtotal}
-                </Text>
-                <Text style={styles.farmerName}>Farmer: {item.farmer.name}</Text>
+      <View style={styles.card}>
+        <CardTitle icon="basket-outline" title="Items" right={<Text style={styles.countBadge}>{items.length}</Text>} />
+        {items.map((item, index) => (
+          <View key={index} style={[styles.itemRow, index > 0 && styles.rowBorder]}>
+            <View style={styles.itemThumb}>
+              <Icon name="leaf-outline" size={p(17)} color={COLORS.green} />
+            </View>
+            <View style={styles.flex1}>
+              <View style={styles.itemTop}>
+                <Text style={styles.itemName} numberOfLines={1}>{item.vegetable?.name}</Text>
+                <Text style={styles.itemSubtotal}>₹{item.subtotal}</Text>
               </View>
-              <View style={[styles.itemStatus, { backgroundColor: item.delivery_item_status === 'accepted' ? '#d4edda' : '#f8d7da' }]}>
-                <Text style={[styles.itemStatusText, { color: item.delivery_item_status === 'accepted' ? '#155724' : '#721c24' }]}>
-                  {item.delivery_item_status}
-                </Text>
+              <Text style={styles.itemDetails}>{item.quantity_kg} kg × ₹{item.price_per_kg}</Text>
+              <View style={styles.itemMeta}>
+                <View style={styles.metaChip}>
+                  <Icon name="storefront-outline" size={p(10)} color={COLORS.textMuted} />
+                  <Text style={styles.metaChipText} numberOfLines={1}>{item.farmer?.name || 'Farmer'}</Text>
+                </View>
+                <ItemStatus status={item.delivery_item_status} />
               </View>
             </View>
-          ))}
-        </View>
+          </View>
+        ))}
       </View>
     );
   };
 
   const renderFarmerAddresses = () => {
     if (!deliveryDetails?.farmerAddresses) return null;
-    
+    const farmers = deliveryDetails.farmerAddresses;
+
     return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Farmer Addresses</Text>
-        {deliveryDetails.farmerAddresses.map((farmer, index) => (
-          <View key={index} style={styles.farmerCard}>
-            <View style={styles.farmerHeader}>
-              <View style={styles.farmerInfo}>
-                <Text style={styles.farmerName}>{farmer.name}</Text>
-                <TouchableOpacity onPress={() => handleCallFarmer(farmer.phone)}>
-                  <Text style={[styles.farmerPhone, styles.phoneNumber]}>{farmer.phone}</Text>
-                </TouchableOpacity>
+      <View style={styles.card}>
+        <CardTitle icon="storefront-outline" title="Pickup points" right={<Text style={styles.countBadge}>{farmers.length}</Text>} />
+        {farmers.map((farmer, index) => (
+          <View key={index} style={[styles.farmerBlock, index > 0 && styles.rowBorder]}>
+            <View style={styles.personRow}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{(farmer.name || '?').charAt(0).toUpperCase()}</Text>
               </View>
-              <View style={styles.itemCount}>
-                <Text style={styles.itemCountText}>{farmer.itemCount} item(s)</Text>
+              <View style={styles.flex1}>
+                <Text style={styles.personName} numberOfLines={1}>{farmer.name}</Text>
+                <Text style={styles.metaText}>{farmer.itemCount} item(s)</Text>
               </View>
+              <TouchableOpacity style={styles.callButton} onPress={() => handleCallFarmer(farmer.phone)} activeOpacity={0.8}>
+                <Icon name="call-outline" size={p(15)} color={COLORS.green} />
+                <Text style={styles.callButtonText}>{farmer.phone}</Text>
+              </TouchableOpacity>
             </View>
-            <View style={styles.farmerAddress}>
-              <Icon name="map-marker" size={p(14)} color="#666" />
-              <Text style={styles.addressText}>{farmer.address}</Text>
+
+            <View style={styles.addressBox}>
+              <Text style={styles.addressText}>
+                <Icon name="location-outline" size={p(13)} color={COLORS.green} />  {farmer.address}
+              </Text>
             </View>
-            <View style={styles.farmerItems}>
-              {farmer.items.map((item, itemIndex) => (
-                <View key={itemIndex} style={styles.farmerItem}>
-                  <Text style={styles.farmerItemName}>{item.name}</Text>
-                  <Text style={styles.farmerItemQty}>{item.quantity} {item.unit}</Text>
-                  <View style={[styles.farmerItemStatus, { backgroundColor: item.status === 'accepted' ? '#d4edda' : '#f8d7da' }]}>
-                    <Text style={[styles.farmerItemStatusText, { color: item.status === 'accepted' ? '#155724' : '#721c24' }]}>
-                      {item.status}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </View>
+
+            {farmer.items.map((item, itemIndex) => (
+              <View key={itemIndex} style={styles.farmerItemRow}>
+                <Icon name="leaf-outline" size={p(14)} color={COLORS.green} />
+                <Text style={styles.farmerItemName} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.farmerItemQty}>{item.quantity} {item.unit}</Text>
+                <ItemStatus status={item.status} />
+              </View>
+            ))}
           </View>
         ))}
       </View>
@@ -307,76 +324,66 @@ const DeliveryDetailsScreen = ({ navigation, route }) => {
 
   const renderActionButtons = () => {
     if (!deliveryDetails?.order) return null;
-    
     const { order } = deliveryDetails;
-    
+    if (order.delivery_status !== 'out_for_delivery') return null;
+
     return (
-      <View style={styles.section}>
-        <View style={styles.actionButtonsContainer}>
-          {order.delivery_status === 'out_for_delivery' && (
-            <TouchableOpacity
-              style={[styles.actionButton, styles.completeButton, updateOrderStatusLoading && styles.disabledButton]}
-              onPress={handleMarkComplete}
-              disabled={updateOrderStatusLoading}
-            >
-              {updateOrderStatusLoading ? (
-                <Icon name="spinner" size={p(16)} color="#fff" />
-              ) : (
-                <Icon name="check" size={p(16)} color="#fff" />
-              )}
-              <Text style={styles.actionButtonText}>
-                {updateOrderStatusLoading ? 'Completing...' : 'Mark Complete'}
-              </Text>
-            </TouchableOpacity>
+      <View style={styles.bottomBar}>
+        <TouchableOpacity
+          style={[styles.actionButton, updateOrderStatusLoading && styles.disabledButton]}
+          onPress={handleMarkComplete}
+          disabled={updateOrderStatusLoading}
+          activeOpacity={0.85}
+        >
+          {updateOrderStatusLoading ? (
+            <ActivityIndicator size="small" color={COLORS.white} />
+          ) : (
+            <Icon name="checkmark-circle-outline" size={p(18)} color={COLORS.white} />
           )}
-        </View>
+          <Text style={styles.actionButtonText}>{updateOrderStatusLoading ? 'Completing…' : 'Mark complete'}</Text>
+        </TouchableOpacity>
       </View>
     );
   };
 
   const renderSkeletonLoader = () => (
-    <View style={styles.loadingContainer}>
-      {[1, 2, 3, 4].map((index) => (
-        <View key={index} style={styles.skeletonCard}>
-          <SkeletonLoader height={p(20)} width="60%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(16)} width="90%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(16)} width="70%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(16)} width="80%" borderRadius={p(4)} />
+    <View style={styles.scrollContent}>
+      {[1, 2, 3].map((index) => (
+        <View key={index} style={styles.card}>
+          <SkeletonLoader height={p(18)} width="50%" borderRadius={p(4)} />
+          <SkeletonLoader height={p(14)} width="80%" borderRadius={p(4)} style={styles.skelGap} />
+          <SkeletonLoader height={p(50)} width="100%" borderRadius={p(12)} style={styles.skelGap} />
         </View>
       ))}
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Delivery Details"
-        showBackButton={true}
-        onBackPress={handleBackPress}
-        navigation={navigation}
-      />
+    <View style={styles.container}>
+      <CustomerHeader title="Delivery Details" showBackButton={true} onBackPress={handleBackPress} navigation={navigation} />
 
-      <View style={styles.content}>
-        {loadingDetails ? (
-          renderSkeletonLoader()
-        ) : deliveryDetails ? (
-          <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+      {loadingDetails ? (
+        renderSkeletonLoader()
+      ) : deliveryDetails ? (
+        <>
+          <ScrollView style={styles.flex1} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {renderOrderInfo()}
             {renderCustomerInfo()}
             {renderDeliveryAddress()}
             {renderOrderItems()}
             {renderFarmerAddresses()}
-            {renderActionButtons()}
           </ScrollView>
-        ) : (
-          <View style={styles.emptyContainer}>
-            <Icon name="exclamation-triangle" size={p(60)} color="#ccc" />
-            <Text style={styles.emptyText}>No delivery details found</Text>
-            <Text style={styles.emptySubtext}>Unable to load delivery information</Text>
+          {renderActionButtons()}
+        </>
+      ) : (
+        <View style={styles.emptyContainer}>
+          <View style={styles.emptyIcon}>
+            <Icon name="alert-circle-outline" size={p(36)} color={COLORS.textMuted} />
           </View>
-        )}
-      </View>
+          <Text style={styles.emptyText}>No delivery details found</Text>
+          <Text style={styles.emptySubtext}>Unable to load delivery information</Text>
+        </View>
+      )}
 
       {/* Success Modal */}
       <SuccessModal
@@ -397,253 +404,198 @@ const DeliveryDetailsScreen = ({ navigation, route }) => {
         buttonText="OK"
         onButtonPress={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  scrollContent: { padding: p(14), paddingBottom: p(24), gap: p(12) },
+  skelGap: { marginTop: p(10) },
+
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
   },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-  scrollView: {
-    flex: 1,
-  },
-  section: {
-    marginBottom: p(12),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(8),
-  },
-  infoCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(8),
-  },
-  infoLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginLeft: p(6),
-    minWidth: p(70),
-  },
-  infoValue: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    flex: 1,
-  },
-  phoneNumber: {
-    color: '#019a34',
-    textDecorationLine: 'underline',
-  },
-  totalAmount: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-  },
-  statusBadge: {
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(12),
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
-  itemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: p(6),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  itemInfo: {
-    flex: 1,
-  },
-  itemName: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(2),
-  },
-  itemDetails: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginBottom: p(1),
-  },
-  farmerName: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#019a34',
-  },
-  itemStatus: {
-    paddingHorizontal: p(6),
-    paddingVertical: p(2),
-    borderRadius: p(8),
-  },
-  itemStatusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  farmerCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  farmerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(8),
-  },
-  farmerInfo: {
-    flex: 1,
-  },
-  farmerPhone: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#019a34',
-    textDecorationLine: 'underline',
-    marginTop: p(2),
-  },
-  itemCount: {
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(12),
-  },
-  itemCountText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
-  farmerAddress: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(8),
-  },
-  addressText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginLeft: p(6),
-    flex: 1,
-  },
-  farmerItems: {
-    gap: p(6),
-  },
-  farmerItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: p(4),
-  },
-  farmerItemName: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    flex: 1,
-  },
-  farmerItemQty: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginRight: p(6),
-  },
-  farmerItemStatus: {
-    paddingHorizontal: p(6),
-    paddingVertical: p(2),
-    borderRadius: p(8),
-  },
-  farmerItemStatusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  emptyContainer: {
-    flex: 1,
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: p(12) },
+  cardIcon: {
+    width: p(30),
+    height: p(30),
+    borderRadius: p(9),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(40),
+    marginRight: p(10),
   },
-  emptyText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#666',
-    marginTop: p(12),
-    marginBottom: p(6),
+  cardTitle: { flex: 1, fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  countBadge: {
+    fontSize: p(11),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.textMuted,
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
+    overflow: 'hidden',
   },
-  emptySubtext: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#999',
-    textAlign: 'center',
+  rowBorder: { borderTopWidth: 1, borderTopColor: '#F0F0F0' },
+
+  // Summary
+  summaryTop: { flexDirection: 'row', alignItems: 'flex-start' },
+  orderTitle: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: p(5),
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
+    marginTop: p(4),
   },
-  loadingContainer: {
-    flex: 1,
+  statusDot: { width: p(6), height: p(6), borderRadius: p(3) },
+  statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+  amountBox: { alignItems: 'flex-end' },
+  amountLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  amountValue: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.green, lineHeight: p(28) },
+  summaryGrid: { flexDirection: 'row', gap: p(10), marginTop: p(14) },
+  summaryTile: { flex: 1, backgroundColor: COLORS.bg, borderRadius: p(12), padding: p(10) },
+  tileLabel: { fontSize: p(10), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  tileValue: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  tileSub: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+
+  // Address
+  addressBox: { backgroundColor: COLORS.bg, borderRadius: p(12), padding: p(12), marginTop: p(10) },
+  addressText: { fontSize: p(13), lineHeight: p(19), fontFamily: 'Poppins-Regular', color: COLORS.text },
+  metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: p(14), marginTop: p(10) },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: p(5) },
+  metaText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // QR
+  qrContainer: {
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLORS.green,
+    backgroundColor: '#F7FFF8',
+    borderRadius: p(12),
+    padding: p(14),
   },
-  skeletonCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(8),
-    gap: p(6),
+  qrImage: { width: p(180), height: p(180), backgroundColor: COLORS.white, borderRadius: p(8) },
+  qrText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green, marginTop: p(10), textAlign: 'center' },
+
+  // Items
+  itemRow: { flexDirection: 'row', paddingVertical: p(12), gap: p(10) },
+  itemThumb: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  actionButtonsContainer: {
-    gap: p(8),
+  itemTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  itemName: { flex: 1, fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginRight: p(8) },
+  itemSubtotal: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  itemDetails: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  itemDescription: { fontSize: p(11), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textLight, marginTop: p(2) },
+  itemMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6), marginTop: p(6) },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(3),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(20),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
+  },
+  metaChipText: { fontSize: p(10), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  itemStatus: { borderRadius: p(20), paddingHorizontal: p(8), paddingVertical: p(2) },
+  itemStatusText: { fontSize: p(10), fontFamily: 'Poppins-SemiBold' },
+
+  // Farmers
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
+  farmerItemRow: { flexDirection: 'row', alignItems: 'center', gap: p(8), marginTop: p(10) },
+  farmerItemName: { flex: 1, fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  farmerItemQty: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  farmerBlock: { paddingVertical: p(10) },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: p(10) },
+  avatar: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(19),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  personName: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  personMeta: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  callButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    borderWidth: 1,
+    borderColor: '#CDEBD2',
+    borderRadius: p(20),
+    paddingHorizontal: p(12),
+    paddingVertical: p(5),
+  },
+  callButtonText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+
+  // Bottom actions
+  bottomBar: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(10),
+    paddingBottom: p(14),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    gap: p(10),
   },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: p(16),
-    paddingVertical: p(10),
-    borderRadius: p(8),
-    gap: p(6),
+    gap: p(8),
+    height: p(48),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
   },
-  startButton: {
-    backgroundColor: '#019a34',
+  actionButtonOutline: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: '#CDEBD2' },
+  disabledButton: { opacity: 0.6 },
+  actionButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  actionButtonTextOutline: { color: COLORS.green },
+  completedIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    height: p(46),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
   },
-  completeButton: {
-    backgroundColor: '#28a745',
+  completedText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.green },
+
+  // Empty
+  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(32) },
+  emptyIcon: {
+    width: p(80),
+    height: p(80),
+    borderRadius: p(40),
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  paymentButton: {
-    backgroundColor: '#007bff',
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  actionButtonText: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
+  emptyText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(14) },
+  emptySubtext: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(2) },
 });
 
 export default DeliveryDetailsScreen;

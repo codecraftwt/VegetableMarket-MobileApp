@@ -11,13 +11,14 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
+import ProfileView from '../../../components/ProfileView';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { COLORS } from '../../../utils/theme';
 import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal, SkeletonLoader } from '../../../components';
 import { p } from '../../../utils/Responsive';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout } from '../../../redux/slices/authSlice';
+import { logout, ROLES } from '../../../redux/slices/authSlice';
 import { fetchProfile, updateProfile, deleteProfile } from '../../../redux/slices/profileSlice';
 import { fetchWishlist, loadGuestWishlist } from '../../../redux/slices/wishlistSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
@@ -436,106 +437,13 @@ const ProfileScreen = ({ navigation }) => {
   //   }
   // };
 
-  const MenuRow = ({ icon, title, subtitle, onPress, danger, last, right }) => (
-    <TouchableOpacity
-      style={[styles.menuRow, !last && styles.menuRowBorder]}
-      onPress={onPress}
-      activeOpacity={0.7}
-      disabled={!onPress}
-    >
-      <View style={[styles.menuIcon, danger && styles.menuIconDanger]}>
-        <Icon name={icon} size={p(16)} color={danger ? COLORS.red : COLORS.green} />
-      </View>
-      <View style={styles.menuContent}>
-        <Text style={[styles.menuTitle, danger && styles.menuTitleDanger]}>{title}</Text>
-        {subtitle ? <Text style={styles.menuSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
-      </View>
-      {right || <Icon name="chevron-right" size={p(13)} color={COLORS.textLight} />}
-    </TouchableOpacity>
-  );
-
   const favouritesSubtitle = `${wishlistItems?.length || 0} saved item${wishlistItems?.length === 1 ? '' : 's'}`;
   const addressSubtitle = address
     ? [address.address_label, address.city].filter(Boolean).join(', ')
     : 'Add a delivery address';
 
-  const ProfileHeader = () => (
-    <View style={styles.userCard}>
-      <TouchableOpacity style={styles.userAvatar} onPress={handleCameraPress} disabled={isProcessingImage}>
-        {profile?.profile_picture ? (
-          <Image
-            source={{ uri: `https://kisancart.in/storage/${profile.profile_picture}` }}
-            style={styles.userAvatarImage}
-          />
-        ) : (
-          <Icon name="user" size={p(26)} color={COLORS.green} />
-        )}
-        <View style={styles.userCameraBadge}>
-          {isProcessingImage ? (
-            <ActivityIndicator size={10} color={COLORS.white} />
-          ) : (
-            <Icon name="camera" size={p(9)} color={COLORS.white} />
-          )}
-        </View>
-      </TouchableOpacity>
-      <Text style={styles.userCardName} numberOfLines={1}>{user?.name || 'Loading...'}</Text>
-      <Text style={styles.userCardMeta} numberOfLines={1}>{user?.phone || user?.email || ''}</Text>
-    </View>
-  );
-
-  const GuestProfileHeader = () => (
-    <View style={styles.userCard}>
-      <View style={styles.userAvatar}>
-        <Icon name="user" size={p(26)} color={COLORS.green} />
-      </View>
-      <Text style={styles.userCardName}>Guest</Text>
-      <Text style={styles.userCardMeta}>Login to access your account</Text>
-      <TouchableOpacity style={[styles.loginPill, { marginTop: p(12) }]} onPress={handleLoginPress}>
-        <Text style={styles.loginPillText}>Login</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const GuestActionsSection = () => (
-    <>
-      <View style={styles.menuCard}>
-        <MenuRow icon="heart" title="Your favourites" subtitle={favouritesSubtitle} onPress={handleFavoritesPress} />
-        <MenuRow icon="sign-in" title="Login or Register" subtitle="Sign in to access all features" onPress={handleLoginPress} last />
-      </View>
-      <Text style={styles.footerNote}>Kisan Cart • Made for fresh living</Text>
-    </>
-  );
-
-  const QuickActionsSection = () => (
-    <>
-      <View style={styles.menuCard}>
-        <MenuRow icon="shopping-bag" title="Your orders" subtitle="View order history" onPress={handleMyOrdersPress} />
-        <MenuRow icon="heart" title="Your favourites" subtitle={favouritesSubtitle} onPress={handleFavoritesPress} />
-        <MenuRow icon="map-marker" title="Addresses" subtitle={addressSubtitle} onPress={() => navigation.navigate('AllAddresses')} />
-        <MenuRow icon="user" title="Profile details" subtitle="Name, email & phone" onPress={handleEditPress} />
-        <MenuRow icon="money" title="Your refunds" subtitle="Track refund requests" onPress={handleMyRefundsPress} last />
-      </View>
-
-      <View style={styles.menuCard}>
-        <MenuRow icon="life-ring" title="Help & support" subtitle="FAQs and customer care" onPress={handleHelpCenterPress} />
-        <MenuRow icon="lock" title="Change password" subtitle="Update your account password" onPress={handleChangePasswordPress} last />
-      </View>
-
-      <View style={styles.menuCard}>
-        <MenuRow icon="sign-out" title="Log out" onPress={handleLogout} danger />
-        <MenuRow
-          icon="trash"
-          title={deleteProfileLoading ? 'Deleting account...' : 'Delete account'}
-          onPress={deleteProfileLoading ? undefined : handleDeleteAccount}
-          danger
-          last
-          right={deleteProfileLoading ? <ActivityIndicator size={14} color={COLORS.red} /> : undefined}
-        />
-      </View>
-
-      <Text style={styles.footerNote}>Kisan Cart • Made for fresh living</Text>
-    </>
-  );
+  // Role name from the account (role_id), e.g. "Customer"
+  const roleName = Object.values(ROLES).find(role => role.id === user?.role_id)?.name;
 
   return (
     <View style={styles.container}>
@@ -547,56 +455,44 @@ const ProfileScreen = ({ navigation }) => {
       />
 
       {!isLoggedIn ? (
-        // Guest User View
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          <GuestProfileHeader />
-          <GuestActionsSection />
-        </ScrollView>
-      ) : loading ? (
-        // Loading State (Logged In)
-        <View style={styles.content}>
-          {/* Skeleton loader for profile header */}
-          <View style={styles.skeletonProfileHeader}>
-            <View style={styles.skeletonAvatarContainer}>
-              <SkeletonLoader type="category" width={p(100)} height={p(100)} borderRadius={p(50)} />
-              <View style={styles.skeletonCameraIcon}>
-                <SkeletonLoader type="category" width={p(40)} height={p(40)} borderRadius={p(20)} />
-              </View>
-            </View>
-            <SkeletonLoader type="text" width="60%" height={p(24)} style={styles.skeletonUserName} />
-            <SkeletonLoader type="text" width="40%" height={p(16)} style={styles.skeletonUserEmail} />
-          </View>
-
-          {/* Skeleton loader for quick actions */}
-          <View style={styles.skeletonSection}>
-            <SkeletonLoader type="text" width="40%" height={p(20)} style={styles.skeletonSectionTitle} />
-            {[1, 2, 3, 4, 5].map((item) => (
-              <View key={item} style={styles.skeletonActionItem}>
-                <SkeletonLoader type="category" width={p(40)} height={p(40)} borderRadius={p(20)} />
-                <View style={styles.skeletonActionContent}>
-                  <SkeletonLoader type="text" width="70%" height={p(16)} style={styles.skeletonActionTitle} />
-                  <SkeletonLoader type="text" width="50%" height={p(12)} style={styles.skeletonActionSubtitle} />
-                </View>
-                <SkeletonLoader type="category" width={p(16)} height={p(16)} borderRadius={p(8)} />
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : profileState.error ? (
-        // Error State (Logged In)
-        <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={50} color="#dc3545" />
-          <Text style={styles.errorText}>Failed to load profile</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchProfile())}>
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
+        <ProfileView
+          name="Guest"
+          email="Login to access your profile"
+          showCamera={false}
+          showAccountActions={false}
+          sections={[[
+            { icon: 'heart', title: 'Your favourites', subtitle: favouritesSubtitle, onPress: handleFavoritesPress },
+            { icon: 'sign-in', title: 'Login or Register', subtitle: 'Sign in to access all features', onPress: handleLoginPress },
+          ]]}
+        />
       ) : (
-        // Logged In User View
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          <ProfileHeader />
-          <QuickActionsSection />
-        </ScrollView>
+        <ProfileView
+          loading={loading}
+          error={profileState.error}
+          onRetry={() => dispatch(fetchProfile())}
+          name={user?.name || 'Customer'}
+          email={user?.email || 'Loading...'}
+          roleName={roleName}
+          imageUri={profile?.profile_picture ? `https://kisancart.in/storage/${profile.profile_picture}` : null}
+          isProcessingImage={isProcessingImage}
+          onCameraPress={handleCameraPress}
+          sections={[
+            [
+              { icon: 'user', title: 'Manage profile', subtitle: 'Edit personal information & address', onPress: handleEditPress },
+              { icon: 'shopping-bag', title: 'Your orders', subtitle: 'View order history', onPress: handleMyOrdersPress },
+              { icon: 'heart', title: 'Your favourites', subtitle: favouritesSubtitle, onPress: handleFavoritesPress },
+              { icon: 'map-marker', title: 'Addresses', subtitle: addressSubtitle, onPress: () => navigation.navigate('AllAddresses') },
+              { icon: 'money', title: 'Your refunds', subtitle: 'Track refund requests', onPress: handleMyRefundsPress },
+            ],
+            [
+              { icon: 'life-ring', title: 'Help & support', subtitle: 'FAQs and customer care', onPress: handleHelpCenterPress },
+              { icon: 'lock', title: 'Change password', subtitle: 'Update your account password', onPress: handleChangePasswordPress },
+            ],
+          ]}
+          onLogout={handleLogout}
+          onDelete={handleDeleteAccount}
+          deleteLoading={deleteProfileLoading}
+        />
       )}
 
       <CustomModal

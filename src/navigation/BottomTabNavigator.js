@@ -14,8 +14,17 @@ import { COLORS } from '../utils/theme';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../utils/Responsive';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import { makeTabScreenOptions } from './tabBarTheme';
 
 const Tab = createBottomTabNavigator();
+
+// [active, inactive] icon per tab
+const TAB_ICONS = {
+  HomeTab: ['home', 'home-outline'],
+  CategoriesTab: ['grid', 'grid-outline'],
+  CartTab: ['cart', 'cart-outline'],
+  ProfileTab: ['person', 'person-outline'],
+};
 
 // Custom Cart Icon with Badge
 const CartIconWithBadge = ({ focused, color, size }) => {
@@ -62,40 +71,11 @@ const BottomTabNavigator = () => {
 
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused, color, size }) => {
-          if (route.name === 'CartTab') {
-            return <CartIconWithBadge focused={focused} color={color} size={size} />;
-          }
-          
-          let iconName;
-          if (route.name === 'HomeTab') {
-            iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'CategoriesTab') {
-            iconName = focused ? 'grid' : 'grid-outline';
-          } else if (route.name === 'ProfileTab') {
-            iconName = focused ? 'person' : 'person-outline';
-          }
-          
-          return <Icon name={iconName} size={size} color={color} />;
-        },
-        tabBarActiveTintColor: COLORS.green,
-        tabBarInactiveTintColor: '#6F6F6F',
-        tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopWidth: 1,
-          borderTopColor: COLORS.border,
-          paddingTop: 4,
-          paddingHorizontal: 8,
-          // height: 75,
-           height: 55 + insets.bottom,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          marginTop: 2,
-          fontFamily: 'Poppins-SemiBold',
-        },
-        headerShown: false,
+      screenOptions={makeTabScreenOptions({
+        insets,
+        icons: TAB_ICONS,
+        renderIcon: (routeName, focused, color, size) =>
+          routeName === 'CartTab' ? <CartIconWithBadge focused={focused} color={color} size={size} /> : null,
       })}
     >
       <Tab.Screen 
@@ -133,7 +113,7 @@ const BottomTabNavigator = () => {
         name="ProfileTab" 
         component={ProfileScreen}
         options={{
-          tabBarLabel: 'Account',
+          tabBarLabel: 'Profile',
         }}
       />
     </Tab.Navigator>

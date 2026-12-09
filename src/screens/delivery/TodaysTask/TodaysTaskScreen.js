@@ -1,26 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
 import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { fetchTodaysTasks, fetchTodaysTaskSummary, updateOrderStatus, updatePaymentStatus } from '../../../redux/slices/todaysTaskSlice';
 
 const TodaysTaskScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { tasks, summary, loading, summaryLoading, loading: updatePaymentStatusLoading } = useSelector(state => state.todaysTask);
+  const [refreshing, setRefreshing] = useState(false);
   
   useFocusEffect(
     React.useCallback(() => {
@@ -95,13 +97,13 @@ const TodaysTaskScreen = ({ navigation }) => {
   const getPriorityColor = (priority) => {
     switch (priority) {
       case 'high':
-        return '#dc3545';
+        return COLORS.red;
       case 'medium':
-        return '#ffc107';
+        return '#D9822B';
       case 'low':
-        return '#28a745';
+        return COLORS.green;
       default:
-        return '#6c757d';
+        return COLORS.textMuted;
     }
   };
 
@@ -129,15 +131,15 @@ const TodaysTaskScreen = ({ navigation }) => {
   const getStatusColor = (status) => {
     switch (normalizeDeliveryStatus(status)) {
       case 'ready_for_delivery':
-        return '#ffc107';
+        return '#D9822B';
       case 'out_for_delivery':
-        return '#019a34';
+        return COLORS.green;
       case 'delivered':
-        return '#28a745';
+        return COLORS.green;
       case 'cancelled':
-        return '#dc3545';
+        return COLORS.red;
       default:
-        return '#6c757d';
+        return COLORS.textMuted;
     }
   };
 
@@ -156,139 +158,121 @@ const TodaysTaskScreen = ({ navigation }) => {
     }
   };
 
+  const prettyText = (value = '') =>
+    String(value || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+  const softBg = (color) =>
+    ({ '#D9822B': '#FFF6E5', [COLORS.green]: COLORS.greenLight, [COLORS.red]: '#FDECEE' }[color] || COLORS.bg);
+
+  const ActionButton = ({ onPress, disabled, loading, icon, label, loadingLabel, outline }) => (
+    <TouchableOpacity
+      style={[styles.actionButton, outline && styles.actionButtonOutline, disabled && styles.disabledButton]}
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.85}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={outline ? COLORS.green : COLORS.white} />
+      ) : (
+        <Icon name={icon} size={p(16)} color={outline ? COLORS.green : COLORS.white} />
+      )}
+      <Text style={[styles.actionButtonText, outline && styles.actionButtonTextOutline]}>
+        {loading ? loadingLabel : label}
+      </Text>
+    </TouchableOpacity>
+  );
+
   const renderTaskCard = (task) => {
     const normalizedTaskStatus = normalizeDeliveryStatus(task.delivery_status);
-    const address = task.delivery_address ? 
-      `${task.delivery_address.address_line}, ${task.delivery_address.city}` : 
-      'Address not available';
-    
-    const items = task.order_items ? 
-      task.order_items.map(item => `${item.vegetable.name} (${item.quantity_kg}kg)`).join(', ') : 
-      'Items not available';
+    const color = getStatusColor(task.delivery_status);
+    const address = task.delivery_address
+      ? [task.delivery_address.address_line, task.delivery_address.city].filter(Boolean).join(', ')
+      : 'Address not available';
+    const items = (task.order_items || []).map(item => ({
+      name: item.vegetable?.name || 'Item',
+      qty: item.quantity_kg,
+    }));
+    const name = task.uniqueFarmers && task.uniqueFarmers.length > 0 ? task.uniqueFarmers[0].name : 'Customer';
 
     return (
-      <TouchableOpacity
-        key={task.id}
-        style={styles.taskCard}
-        onPress={() => handleTaskPress(task)}
-        activeOpacity={0.7}
-      >
-        {/* Card Header */}
-        <View style={styles.cardHeader}>
-          <View style={styles.taskInfo}>
-            <View style={styles.orderIdContainer}>
-              <Icon name="hashtag" size={p(12)} color="#2563eb" />
-              <Text style={styles.orderId}>{task.id}</Text>
-            </View>
-            <Text style={styles.customerName}>
-              {task.uniqueFarmers && task.uniqueFarmers.length > 0 ? 
-                task.uniqueFarmers[0].name : 'Customer'}
-            </Text>
+      <TouchableOpacity key={task.id} style={styles.taskCard} onPress={() => handleTaskPress(task)} activeOpacity={0.85}>
+        <View style={styles.cardTop}>
+          <View style={styles.orderIcon}>
+            <Icon name="receipt-outline" size={p(18)} color={COLORS.green} />
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(task.delivery_status) }]}>
-            <View style={styles.statusDot} />
-            <Text style={styles.statusText}>{getStatusText(task.delivery_status)}</Text>
+          <View style={styles.flex1}>
+            <Text style={styles.orderId}>Order #{task.id}</Text>
+            <View style={styles.metaRow}>
+              <Icon name="calendar-outline" size={p(12)} color={COLORS.textMuted} />
+              <Text style={styles.metaText}>{new Date(task.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+            </View>
+          </View>
+          <Text style={styles.totalAmount}>₹{task.total_amount}</Text>
+        </View>
+
+        <View style={styles.infoBox}>
+          <View style={styles.infoRow}>
+            <Icon name="person-outline" size={p(14)} color={COLORS.textMuted} />
+            <Text style={styles.infoStrong} numberOfLines={1}>{name}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Icon name="location-outline" size={p(14)} color={COLORS.textMuted} />
+            <Text style={styles.infoText} numberOfLines={2}>{address}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Icon name="card-outline" size={p(14)} color={COLORS.textMuted} />
+            <Text style={styles.infoText}>{prettyText(task.payment_method)} • {prettyText(task.payment_status)}</Text>
           </View>
         </View>
 
-        {/* Card Content */}
-        <View style={styles.cardContent}>
-          <View style={styles.taskDetails}>
-            <View style={styles.detailRow}>
-              <View style={styles.detailIconContainer}>
-                <Icon name="map-marker" size={p(14)} color="#6b7280" />
+        {items.length > 0 && (
+          <View style={styles.itemsWrap}>
+            {items.map((item, i) => (
+              <View key={i} style={styles.itemChip}>
+                <Icon name="leaf-outline" size={p(11)} color={COLORS.green} />
+                <Text style={styles.itemChipText}>
+                  {item.name}{item.qty ? ` · ${item.qty} kg` : ''}
+                </Text>
               </View>
-              <Text style={styles.detailText}>{address}</Text>
-            </View>
-            <View style={styles.detailRow}>
-              <View style={styles.detailIconContainer}>
-                <Icon name="credit-card" size={p(14)} color="#6b7280" />
-              </View>
-              <Text style={styles.detailText}>
-                {task.payment_method} • {task.payment_status}
-              </Text>
-            </View>
-            <View style={styles.detailRow}>
-              <View style={styles.detailIconContainer}>
-                <Icon name="calendar" size={p(14)} color="#6b7280" />
-              </View>
-              <Text style={styles.detailText}>
-                Ordered: {new Date(task.created_at).toLocaleDateString()}
-              </Text>
-            </View>
-          </View>
-
-          {/* Amount Section */}
-          <View style={styles.amountSection}>
-            <View style={styles.amountContainer}>
-              <Text style={styles.amountLabel}>Total Amount</Text>
-              <Text style={styles.totalAmount}>₹{task.total_amount}</Text>
-            </View>
-            <View style={styles.deliveryIconContainer}>
-              <Icon name="truck" size={p(20)} color="#2563eb" />
-            </View>
-          </View>
-
-          {/* Items Section */}
-          <View style={styles.itemsSection}>
-            <Text style={styles.itemsLabel}>Items:</Text>
-            <Text style={styles.itemsText}>{items}</Text>
-          </View>
-        </View>
-
-        {/* Action Buttons */}
-        {normalizedTaskStatus === 'ready_for_delivery' && (
-          <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.startButton]}
-              onPress={() => handleStatusChange(task.id, 'in_progress')}
-            >
-              <Icon name="play" size={p(16)} color="#fff" />
-              <Text style={styles.actionButtonText}>Start Delivery</Text>
-            </TouchableOpacity>
+            ))}
           </View>
         )}
 
-        {normalizedTaskStatus === 'out_for_delivery' && (
-          <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.completeButton]}
-              onPress={() => handleStatusChange(task.id, 'delivered')}
-            >
-              <Icon name="check" size={p(16)} color="#fff" />
-              <Text style={styles.actionButtonText}>Mark Complete</Text>
-            </TouchableOpacity>
+        <View style={styles.pillsRow}>
+          <View style={[styles.statusPill, { backgroundColor: softBg(color) }]}>
+            <View style={[styles.statusDot, { backgroundColor: color }]} />
+            <Text style={[styles.statusText, { color }]}>{getStatusText(task.delivery_status)}</Text>
           </View>
+          <View style={styles.flex1} />
+          <Icon name="chevron-forward" size={p(16)} color={COLORS.textLight} />
+        </View>
+
+        {normalizedTaskStatus === 'ready_for_delivery' && (
+          <ActionButton onPress={() => handleStatusChange(task.id, 'in_progress')} icon="play-circle-outline" label="Start delivery" />
+        )}
+
+        {normalizedTaskStatus === 'out_for_delivery' && (
+          <ActionButton onPress={() => handleStatusChange(task.id, 'delivered')} icon="checkmark-circle-outline" label="Mark complete" />
         )}
 
         {normalizedTaskStatus === 'delivered' && (
           <View style={styles.completedIndicator}>
-            <Icon name="check-circle" size={p(20)} color="#059669" />
-            <Text style={styles.completedText}>Delivery Completed</Text>
+            <Icon name="checkmark-circle" size={p(18)} color={COLORS.green} />
+            <Text style={styles.completedText}>Delivery completed</Text>
           </View>
         )}
 
         {task.payment_status === 'pending' && (
-          <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.paymentButton, updatePaymentStatusLoading && styles.disabledButton]}
-              onPress={() => handlePaymentStatusChange(task.id, 'paid')}
-              disabled={updatePaymentStatusLoading}
-            >
-              {updatePaymentStatusLoading ? (
-                <Icon name="spinner" size={p(16)} color="#fff" />
-              ) : (
-                <Icon name="credit-card" size={p(16)} color="#fff" />
-              )}
-              <Text style={styles.actionButtonText}>
-                {updatePaymentStatusLoading ? 'Updating...' : 'Mark Payment Paid'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <ActionButton
+            outline
+            onPress={() => handlePaymentStatusChange(task.id, 'paid')}
+            disabled={updatePaymentStatusLoading}
+            loading={updatePaymentStatusLoading}
+            icon="cash-outline"
+            label="Mark payment paid"
+            loadingLabel="Updating…"
+          />
         )}
-
-        {/* Card Footer */}
-        <View style={styles.cardFooter} />
       </TouchableOpacity>
     );
   };
@@ -297,388 +281,232 @@ const TodaysTaskScreen = ({ navigation }) => {
   const totalTasks = summary.total || 0;
   const completedTasksFromAPI = summary.completed || 0;
   const pendingTasks = summary.pending || 0;
-  const completionPercentage = summary.progress || 0;
+  const completionPercentage = Math.min(100, Math.max(0, summary.progress || 0));
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadTodaysTasks();
+    setRefreshing(false);
+  };
 
   const renderSkeletonLoader = () => (
-    <View style={styles.loadingContainer}>
-      {[1, 2, 3].map((index) => (
-        <View key={index} style={styles.skeletonCard}>
-          <SkeletonLoader height={p(20)} width="60%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(16)} width="40%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(14)} width="80%" borderRadius={p(4)} />
-          <SkeletonLoader height={p(14)} width="70%" borderRadius={p(4)} />
+    <View style={styles.content}>
+      <SkeletonLoader height={p(150)} width="100%" borderRadius={p(16)} />
+      {[1, 2].map((index) => (
+        <View key={index} style={styles.taskCard}>
+          <SkeletonLoader height={p(18)} width="45%" borderRadius={p(4)} />
+          <SkeletonLoader height={p(70)} width="100%" borderRadius={p(12)} />
+          <SkeletonLoader height={p(42)} width="100%" borderRadius={p(12)} />
         </View>
       ))}
     </View>
   );
 
+  const isFirstLoad = (loading || summaryLoading) && !(tasks && tasks.length) && !refreshing;
+
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Today's Tasks"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Today's Tasks"
+        showBackButton={false}
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
       />
 
-      {loading || summaryLoading ? (
+      {isFirstLoad ? (
         renderSkeletonLoader()
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Progress Overview */}
-          <View style={styles.progressSection}>
-            <View style={styles.progressCard}>
-              <View style={styles.progressHeader}>
-                <Text style={styles.progressTitle}>Today's Progress</Text>
-                <Text style={styles.progressPercentage}>{Math.round(completionPercentage)}%</Text>
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} tintColor={COLORS.green} />}
+        >
+          {/* Progress */}
+          <View style={styles.progressCard}>
+            <View style={styles.progressHeader}>
+              <View style={styles.progressIcon}>
+                <Icon name="today-outline" size={p(17)} color={COLORS.green} />
               </View>
-              <View style={styles.progressBar}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${completionPercentage}%` },
-                  ]}
-                />
-              </View>
-              <View style={styles.progressStats}>
-                <View style={styles.statItem}>
-                  <Text style={styles.statValue}>{completedTasksFromAPI}</Text>
-                  <Text style={styles.statLabel}>Completed</Text>
+              <Text style={styles.progressTitle}>Today's progress</Text>
+              <Text style={styles.progressPercentage}>{Math.round(completionPercentage)}%</Text>
+            </View>
+            <View style={styles.progressBar}>
+              <View style={[styles.progressFill, { width: `${completionPercentage}%` }]} />
+            </View>
+            <View style={styles.progressStats}>
+              {[
+                { label: 'Completed', value: completedTasksFromAPI, color: COLORS.green },
+                { label: 'Pending', value: pendingTasks, color: '#D9822B' },
+                { label: 'Total', value: totalTasks, color: COLORS.text },
+              ].map(stat => (
+                <View key={stat.label} style={styles.statItem}>
+                  <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
+                  <Text style={styles.statLabel}>{stat.label}</Text>
                 </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statValue}>{pendingTasks}</Text>
-                  <Text style={styles.statLabel}>Pending</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statValue}>{totalTasks}</Text>
-                  <Text style={styles.statLabel}>Total</Text>
-                </View>
-              </View>
+              ))}
             </View>
           </View>
 
-          {/* Tasks List */}
-          <View style={styles.tasksSection}>
-            <Text style={styles.sectionTitle}>Today's Deliveries</Text>
-            {tasks && tasks.length > 0 ? (
-              tasks.map(renderTaskCard)
-            ) : (
-              <View style={styles.emptyContainer}>
-                <View style={styles.emptyIconContainer}>
-                  <Icon name="check-circle" size={p(48)} color="#059669" />
-                </View>
-                <Text style={styles.emptyText}>No tasks for today!</Text>
-                <Text style={styles.emptySubtext}>All deliveries are completed</Text>
-              </View>
-            )}
+          {/* Tasks */}
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionTitle}>Today's deliveries</Text>
+            {tasks?.length > 0 && <Text style={styles.countBadge}>{tasks.length}</Text>}
           </View>
+          {tasks && tasks.length > 0 ? (
+            tasks.map(renderTaskCard)
+          ) : (
+            <View style={styles.emptyContainer}>
+              <View style={styles.emptyIconContainer}>
+                <Icon name="checkmark-done-outline" size={p(36)} color={COLORS.green} />
+              </View>
+              <Text style={styles.emptyText}>No tasks for today</Text>
+              <Text style={styles.emptySubtext}>All deliveries are completed</Text>
+            </View>
+          )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(12),
-  },
-  progressSection: {
-    marginBottom: p(12),
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28), gap: p(12) },
+
+  // Progress
   progressCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(16),
   },
-  progressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  progressHeader: { flexDirection: 'row', alignItems: 'center' },
+  progressIcon: {
+    width: p(32),
+    height: p(32),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    marginBottom: p(12),
+    justifyContent: 'center',
+    marginRight: p(10),
   },
-  progressTitle: {
-    fontSize: fontSizes.base,
+  progressTitle: { flex: 1, fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  progressPercentage: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  progressBar: { height: p(8), borderRadius: p(4), backgroundColor: COLORS.bg, marginTop: p(14), overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: p(4), backgroundColor: COLORS.green },
+  progressStats: { flexDirection: 'row', gap: p(8), marginTop: p(14) },
+  statItem: { flex: 1, alignItems: 'center', backgroundColor: COLORS.bg, borderRadius: p(12), paddingVertical: p(10) },
+  statValue: { fontSize: p(18), fontFamily: 'Poppins-Bold' },
+  statLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Section
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: p(8), marginTop: p(4) },
+  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  countBadge: {
+    fontSize: p(11),
     fontFamily: 'Poppins-Bold',
-    color: '#333',
-  },
-  progressPercentage: {
-    fontSize: p(18),
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-  },
-  progressBar: {
-    height: p(6),
-    backgroundColor: '#e9ecef',
-    borderRadius: p(3),
-    marginBottom: p(12),
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#019a34',
-    borderRadius: p(3),
-  },
-  progressStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  statItem: {
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: p(16),
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-    marginBottom: p(2),
-  },
-  statLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  tasksSection: {
-    marginBottom: p(12),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(12),
-  },
-  taskCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    marginBottom: p(6),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+    color: COLORS.textMuted,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(10),
+    paddingHorizontal: p(8),
+    paddingVertical: p(1),
     overflow: 'hidden',
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: p(10),
-    paddingTop: p(10),
-    paddingBottom: p(6),
-    backgroundColor: '#fafafa',
-  },
-  taskInfo: {
-    flex: 1,
-  },
-  orderIdContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(2),
-  },
-  orderId: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Bold',
-    color: '#2563eb',
-    marginLeft: p(3),
-  },
-  customerName: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#1f2937',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: p(6),
-    paddingVertical: p(3),
-    borderRadius: p(10),
-  },
-  statusDot: {
-    width: p(3),
-    height: p(3),
-    borderRadius: p(1.5),
-    backgroundColor: '#fff',
-    marginRight: p(3),
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
-  cardContent: {
-    paddingHorizontal: p(10),
-    paddingBottom: p(6),
-  },
-  taskDetails: {
-    marginBottom: p(6),
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(3),
-  },
-  detailIconContainer: {
-    width: p(14),
-    height: p(14),
-    borderRadius: p(7),
-    backgroundColor: '#f3f4f6',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: p(5),
-  },
-  detailText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#4a4a4a',
-    flex: 1,
-  },
-  amountSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: p(6),
-    paddingHorizontal: p(6),
-    backgroundColor: '#f8fafc',
-    borderRadius: p(4),
+
+  // Task card
+  taskCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: p(6),
+    borderColor: COLORS.border,
+    padding: p(14),
+    gap: p(12),
   },
-  amountContainer: {
-    flex: 1,
-  },
-  amountLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#666',
-    marginBottom: p(1),
-  },
-  totalAmount: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    color: '#059669',
-  },
-  deliveryIconContainer: {
-    width: p(20),
-    height: p(20),
-    borderRadius: p(10),
-    backgroundColor: '#dbeafe',
+  cardTop: { flexDirection: 'row', alignItems: 'center' },
+  orderIcon: {
+    width: p(40),
+    height: p(40),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: p(12),
   },
-  itemsSection: {
-    marginBottom: p(6),
-  },
-  itemsLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(1),
-  },
-  itemsText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-  },
-  actionButtons: {
+  orderId: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
+  metaText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  totalAmount: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green, marginLeft: p(8) },
+  infoBox: { backgroundColor: COLORS.bg, borderRadius: p(12), padding: p(10), gap: p(6) },
+  infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: p(8) },
+  infoStrong: { flex: 1, fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  infoText: { flex: 1, fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  itemsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6) },
+  itemChip: {
     flexDirection: 'row',
-    paddingHorizontal: p(10),
-    paddingBottom: p(6),
-    paddingTop: p(4),
+    alignItems: 'center',
+    gap: p(4),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
   },
+  itemChipText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  pillsRow: { flexDirection: 'row', alignItems: 'center' },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(5),
+    borderRadius: p(20),
+    paddingHorizontal: p(9),
+    paddingVertical: p(3),
+  },
+  statusDot: { width: p(6), height: p(6), borderRadius: p(3) },
+  statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+
+  // Actions
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: p(10),
-    paddingVertical: p(6),
-    borderRadius: p(4),
-    gap: p(3),
-    flex: 1,
+    gap: p(8),
+    height: p(44),
+    borderRadius: p(12),
+    backgroundColor: COLORS.green,
   },
-  startButton: {
-    backgroundColor: '#019a34',
-  },
-  completeButton: {
-    backgroundColor: '#28a745',
-  },
-  paymentButton: {
-    backgroundColor: '#007bff',
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  actionButtonText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
+  actionButtonOutline: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: '#CDEBD2' },
+  disabledButton: { opacity: 0.6 },
+  actionButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  actionButtonTextOutline: { color: COLORS.green },
   completedIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(6),
-    backgroundColor: '#d1fae5',
-    borderRadius: p(6),
     gap: p(6),
-    marginHorizontal: p(10),
-    marginBottom: p(6),
+    height: p(40),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
   },
-  completedText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#059669',
-  },
-  cardFooter: {
-    height: p(1),
-    backgroundColor: '#019a34',
-    opacity: 0.1,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: p(40),
-  },
+  completedText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+
+  // Empty
+  emptyContainer: { alignItems: 'center', paddingVertical: p(40) },
   emptyIconContainer: {
-    width: p(60),
-    height: p(60),
-    borderRadius: p(30),
-    backgroundColor: '#f3f4f6',
+    width: p(80),
+    height: p(80),
+    borderRadius: p(40),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: p(12),
   },
-  emptyText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(6),
-  },
-  emptySubtext: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-  },
-  loadingContainer: {
-    flex: 1,
-    padding: p(12),
-  },
-  skeletonCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(8),
-    gap: p(6),
-  },
+  emptyText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(14) },
+  emptySubtext: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(2) },
 });
 
 export default TodaysTaskScreen;

@@ -180,11 +180,11 @@ const OrderDetailsScreen = ({ navigation, route }) => {
   };
   const getTone = (status) => STATUS_TONES[(status || '').toLowerCase()] || [COLORS.textMuted, COLORS.bg];
 
-  const StatusPill = ({ status, icon }) => {
+  const StatusPill = ({ status }) => {
     const [color, bg] = getTone(status);
     return (
       <View style={[styles.pill, { backgroundColor: bg }]}>
-        {icon ? <Ionicons name={icon} size={p(12)} color={color} /> : <View style={[styles.pillDot, { backgroundColor: color }]} />}
+        <View style={[styles.pillDot, { backgroundColor: color }]} />
         <Text style={[styles.pillText, { color }]}>{formatStatusText(status)}</Text>
       </View>
     );
@@ -254,7 +254,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
   const renderActionBanner = () =>
     pendingItems.length > 0 ? (
       <View style={styles.actionBanner}>
-        <Ionicons name="alert-circle" size={p(20)} color="#B7791F" />
+        <Ionicons name="alert-circle-outline" size={p(20)} color="#D9822B" />
         <View style={styles.flex1}>
           <Text style={styles.actionBannerTitle}>Action needed</Text>
           <Text style={styles.actionBannerText}>
@@ -279,7 +279,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
             <View key={index} style={[styles.itemRow, index > 0 && styles.itemRowBorder]}>
               <View style={styles.itemTop}>
                 <View style={styles.itemThumb}>
-                  <Ionicons name="leaf" size={p(18)} color={COLORS.green} />
+                  <Ionicons name="leaf-outline" size={p(18)} color={COLORS.green} />
                 </View>
                 <View style={styles.flex1}>
                   <Text style={styles.itemName} numberOfLines={1}>{item.vegetable_name || 'Unknown item'}</Text>
@@ -398,7 +398,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
           <View style={styles.sheetItem}>
             <View style={styles.itemThumb}>
-              <Ionicons name="leaf" size={p(18)} color={COLORS.green} />
+              <Ionicons name="leaf-outline" size={p(18)} color={COLORS.green} />
             </View>
             <View style={styles.flex1}>
               <Text style={styles.itemName}>{selectedItem?.vegetable_name}</Text>
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: p(4),
+    gap: p(5),
     borderRadius: p(20),
     paddingHorizontal: p(9),
     paddingVertical: p(3),
@@ -578,13 +578,9 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
   metaText: { flexShrink: 1, fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
   earnBox: {
-    backgroundColor: COLORS.greenLight,
-    borderRadius: p(12),
-    paddingHorizontal: p(12),
-    paddingVertical: p(6),
     alignItems: 'flex-end',
   },
-  earnLabel: { fontSize: p(10), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  earnLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
   amountText: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.green, lineHeight: p(26) },
   heroDivider: { height: 1, backgroundColor: '#F0F0F0', marginVertical: p(14) },
   heroStats: { flexDirection: 'row', justifyContent: 'space-between', gap: p(8) },
@@ -597,14 +593,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(10),
-    backgroundColor: '#FFF6E5',
+    backgroundColor: '#FFFBF2',
     borderRadius: p(14),
     borderWidth: 1,
-    borderColor: '#F7DFAE',
+    borderColor: '#F5E6C8',
     padding: p(12),
   },
-  actionBannerTitle: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: '#8A5A00' },
-  actionBannerText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: '#8A5A00' },
+  actionBannerTitle: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  actionBannerText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
 
   // Cards
   card: {
@@ -674,7 +670,7 @@ const styles = StyleSheet.create({
     height: p(40),
     borderRadius: p(10),
   },
-  rejectOutline: { borderWidth: 1, borderColor: '#F3B8BE', backgroundColor: '#FFF7F8' },
+  rejectOutline: { borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   acceptFilled: { backgroundColor: COLORS.green },
   itemActionText: { fontSize: p(13), fontFamily: 'Poppins-Bold' },
 
@@ -684,12 +680,12 @@ const styles = StyleSheet.create({
     width: p(42),
     height: p(42),
     borderRadius: p(21),
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: p(12),
   },
-  avatarText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  avatarText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green },
   customerName: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
   addressBox: { backgroundColor: COLORS.bg, borderRadius: p(12), padding: p(12) },
   addressLabel: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.text, marginBottom: p(2) },
@@ -748,7 +744,7 @@ const styles = StyleSheet.create({
   },
   sheetButtonPrimary: { backgroundColor: COLORS.green },
   sheetButtonDanger: { backgroundColor: COLORS.red },
-  sheetButtonDangerOutline: { borderWidth: 1, borderColor: '#F3B8BE', backgroundColor: '#FFF7F8' },
+  sheetButtonDangerOutline: { borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   sheetButtonGhost: { backgroundColor: COLORS.bg },
   sheetButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
   sheetButtonGhostText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },

@@ -3,8 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   Image,
@@ -12,13 +10,15 @@ import {
   Alert
 } from 'react-native';
 import { SkeletonLoader } from '../../../components';
-import CommonHeader from '../../../components/CommonHeader';
+import CustomerHeader from '../../../components/CustomerHeader';
+import ProfileView from '../../../components/ProfileView';
 import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout } from '../../../redux/slices/authSlice';
+import { logout, ROLES } from '../../../redux/slices/authSlice';
 import { fetchProfile, deleteProfile } from '../../../redux/slices/profileSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
@@ -318,181 +318,43 @@ const DeliveryProfileScreen = ({ navigation }) => {
     }
   };
 
-  const ProfileHeader = () => (
-    <View style={styles.profileHeader}>
-      <View style={styles.avatarContainer}>
-        <TouchableOpacity style={styles.avatar} onPress={handleCameraPress}>
-          {(profile?.profile_picture || user?.profile_picture) ? (
-            <Image
-              source={{ uri: `https://kisancart.in/storage/${profile?.profile_picture || user?.profile_picture}` }}
-              style={styles.profileImage}
-            />
-          ) : (
-            <Icon name="user" size={40} color="#019a34" />
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.cameraIconOverlay, isProcessingImage && styles.cameraIconDisabled]}
-          onPress={handleCameraPress}
-          disabled={isProcessingImage}
-        >
-          {isProcessingImage ? (
-            <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-          ) : (
-            <Icon name="camera" size={16} color="#fff" />
-          )}
-        </TouchableOpacity>
-      </View>
-      <Text style={styles.userName}>{user?.name || 'Delivery Agent'}</Text>
-      <Text style={styles.userEmail}>{user?.email || 'Loading...'}</Text>
-    </View>
-  );
-
-  const QuickActionsSection = () => (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
-
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ProfileEdit')}>
-        <View style={styles.actionIcon}>
-          <Icon name="user" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Manage Profile</Text>
-          <Text style={styles.actionSubtitle}>
-            Edit personal information & address
-          </Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ChangePassword')}>
-        <View style={styles.actionIcon}>
-          <Icon name="lock" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Change Password</Text>
-          <Text style={styles.actionSubtitle}>
-            Update your account password
-          </Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('DeliveryHistory')}>
-        <View style={styles.actionIcon}>
-          <Icon name="history" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Delivery History</Text>
-          <Text style={styles.actionSubtitle}>View your delivery history</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.actionItem}
-        onPress={handleHelpCenterPress}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="life-ring" size={20} color="#019a34" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Help Center</Text>
-          <Text style={styles.actionSubtitle}>Get support and help</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-      {/* soft delete account */}
-      <TouchableOpacity
-        style={[styles.actionItem, deleteProfileLoading && styles.actionItemDisabled]}
-        onPress={handleDeleteAccount}
-        disabled={deleteProfileLoading}
-      >
-        <View style={styles.actionIcon}>
-          <Icon name="trash" size={20} color="#dc3545" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={[styles.actionTitle, styles.logoutTitle]}>
-            {deleteProfileLoading ? 'Deleting Account...' : 'Delete Account'}
-          </Text>
-          <Text style={[styles.actionSubtitle]}>
-            Delete your account
-          </Text>
-        </View>
-        {deleteProfileLoading ? (
-          <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-        ) : (
-          <Icon name="chevron-right" size={16} color="#999" />
-        )}
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.actionItem} onPress={handleLogout}>
-        <View style={[styles.actionIcon, styles.logoutIcon]}>
-          <Icon name="sign-out" size={20} color="#dc3545" />
-        </View>
-        <View style={styles.actionContent}>
-          <Text style={[styles.actionTitle, styles.logoutTitle]}>Logout</Text>
-          <Text style={styles.actionSubtitle}>Sign out of your account</Text>
-        </View>
-        <Icon name="chevron-right" size={16} color="#999" />
-      </TouchableOpacity>
-    </View>
-  );
+  // Role name from the account (role_id), e.g. "Delivery Boy"
+  const roleName = Object.values(ROLES).find(role => role.id === user?.role_id)?.name;
+  const picture = profile?.profile_picture || user?.profile_picture;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Profile"
+    <View style={styles.container}>
+      <CustomerHeader
+        title="Profile"
         showBackButton={false}
-        showNotification={true}
-        onNotificationPress={handleNotificationPress}
+        showNotification={false}
         navigation={navigation}
       />
 
-      {loading ? (
-        <View style={styles.content}>
-          {/* Skeleton loader for profile header */}
-          <View style={styles.skeletonProfileHeader}>
-            <View style={styles.skeletonAvatarContainer}>
-              <SkeletonLoader type="category" width={p(100)} height={p(100)} borderRadius={p(50)} />
-              <View style={styles.skeletonCameraIcon}>
-                <SkeletonLoader type="category" width={p(40)} height={p(40)} borderRadius={p(20)} />
-              </View>
-            </View>
-            <SkeletonLoader type="text" width="60%" height={p(24)} style={styles.skeletonUserName} />
-            <SkeletonLoader type="text" width="40%" height={p(16)} style={styles.skeletonUserEmail} />
-          </View>
-
-          {/* Skeleton loader for quick actions */}
-          <View style={styles.skeletonSection}>
-            <SkeletonLoader type="text" width="40%" height={p(20)} style={styles.skeletonSectionTitle} />
-            {[1, 2, 3, 4].map((item) => (
-              <View key={item} style={styles.skeletonActionItem}>
-                <SkeletonLoader type="category" width={p(40)} height={p(40)} borderRadius={p(20)} />
-                <View style={styles.skeletonActionContent}>
-                  <SkeletonLoader type="text" width="70%" height={p(16)} style={styles.skeletonActionTitle} />
-                  <SkeletonLoader type="text" width="50%" height={p(12)} style={styles.skeletonActionSubtitle} />
-                </View>
-                <SkeletonLoader type="category" width={p(16)} height={p(16)} borderRadius={p(8)} />
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : profileState.error ? (
-        <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={50} color="#dc3545" />
-          <Text style={styles.errorText}>Failed to load profile</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchProfile())}>
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          <ProfileHeader />
-          <QuickActionsSection />
-        </ScrollView>
-      )}
+      <ProfileView
+        loading={loading}
+        error={profileState.error}
+        onRetry={() => dispatch(fetchProfile())}
+        name={user?.name || 'Delivery Partner'}
+        email={user?.email || 'Loading...'}
+        roleName={roleName}
+        imageUri={picture ? `https://kisancart.in/storage/${picture}` : null}
+        isProcessingImage={isProcessingImage}
+        onCameraPress={handleCameraPress}
+        sections={[
+          [
+            { icon: 'user', title: 'Manage profile', subtitle: 'Edit personal information & address', onPress: () => navigation.navigate('ProfileEdit') },
+            { icon: 'history', title: 'Delivery history', subtitle: 'View your delivery history', onPress: () => navigation.navigate('DeliveryHistory') },
+          ],
+          [
+            { icon: 'life-ring', title: 'Help & support', subtitle: 'FAQs and customer care', onPress: handleHelpCenterPress },
+            { icon: 'lock', title: 'Change password', subtitle: 'Update your account password', onPress: () => navigation.navigate('ChangePassword') },
+          ],
+        ]}
+        onLogout={handleLogout}
+        onDelete={handleDeleteAccount}
+        deleteLoading={deleteProfileLoading}
+      />
 
       <CustomModal
         visible={showPhotoModal}
@@ -525,9 +387,9 @@ const DeliveryProfileScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showLogoutModal}
         onClose={() => setShowLogoutModal(false)}
-        title="Confirm Logout"
-        message="Are you sure you want to logout?"
-        confirmText="Logout"
+        title="Log out?"
+        message="You will need to sign in again to continue."
+        confirmText="Log out"
         cancelText="Cancel"
         onConfirm={handleConfirmLogout}
         onCancel={() => setShowLogoutModal(false)}
@@ -539,45 +401,51 @@ const DeliveryProfileScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
-        title="Delete Account"
-        message="Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently lost."
-        confirmText={deleteProfileLoading ? "Deleting..." : "Delete Account"}
+        title="Delete account?"
+        message="Your account and data will be permanently removed. This cannot be undone."
+        confirmText={deleteProfileLoading ? "Deleting…" : "Delete"}
         cancelText="Cancel"
         onConfirm={handleConfirmDelete}
         onCancel={() => setShowDeleteModal(false)}
         type="danger"
         confirmDisabled={deleteProfileLoading}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
   },
   content: {
     flex: 1,
-    paddingHorizontal: p(12),
+    paddingHorizontal: p(14),
   },
 
   // Profile Header
   profileHeader: {
     alignItems: 'center',
     paddingVertical: p(20),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginTop: p(14),
+    marginBottom: p(14),
   },
   avatarContainer: {
     alignItems: 'center',
     marginBottom: p(10),
   },
   avatar: {
-    width: p(80),
-    height: p(80),
-    borderRadius: p(40),
-    borderWidth: 2,
-    borderColor: '#019a34',
-    backgroundColor: '#f0f8f0',
+    width: p(72),
+    height: p(72),
+    borderRadius: p(36),
+    borderWidth: 1.5,
+    borderColor: '#D6EEDB',
+    backgroundColor: COLORS.greenLight,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -585,92 +453,73 @@ const styles = StyleSheet.create({
   profileImage: {
     width: '100%',
     height: '100%',
-    borderRadius: p(40),
+    borderRadius: p(36),
   },
   cameraIconOverlay: {
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: '#019a34',
-    borderRadius: p(16),
-    width: p(32),
-    height: p(32),
+    backgroundColor: COLORS.green,
+    borderRadius: p(14),
+    width: p(28),
+    height: p(28),
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: COLORS.white,
   },
   cameraIconDisabled: {
     backgroundColor: '#95a5a6',
     opacity: 0.7,
   },
   userName: {
-    fontSize: fontSizes.base,
-    color: '#333',
-    marginBottom: p(3),
+    fontSize: p(18),
+    color: COLORS.text,
+    marginBottom: p(2),
     fontFamily: 'Poppins-Bold',
   },
   userEmail: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(12),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
 
-  // Sections
-  section: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+  menuCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: p(14),
+    overflow: 'hidden',
   },
-  sectionTitle: {
-    fontSize: fontSizes.base,
-    color: '#333',
-    marginBottom: p(12),
-    fontFamily: 'Poppins-Bold',
-  },
-
-  // Action Items
-  actionItem: {
+  menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(10),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    paddingHorizontal: p(12),
+    paddingVertical: p(12),
   },
-  actionIcon: {
-    width: p(32),
-    height: p(32),
-    borderRadius: p(16),
-    backgroundColor: '#f0f8f0',
-    justifyContent: 'center',
+  menuRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+  menuIcon: {
+    width: p(36),
+    height: p(36),
+    borderRadius: p(18),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    marginRight: p(10),
+    justifyContent: 'center',
+    marginRight: p(12),
   },
-  actionContent: {
-    flex: 1,
-  },
-  actionTitle: {
-    fontSize: fontSizes.sm,
-    color: '#333',
-    marginBottom: p(1),
-    fontFamily: 'Poppins-SemiBold',
-  },
-  actionSubtitle: {
-    fontSize: fontSizes.xs,
-    color: '#666',
+  menuIconDanger: { backgroundColor: '#FDECEE' },
+  menuContent: { flex: 1 },
+  menuTitle: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  menuTitleDanger: { color: COLORS.red },
+  menuSubtitle: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  footerNote: {
+    textAlign: 'center',
+    fontSize: p(11),
+    color: COLORS.textLight,
     fontFamily: 'Poppins-Regular',
-  },
-  logoutIcon: {
-    backgroundColor: '#ffebee', // A light red background for destructive actions
-  },
-  logoutTitle: {
-    color: '#dc3545', // Red color for destructive action
+    marginTop: p(6),
+    marginBottom: p(28),
   },
 
   // Skeleton Loader Styles
@@ -701,11 +550,8 @@ const styles = StyleSheet.create({
     borderRadius: p(8),
     padding: p(12),
     marginBottom: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   skeletonSectionTitle: {
     marginBottom: p(12),
@@ -731,19 +577,19 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f6fbf7',
+    backgroundColor: COLORS.bg,
     padding: p(12),
   },
   errorText: {
     marginTop: p(8),
     fontSize: fontSizes.sm,
-    color: '#dc3545',
+    color: COLORS.red,
     fontFamily: 'Poppins-Regular',
     textAlign: 'center',
   },
   retryButton: {
     marginTop: p(12),
-    backgroundColor: '#019a34',
+    backgroundColor: COLORS.green,
     paddingVertical: p(8),
     paddingHorizontal: p(16),
     borderRadius: p(6),

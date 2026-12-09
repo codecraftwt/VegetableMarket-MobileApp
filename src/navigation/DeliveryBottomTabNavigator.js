@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
-import Icon from 'react-native-vector-icons/Ionicons';
+import { makeTabScreenOptions } from './tabBarTheme';
 import DeliveryProfileScreen from '../screens/delivery/Profile/DeliveryProfileScreen';
 import DeliveryDashboardScreen from '../screens/delivery/Dashboard/DeliveryDashboardScreen';
 import DeliveriesScreen from '../screens/delivery/Deliveries/DeliveriesScreen';
@@ -10,51 +10,26 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
 
+// [active, inactive] icon per tab
+const TAB_ICONS = {
+  Dashboard: ['home', 'home-outline'],
+  Deliveries: ['bicycle', 'bicycle-outline'],
+  TodaysTask: ['calendar', 'calendar-outline'],
+  Profile: ['person', 'person-outline'],
+};
+
 const DeliveryBottomTabNavigator = () => {
   const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName;
-          
-          if (route.name === 'Dashboard') {
-            iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'Deliveries') {
-            iconName = focused ? 'bicycle' : 'bicycle-outline';
-          } else if (route.name === 'TodaysTask') {
-            iconName = focused ? 'checkmark-circle' : 'checkmark-circle-outline';
-          } else if (route.name === 'Profile') {
-            iconName = focused ? 'person' : 'person-outline';
-          }
-          
-          return <Icon name={iconName} size={size} color={color} />;
-        },
-        tabBarActiveTintColor: '#019a34',
-        tabBarInactiveTintColor: '#999',
-        tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopWidth: 1,
-          borderTopColor: '#e9ecef',
-          paddingVertical: 4,
-          paddingHorizontal: 20,
-          // height: 75,
-          height: 55 + insets.bottom, 
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          marginTop: 2,
-          fontFamily: 'Poppins-SemiBold',
-        },
-        headerShown: false,
-      })}
+      screenOptions={makeTabScreenOptions({ insets, icons: TAB_ICONS })}
     >
       <Tab.Screen 
         name="Dashboard" 
         component={DeliveryDashboardScreen}
         options={{
-          tabBarLabel: 'Dashboard',
+          tabBarLabel: 'Home',
         }}
       />
       <Tab.Screen 

@@ -1,43 +1,85 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
-  Dimensions,
   Image,
+  StatusBar,
+  Platform,
+  RefreshControl,
 } from 'react-native';
-import CommonHeader from '../../../components/CommonHeader';
-import { SkeletonLoader } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import { p } from '../../../utils/Responsive';
-import { fontSizes } from '../../../utils/fonts';
-import { useDispatch, useSelector } from 'react-redux';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useDispatch, useSelector } from 'react-redux';
+import { SkeletonLoader } from '../../../components';
+import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from '../../../components/StatusBarSpacer';
+import { p } from '../../../utils/Responsive';
+import { COLORS } from '../../../utils/theme';
 import { fetchDeliveryDashboard } from '../../../redux/slices/deliveryDashboardSlice';
 
-const { width } = Dimensions.get('window');
+// Soft status tones: [text, background]
+const STATUS_TONES = {
+  pending: ['#B7791F', '#FFF6E5'],
+  assigned: ['#B7791F', '#FFF6E5'],
+  processing: ['#1565C0', '#E3F2FD'],
+  'ready for delivery': ['#1565C0', '#E3F2FD'],
+  'out for delivery': ['#1565C0', '#E3F2FD'],
+  'in transit': ['#1565C0', '#E3F2FD'],
+  'picked up': ['#1565C0', '#E3F2FD'],
+  'on route': ['#1565C0', '#E3F2FD'],
+  delivered: [COLORS.green, COLORS.greenLight],
+  accepted: [COLORS.green, COLORS.greenLight],
+  canceled: [COLORS.red, '#FDECEE'],
+  cancelled: [COLORS.red, '#FDECEE'],
+  rejected: [COLORS.red, '#FDECEE'],
+};
 
 const DeliveryDashboardScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { user } = useSelector(state => state.auth);
-  const { dashboardData, loading, error } = useSelector(state => state.deliveryDashboard);
+  const { dashboardData, loading } = useSelector(state => state.deliveryDashboard);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      loadDashboardData();
-    }, [])
-  );
-
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     try {
       await dispatch(fetchDeliveryDashboard());
     } catch (error) {
       console.log('Error loading dashboard data:', error);
     }
+  }, [dispatch]);
+
+  // Refresh on focus + yellow status bar behind the yellow header
+  useFocusEffect(
+    useCallback(() => {
+      loadDashboardData();
+
+      const applyYellow = () => {
+        setStatusBarSpacerColor(COLORS.yellow);
+        StatusBar.setBarStyle('dark-content');
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(COLORS.yellow);
+        }
+      };
+      applyYellow();
+      const timerId = setTimeout(applyYellow, 50);
+
+      return () => {
+        clearTimeout(timerId);
+        setStatusBarSpacerColor(null);
+        StatusBar.setBarStyle('light-content');
+        if (Platform.OS === 'android') {
+          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
+        }
+      };
+    }, [loadDashboardData]),
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadDashboardData();
+    setRefreshing(false);
   };
 
   const handleNotificationPress = () => {
@@ -61,15 +103,11 @@ const DeliveryDashboardScreen = ({ navigation }) => {
   };
 
   // Helper function to normalize status strings
-  const normalizeStatus = (status) => {
-    return status?.toString().toLowerCase().replace(/_/g, ' ') || '';
-  };
+  const normalizeStatus = (status) => status?.toString().toLowerCase().replace(/_/g, ' ') || '';
 
   const getFriendlyStatus = (status) => {
     if (!status) return 'Pending';
-    
     const normalizedStatus = normalizeStatus(status);
-    
     switch (normalizedStatus) {
       case 'pending':
         return 'Pending';
@@ -99,7 +137,6 @@ const DeliveryDashboardScreen = ({ navigation }) => {
       case 'on route':
         return 'On Route';
       default:
-        // Capitalize first letter of each word for any other status
         return normalizedStatus
           .split(' ')
           .map(word => word.charAt(0).toUpperCase() + word.slice(1))
@@ -107,495 +144,337 @@ const DeliveryDashboardScreen = ({ navigation }) => {
     }
   };
 
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
 
-  const renderStatsCard = (title, value, icon, color, onPress) => (
-    <TouchableOpacity style={styles.statCard} onPress={onPress}>
-      <View style={[styles.statIcon, { backgroundColor: color + '20' }]}>
-        <Icon name={icon} size={p(24)} color={color} />
-      </View>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{title}</Text>
-    </TouchableOpacity>
-  );
-
-  const renderQuickAction = (title, icon, color, onPress) => (
-    <TouchableOpacity style={styles.quickActionCard} onPress={onPress}>
-      <View style={[styles.quickActionIcon, { backgroundColor: color + '20' }]}>
-        <Icon name={icon} size={p(28)} color={color} />
-      </View>
-      <Text style={styles.quickActionText}>{title}</Text>
-    </TouchableOpacity>
-  );
-
-  const renderSkeletonLoader = () => (
-    <View style={styles.skeletonContainer}>
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="60%" borderRadius={p(4)} />
-        <SkeletonLoader height={p(16)} width="40%" borderRadius={p(4)} />
-      </View>
-      
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
-        <View style={styles.skeletonStats}>
-          {[1, 2, 3, 4].map((index) => (
-            <View key={index} style={styles.skeletonStatCard}>
-              <SkeletonLoader height={p(36)} width={p(36)} borderRadius={p(18)} />
-              <SkeletonLoader height={p(16)} width="80%" borderRadius={p(4)} />
-              <SkeletonLoader height={p(12)} width="60%" borderRadius={p(4)} />
-            </View>
-          ))}
+  const renderHeader = () => (
+    <View style={styles.greetingHeader}>
+      <View style={styles.greetingLeft}>
+        <View style={styles.brandRow}>
+          <View style={styles.brandBadge}>
+            <Text style={styles.brandBadgeText}>K</Text>
+          </View>
+          <Text style={styles.greetingSmall}>{getGreeting()}</Text>
         </View>
+        <Text style={styles.greetingTitle} numberOfLines={1}>
+          {user?.name || 'Delivery Partner'}
+        </Text>
       </View>
-      
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="30%" borderRadius={p(4)} />
-        <View style={styles.skeletonActions}>
-          {[1, 2].map((index) => (
-            <SkeletonLoader key={index} height={p(80)} width="45%" borderRadius={p(8)} />
-          ))}
-        </View>
-      </View>
-      
-      <View style={styles.skeletonSection}>
-        <SkeletonLoader height={p(20)} width="40%" borderRadius={p(4)} />
-        <View style={styles.skeletonDeliveries}>
-          {[1, 2, 3].map((index) => (
-            <SkeletonLoader key={index} height={p(60)} width="100%" borderRadius={p(8)} />
-          ))}
-        </View>
+      <View style={styles.headerActions}>
+        <TouchableOpacity style={styles.bellButton} onPress={handleNotificationPress} activeOpacity={0.75}>
+          <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.headerAvatar} onPress={() => handleQuickAction('profile')} activeOpacity={0.75}>
+          {user?.profile_image ? (
+            <Image source={{ uri: `https://kisancart.in/storage/${user.profile_image}` }} style={styles.headerAvatarImage} />
+          ) : (
+            <Ionicons name="person-outline" size={p(20)} color={COLORS.white} />
+          )}
+        </TouchableOpacity>
       </View>
     </View>
   );
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#019a34" barStyle="light-content" />
-      <CommonHeader
-        screenName="Dashboard"
-        showNotification={true}
-        onNotificationPress={handleNotificationPress}
-        navigation={navigation}
-      />
+  const renderStatsCard = (title, value, icon, color, bg, onPress) => (
+    <TouchableOpacity style={styles.statCard} onPress={onPress} activeOpacity={0.8}>
+      <View style={[styles.statIcon, { backgroundColor: bg }]}>
+        <Ionicons name={icon} size={p(17)} color={color} />
+      </View>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>{title}</Text>
+    </TouchableOpacity>
+  );
 
-      {loading ? (
+  const renderQuickAction = (title, subtitle, icon, onPress) => (
+    <TouchableOpacity style={styles.quickActionCard} onPress={onPress} activeOpacity={0.8}>
+      <View style={styles.quickActionIcon}>
+        <Ionicons name={icon} size={p(20)} color={COLORS.green} />
+      </View>
+      <View style={styles.flex1}>
+        <Text style={styles.quickActionText}>{title}</Text>
+        <Text style={styles.quickActionSub} numberOfLines={1}>{subtitle}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={p(16)} color={COLORS.textLight} />
+    </TouchableOpacity>
+  );
+
+  const renderSkeletonLoader = () => (
+    <View style={styles.content}>
+      <View style={styles.statsGrid}>
+        {[1, 2, 3, 4].map((index) => (
+          <View key={index} style={styles.statCard}>
+            <SkeletonLoader height={p(32)} width={p(32)} borderRadius={p(16)} />
+            <SkeletonLoader height={p(20)} width="45%" borderRadius={p(4)} />
+            <SkeletonLoader height={p(12)} width="80%" borderRadius={p(4)} />
+          </View>
+        ))}
+      </View>
+      <SkeletonLoader height={p(64)} width="100%" borderRadius={p(14)} />
+      <SkeletonLoader height={p(64)} width="100%" borderRadius={p(14)} />
+      <SkeletonLoader height={p(180)} width="100%" borderRadius={p(16)} />
+    </View>
+  );
+
+  const assigned = dashboardData?.assigned_deliveries || [];
+
+  return (
+    <View style={styles.container}>
+      {renderHeader()}
+
+      {loading && !dashboardData ? (
         renderSkeletonLoader()
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Welcome Section */}
-          <View style={styles.welcomeSection}>
-            <View style={styles.welcomeContent}>
-              <View style={styles.welcomeTextContainer}>
-                <Text style={styles.welcomeText}>Welcome back,</Text>
-                <Text style={styles.userName}>{user?.name || 'Delivery Agent'}</Text>
-              </View>
-              <View style={styles.profileImageContainer}>
-                {user?.profile_image ? (
-                  <Image
-                    source={{ uri: `https://kisancart.in/storage/${user.profile_image}` }}
-                    style={styles.profileImage}
-                  />
-                ) : (
-                  <View style={styles.profileIcon}>
-                    <Icon name="user" size={p(20)} color="#fff" />
-                  </View>
-                )}
-              </View>
-            </View>
+        <ScrollView
+          style={styles.flex1}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} />}
+        >
+          {/* Overview */}
+          <Text style={styles.sectionTitle}>Overview</Text>
+          <View style={styles.statsGrid}>
+            {renderStatsCard('Total deliveries', dashboardData?.total_deliveries || '0', 'cube-outline',
+              COLORS.green, COLORS.greenLight, () => handleQuickAction('deliveries'))}
+            {renderStatsCard('Pending', dashboardData?.pending_deliveries || '0', 'time-outline',
+              '#B7791F', '#FFF6E5', () => handleQuickAction('deliveries'))}
+            {renderStatsCard('Completed', dashboardData?.completed_deliveries || '0', 'checkmark-circle-outline',
+              COLORS.green, COLORS.greenLight, () => handleQuickAction('todaysTask'))}
+            {renderStatsCard('Today', dashboardData?.todays_deliveries_count || '0', 'calendar-outline',
+              '#1565C0', '#E3F2FD', () => handleQuickAction('todaysTask'))}
           </View>
 
-          {/* Stats Section */}
-          <View style={styles.statsSection}>
-            <Text style={styles.sectionTitle}>Overview</Text>
-            <View style={styles.statsGrid}>
-              {renderStatsCard(
-                'Total Deliveries',
-                dashboardData?.total_deliveries || '0',
-                'truck',
-                '#019a34',
-                () => handleQuickAction('deliveries')
-              )}
-              {renderStatsCard(
-                'Pending Deliveries',
-                dashboardData?.pending_deliveries || '0',
-                'clock-o',
-                '#ffc107',
-                () => handleQuickAction('deliveries')
-              )}
-              {renderStatsCard(
-                'Completed Deliveries',
-                dashboardData?.completed_deliveries || '0',
-                'check-circle',
-                '#28a745',
-                () => handleQuickAction('todaysTask')
-              )}
-              {renderStatsCard(
-                'Deliveries Today',
-                dashboardData?.todays_deliveries_count || '0',
-                'calendar',
-                '#17a2b8',
-                () => handleQuickAction('todaysTask')
-              )}
-            </View>
-          </View>
+          {/* Quick actions */}
+          <Text style={styles.sectionTitle}>Quick actions</Text>
+          {renderQuickAction("Today's tasks", 'Deliveries planned for today', 'today-outline',
+            () => handleQuickAction('todaysTask'))}
+          {renderQuickAction('Delivery history', 'All your completed deliveries', 'time-outline',
+            () => navigation.navigate('DeliveryHistory'))}
 
-          {/* Quick Actions */}
-          <View style={styles.quickActionsSection}>
-            <Text style={styles.sectionTitle}>Quick Actions</Text>
-            <View style={styles.quickActionsGrid}>
-              {renderQuickAction(
-                'View Today\'s',
-                'calendar',
-                '#019a34',
-                () => handleQuickAction('todaysTask')
-              )}
-              {renderQuickAction(
-                'Delivery History',
-                'history',
-                '#28a745',
-                () => navigation.navigate('DeliveryHistory')
-              )}
-            </View>
+          {/* Assigned deliveries */}
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionTitle}>Assigned deliveries</Text>
+            {assigned.length > 0 && <Text style={styles.countBadge}>{assigned.length}</Text>}
           </View>
-
-          {/* Assigned Deliveries */}
-          {/* <View style={styles.assignedDeliveriesSection}>
-            <Text style={styles.sectionTitle}>Assigned Deliveries</Text>
-            <View style={styles.deliveriesCard}>
-              {dashboardData?.assigned_deliveries && dashboardData.assigned_deliveries.length > 0 ? (
-                dashboardData.assigned_deliveries.map((delivery, index) => (
-                  <View key={index} style={styles.deliveryItem}>
+          <View style={styles.deliveriesCard}>
+            {assigned.length > 0 ? (
+              assigned.map((delivery, index) => {
+                const [color, bg] = STATUS_TONES[normalizeStatus(delivery.delivery_status) || 'pending'] || [COLORS.textMuted, COLORS.bg];
+                const id = delivery.order_id || delivery.id;
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    style={[styles.deliveryItem, index > 0 && styles.deliveryBorder]}
+                    activeOpacity={0.8}
+                    onPress={() => navigation.navigate('AssignedDeliveryDetails', { orderId: id, deliveryId: id })}
+                  >
                     <View style={styles.deliveryIcon}>
-                      <Icon name="truck" size={p(20)} color="#019a34" />
+                      <Ionicons name="bicycle-outline" size={p(19)} color={COLORS.green} />
                     </View>
-                    <View style={styles.deliveryContent}>
-                      <Text style={styles.deliveryTitle}>Order #{delivery.order_id || delivery.id}</Text>
-                      <Text style={styles.deliverySubtitle}>
-                        {delivery.customer_name || 'Customer'} • {delivery.delivery_address?.city || 'Location'}
-                      </Text>
-                      <Text style={styles.deliveryStatus}>
-                        Status: {getFriendlyStatus(delivery.delivery_status)}
-                      </Text>
+                    <View style={styles.flex1}>
+                      <Text style={styles.deliveryTitle}>Order #{id}</Text>
+                      <View style={styles.metaRow}>
+                        <Ionicons name="location-outline" size={p(12)} color={COLORS.textMuted} />
+                        <Text style={styles.deliverySubtitle} numberOfLines={1}>
+                          {delivery.customer_name || 'Customer'} • {delivery.delivery_address?.city || 'Location'}
+                        </Text>
+                      </View>
+                      <View style={[styles.statusPill, { backgroundColor: bg }]}>
+                        <View style={[styles.statusDot, { backgroundColor: color }]} />
+                        <Text style={[styles.statusText, { color }]}>{getFriendlyStatus(delivery.delivery_status)}</Text>
+                      </View>
                     </View>
-                    <View style={styles.deliveryAction}>
-                      <TouchableOpacity 
-                        style={styles.viewButton}
-                        onPress={() => navigation.navigate('Deliveries')}
-                      >
-                        <Text style={styles.viewButtonText}>View</Text>
-                      </TouchableOpacity>
+                    <View style={styles.viewButton}>
+                      <Text style={styles.viewButtonText}>View</Text>
+                      <Ionicons name="chevron-forward" size={p(13)} color={COLORS.green} />
                     </View>
-                  </View>
-                ))
-              ) : (
-                <View style={styles.emptyDeliveries}>
-                  <Icon name="truck" size={p(40)} color="#ccc" />
-                  <Text style={styles.emptyDeliveriesText}>No assigned deliveries</Text>
-                  <Text style={styles.emptyDeliveriesSubtext}>Check back later for new assignments</Text>
+                  </TouchableOpacity>
+                );
+              })
+            ) : (
+              <View style={styles.emptyDeliveries}>
+                <View style={styles.emptyIcon}>
+                  <Ionicons name="bicycle-outline" size={p(28)} color={COLORS.textLight} />
                 </View>
-              )}
-            </View>
-          </View> */}
-          <View style={styles.assignedDeliveriesSection}>
-            <Text style={styles.sectionTitle}>Assigned Deliveries</Text>
-            <View style={styles.deliveriesCard}>
-              {dashboardData?.assigned_deliveries && dashboardData.assigned_deliveries.length > 0 ? (
-                dashboardData.assigned_deliveries.map((delivery, index) => (
-                  <View key={index} style={styles.deliveryItem}>
-                    <View style={styles.deliveryIcon}>
-                      <Icon name="truck" size={p(20)} color="#019a34" />
-                    </View>
-                    <View style={styles.deliveryContent}>
-                      <Text style={styles.deliveryTitle}>Order #{delivery.order_id || delivery.id}</Text>
-                      <Text style={styles.deliverySubtitle}>
-                        {delivery.customer_name || 'Customer'} • {delivery.delivery_address?.city || 'Location'}
-                      </Text>
-                      <Text style={styles.deliveryStatus}>
-                        Status: {getFriendlyStatus(delivery.delivery_status)}
-                      </Text>
-                    </View>
-                    <View style={styles.deliveryAction}>
-                      <TouchableOpacity
-                        style={styles.viewButton}
-                        onPress={() => navigation.navigate('AssignedDeliveryDetails', {
-                          orderId: delivery.order_id || delivery.id,
-                          deliveryId: delivery.order_id || delivery.id
-                        })}
-                      >
-                        <Text style={styles.viewButtonText}>View</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))
-              ) : (
-                <View style={styles.emptyDeliveries}>
-                  <Icon name="truck" size={p(40)} color="#ccc" />
-                  <Text style={styles.emptyDeliveriesText}>No assigned deliveries</Text>
-                  <Text style={styles.emptyDeliveriesSubtext}>Check back later for new assignments</Text>
-                </View>
-              )}
-            </View>
+                <Text style={styles.emptyDeliveriesText}>No assigned deliveries</Text>
+                <Text style={styles.emptyDeliveriesSubtext}>Check back later for new assignments</Text>
+              </View>
+            )}
           </View>
         </ScrollView>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6fbf7',
-  },
-  content: {
-    flex: 1,
-    padding: p(16),
-  },
-  welcomeSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    padding: p(16),
-    marginBottom: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  welcomeContent: {
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { padding: p(14), paddingBottom: p(28), gap: p(12) },
+
+  // Header
+  greetingHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    backgroundColor: COLORS.yellow,
+    paddingHorizontal: p(14),
+    paddingTop: p(8),
+    paddingBottom: p(14),
   },
-  welcomeTextContainer: {
-    flex: 1,
-  },
-  welcomeText: {
-    fontSize: fontSizes.lg,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginBottom: p(4),
-  },
-  userName: {
-    fontSize: p(20),
-    fontFamily: 'Poppins-Bold',
-    color: '#019a34',
-  },
-  profileImageContainer: {
+  greetingLeft: { flex: 1, marginRight: p(12) },
+  brandRow: { flexDirection: 'row', alignItems: 'center' },
+  brandBadge: {
+    width: p(20),
+    height: p(20),
+    borderRadius: p(5),
+    backgroundColor: COLORS.green,
     alignItems: 'center',
-  },
-  profileIcon: {
-    width: p(50),
-    height: p(50),
-    borderRadius: p(25),
-    backgroundColor: '#019a34',
     justifyContent: 'center',
+    marginRight: p(6),
+  },
+  brandBadgeText: { color: COLORS.white, fontSize: p(12), lineHeight: p(16), fontFamily: 'Poppins-Bold' },
+  greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#5A4A10' },
+  greetingTitle: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  bellButton: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(19),
+    backgroundColor: 'rgba(255,255,255,0.7)',
     alignItems: 'center',
-    shadowColor: '#019a34',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
+    justifyContent: 'center',
   },
-  profileImage: {
-    width: p(50),
-    height: p(50),
-    borderRadius: p(25),
-    borderWidth: 2,
-    borderColor: '#019a34',
+  headerAvatar: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(19),
+    backgroundColor: COLORS.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  statsSection: {
-    marginBottom: p(16),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.base,
+  headerAvatarImage: { width: '100%', height: '100%' },
+
+  // Sections
+  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(4) },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: p(8), marginTop: p(4) },
+  countBadge: {
+    fontSize: p(11),
     fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(12),
+    color: COLORS.textMuted,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(10),
+    paddingHorizontal: p(8),
+    paddingVertical: p(1),
+    overflow: 'hidden',
+    marginTop: p(4),
   },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: p(8),
-  },
+
+  // Stats
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: p(10) },
   statCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
+    width: '48.5%',
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
     padding: p(12),
-    alignItems: 'center',
-    width: (width - p(48)) / 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+    gap: p(4),
   },
   statIcon: {
-    width: p(36),
-    height: p(36),
-    borderRadius: p(18),
+    width: p(34),
+    height: p(34),
+    borderRadius: p(17),
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: p(6),
+    marginBottom: p(4),
   },
-  statValue: {
-    fontSize: p(16),
-    fontFamily: 'Poppins-Bold',
-    color: '#333',
-    marginBottom: p(2),
-  },
-  statLabel: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    textAlign: 'center',
-  },
-  quickActionsSection: {
-    marginBottom: p(16),
-  },
-  quickActionsGrid: {
-    flexDirection: 'row',
-    gap: p(8),
-  },
+  statValue: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, lineHeight: p(28) },
+  statLabel: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Quick actions
   quickActionCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
+    flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+    gap: p(12),
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(12),
   },
   quickActionIcon: {
     width: p(40),
     height: p(40),
-    borderRadius: p(20),
-    justifyContent: 'center',
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    marginBottom: p(8),
+    justifyContent: 'center',
   },
-  quickActionText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    textAlign: 'center',
-  },
-  assignedDeliveriesSection: {
-    marginBottom: p(28),
-  },
+  quickActionText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  quickActionSub: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  // Assigned deliveries
   deliveriesCard: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(12),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  deliveryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  deliveryIcon: {
-    width: p(32),
-    height: p(32),
+    backgroundColor: COLORS.white,
     borderRadius: p(16),
-    backgroundColor: '#019a3420',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: p(14),
+  },
+  deliveryItem: { flexDirection: 'row', alignItems: 'center', gap: p(12), paddingVertical: p(12) },
+  deliveryBorder: { borderTopWidth: 1, borderTopColor: '#F0F0F0' },
+  deliveryIcon: {
+    width: p(40),
+    height: p(40),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  deliveryTitle: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
+  deliverySubtitle: { flex: 1, fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  statusPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: p(12),
+    alignSelf: 'flex-start',
+    gap: p(5),
+    borderRadius: p(20),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
+    marginTop: p(4),
   },
-  deliveryContent: {
-    flex: 1,
-  },
-  deliveryTitle: {
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-    marginBottom: p(2),
-  },
-  deliverySubtitle: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#666',
-    marginBottom: p(2),
-  },
-  deliveryStatus: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#019a34',
-  },
-  deliveryAction: {
-    marginLeft: p(8),
-  },
+  statusDot: { width: p(6), height: p(6), borderRadius: p(3) },
+  statusText: { fontSize: p(10), fontFamily: 'Poppins-SemiBold' },
   viewButton: {
-    backgroundColor: '#019a34',
-    paddingHorizontal: p(12),
-    paddingVertical: p(6),
-    borderRadius: p(4),
-  },
-  viewButtonText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#fff',
-  },
-  emptyDeliveries: {
-    alignItems: 'center',
-    paddingVertical: p(30),
-  },
-  emptyDeliveriesText: {
-    fontSize: fontSizes.base,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#666',
-    marginTop: p(8),
-    marginBottom: p(4),
-  },
-  emptyDeliveriesSubtext: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    color: '#999',
-    textAlign: 'center',
-  },
-  // Skeleton Loader
-  skeletonContainer: {
-    padding: p(16),
-  },
-  skeletonSection: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    padding: p(16),
-    marginBottom: p(12),
-    gap: p(6),
-  },
-  skeletonStats: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: p(8),
-    marginTop: p(12),
-  },
-  skeletonStatCard: {
-    width: (width - p(64)) / 2,
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    padding: p(12),
     alignItems: 'center',
-    gap: p(6),
+    gap: p(2),
+    borderWidth: 1,
+    borderColor: '#CDEBD2',
+    borderRadius: p(8),
+    paddingHorizontal: p(10),
+    paddingVertical: p(5),
   },
-  skeletonActions: {
-    flexDirection: 'row',
-    gap: p(8),
-    marginTop: p(12),
+  viewButtonText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  emptyDeliveries: { alignItems: 'center', paddingVertical: p(26) },
+  emptyIcon: {
+    width: p(56),
+    height: p(56),
+    borderRadius: p(28),
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  skeletonDeliveries: {
-    gap: p(8),
-    marginTop: p(12),
-  },
+  emptyDeliveriesText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginTop: p(10) },
+  emptyDeliveriesSubtext: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
 });
 
 export default DeliveryDashboardScreen;
