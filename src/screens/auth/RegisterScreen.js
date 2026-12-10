@@ -191,8 +191,8 @@ const RegisterScreen = () => {
       // Only allow letters and spaces, limit length
       processedValue = value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50);
     } else if (field === 'email') {
-      // Allow email characters, limit length
-      processedValue = value.slice(0, 100);
+      // No spaces allowed in email (autocomplete often appends one), limit length
+      processedValue = value.replace(/\s/g, '').slice(0, 100);
     } else if (field === 'password' || field === 'confirmPassword') {
       // Limit password length
       processedValue = value.slice(0, 50);

@@ -20,6 +20,11 @@ export const registerUser = createAsyncThunk(
 
       const apiData = {
         ...userData,
+        // Send clean values: keyboards often add a trailing space (e.g. after autocomplete),
+        // which the app ignores in validation but the server rejects as an invalid email
+        name: (userData.name || '').trim(),
+        email: (userData.email || '').replace(/\s/g, ''),
+        phone: (userData.phone || '').trim(),
         role_id: roleId,
         password_confirmation: userData.confirmPassword,
         // Remove confirmPassword as it's not needed by API

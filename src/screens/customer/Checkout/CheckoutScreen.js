@@ -10,7 +10,8 @@ import {
   Platform,
 } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
@@ -24,6 +25,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 const CheckoutScreen = ({ navigation }) => {
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const { totalAmount, loading, cartItems, addresses: cartAddresses, paymentSettings } = useSelector(state => state.cart);
   const { user, profile, loading: profileLoading } = useSelector(state => state.profile);
   const { isLoggedIn } = useSelector(state => state.auth);
@@ -655,26 +657,26 @@ const CheckoutScreen = ({ navigation }) => {
   const getPaymentIcon = (paymentMethod) => {
     switch (paymentMethod) {
       case 'COD':
-        return 'money';
+        return 'cash-outline';
       case 'UPI_AT_DOOR':
-        return 'mobile';
+        return 'phone-portrait-outline';
       case 'RAZORPAY':
-        return 'rupee';
+        return 'card-outline';
       default:
-        return 'credit-card';
+        return 'wallet-outline';
     }
   };
 
-  const getPaymentColor = (paymentMethod) => {
+  const getPaymentSubtitle = (paymentMethod) => {
     switch (paymentMethod) {
       case 'COD':
-        return '#28a745';
+        return 'Pay with cash when your order arrives';
       case 'UPI_AT_DOOR':
-        return '#007bff';
+        return 'Scan & pay via UPI at your doorstep';
       case 'RAZORPAY':
-        return '#ff6b35';
+        return 'UPI, cards, net banking & wallets';
       default:
-        return '#6c757d';
+        return '';
     }
   };
 
@@ -691,23 +693,61 @@ const CheckoutScreen = ({ navigation }) => {
     }
   };
 
+  const payableAmount = appliedCoupon && localFinalAmount > 0 ? localFinalAmount : totalAmount;
+  const isPlacing = placeOrderLoading || paymentVerificationLoading;
+  const canProceed = !!selectedAddress && !!selectedPaymentMethod && !isPlacing;
+
+  const renderSectionHeader = (icon, title, actionLabel, onAction) => (
+    <View style={styles.sectionHeader}>
+      <View style={styles.sectionHeaderLeft}>
+        <View style={styles.sectionIcon}>
+          <Ionicons name={icon} size={p(16)} color={COLORS.green} />
+        </View>
+        <Text style={styles.sectionTitle}>{title}</Text>
+      </View>
+      {actionLabel ? (
+        <TouchableOpacity style={styles.addNewButton} onPress={onAction} activeOpacity={0.8}>
+          <Ionicons name="add" size={p(14)} color={COLORS.green} />
+          <Text style={styles.addNewButtonText}>{actionLabel}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+
+  const renderRadio = selected => (
+    <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
+      {selected ? <View style={styles.radioInner} /> : null}
+    </View>
+  );
+
+  const renderHeader = () => (
+    <CustomerHeader
+      title="Checkout"
+      showBackButton={true}
+      onBackPress={handleBackPress}
+      showNotification={true}
+      navigation={navigation}
+    />
+  );
+
   if ((loading || placeOrderLoading || paymentVerificationLoading) && !isSilentRefresh) {
     return (
       <View style={styles.container}>
-        <CustomerHeader
-          title="Checkout"
-          showBackButton={true}
-          onBackPress={handleBackPress}
-          showNotification={true}
-          navigation={navigation}
-        />
+        {renderHeader()}
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={COLORS.green} />
-          <Text style={styles.loadingText}>
-            {placeOrderLoading ? 'Processing order...' :
-              paymentVerificationLoading ? 'Verifying payment and creating order...' :
-                'Loading checkout...'}
-          </Text>
+          <View style={styles.loadingCard}>
+            <ActivityIndicator size="large" color={COLORS.green} />
+            <Text style={styles.loadingTitle}>
+              {placeOrderLoading ? 'Placing your order' :
+                paymentVerificationLoading ? 'Verifying payment' :
+                  'Loading checkout'}
+            </Text>
+            <Text style={styles.loadingText}>
+              {placeOrderLoading || paymentVerificationLoading
+                ? 'Please don\'t close the app or press back.'
+                : 'Just a moment...'}
+            </Text>
+          </View>
         </View>
       </View>
     );
@@ -717,19 +757,16 @@ const CheckoutScreen = ({ navigation }) => {
   if (cartItems.length === 0) {
     return (
       <View style={styles.container}>
-        <CustomerHeader
-          title="Checkout"
-          showBackButton={true}
-          onBackPress={handleBackPress}
-          showNotification={true}
-          navigation={navigation}
-        />
+        {renderHeader()}
         <View style={styles.emptyCartContainer}>
-          <Icon name="shopping-cart" size={80} color={COLORS.textLight} />
+          <View style={styles.emptyIconCircle}>
+            <Ionicons name="cart-outline" size={p(44)} color={COLORS.green} />
+          </View>
           <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
-          <Text style={styles.emptyCartText}>Add some vegetables to your cart to proceed with checkout</Text>
-          <TouchableOpacity style={styles.shopNowButton} onPress={() => navigation.navigate('Dashboard')}>
-            <Text style={styles.shopNowButtonText}>Shop Now</Text>
+          <Text style={styles.emptyCartText}>Add some fresh vegetables to your cart to checkout</Text>
+          <TouchableOpacity style={styles.shopNowButton} onPress={() => navigation.navigate('Dashboard')} activeOpacity={0.85}>
+            <Text style={styles.shopNowButtonText}>Shop now</Text>
+            <Ionicons name="arrow-forward" size={p(16)} color={COLORS.white} />
           </TouchableOpacity>
         </View>
       </View>
@@ -738,80 +775,72 @@ const CheckoutScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <CustomerHeader
-        title="Checkout"
-        showBackButton={true}
-        onBackPress={handleBackPress}
-        showNotification={true}
-        navigation={navigation}
-      />
+      {renderHeader()}
 
       <ScrollView
         style={styles.content}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Address Section */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Address</Text>
-            <TouchableOpacity onPress={handleAddNewAddress}>
-              <Text style={styles.addNewButton}>Add New</Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.sectionInstruction}>
-            Tap to select • Long press to set as primary
-          </Text>
+          {renderSectionHeader('location-outline', 'Delivery address', 'Add new', handleAddNewAddress)}
 
           {addresses.length > 0 ? (
-            addresses.map((addr) => (
-              <TouchableOpacity
-                key={addr.id}
-                style={[
-                  styles.addressCard,
-                  selectedAddress?.id === addr.id && styles.selectedAddressCard
-                ]}
-                onPress={() => handleAddressSelect(addr)}
-                onLongPress={() => handleLongPressAddress(addr)}
-              >
-                <View style={styles.addressIconContainer}>
-                  {selectedAddress?.id === addr.id ? (
-                    <Icon name="check-circle" size={20} color={COLORS.green} />
-                  ) : (
-                    <View style={styles.radioButton} />
-                  )}
-                </View>
-                <View style={styles.addressContent}>
-                  <Text style={styles.addressLabel}>
-                    {addr.address_label}
-                    {addr.id === profile?.primary_address_id && (
-                      <Text style={styles.primaryIndicator}> (Primary)</Text>
-                    )}
-                  </Text>
-                  <Text style={styles.addressText}>
-                    {addr.address_line}, {addr.city}, {addr.taluka}, {addr.district}, {addr.state}, {addr.country}, {addr.pincode}
-                  </Text>
-                </View>
-                <TouchableOpacity style={styles.editButton} onPress={() => handleEditAddress(addr)}>
-                  <Icon name="pencil" size={16} color="#666" />
-                </TouchableOpacity>
-              </TouchableOpacity>
-            ))
+            <>
+              {addresses.map((addr) => {
+                const selected = selectedAddress?.id === addr.id;
+                return (
+                  <TouchableOpacity
+                    key={addr.id}
+                    style={[styles.optionCard, selected && styles.optionCardSelected]}
+                    onPress={() => handleAddressSelect(addr)}
+                    onLongPress={() => handleLongPressAddress(addr)}
+                    activeOpacity={0.85}
+                  >
+                    {renderRadio(selected)}
+                    <View style={styles.optionContent}>
+                      <View style={styles.labelRow}>
+                        <Text style={styles.optionTitle} numberOfLines={1}>{addr.address_label}</Text>
+                        {addr.id === profile?.primary_address_id && (
+                          <View style={styles.primaryBadge}>
+                            <Text style={styles.primaryBadgeText}>Primary</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.addressText}>
+                        {[addr.address_line, addr.city, addr.taluka, addr.district, addr.state, addr.country, addr.pincode]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.editButton}
+                      onPress={() => handleEditAddress(addr)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name="create-outline" size={p(17)} color={COLORS.textMuted} />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                );
+              })}
+              <Text style={styles.sectionInstruction}>Tip: long press an address to set it as primary</Text>
+            </>
           ) : (
-            <View style={styles.noAddressCard}>
-              <Icon name="map-marker" size={30} color="#ccc" />
-              <Text style={styles.noAddressText}>No address found</Text>
-              <TouchableOpacity style={styles.addAddressButton} onPress={handleAddNewAddress}>
-                <Text style={styles.addAddressButtonText}>Add Address</Text>
+            <View style={styles.emptyBlock}>
+              <Ionicons name="location-outline" size={p(28)} color={COLORS.textLight} />
+              <Text style={styles.emptyBlockText}>No address found</Text>
+              <TouchableOpacity style={styles.smallPrimaryButton} onPress={handleAddNewAddress} activeOpacity={0.85}>
+                <Ionicons name="add" size={p(16)} color={COLORS.white} />
+                <Text style={styles.smallPrimaryButtonText}>Add address</Text>
               </TouchableOpacity>
             </View>
           )}
 
-          {/* Selection Status */}
           {!selectedAddress && addresses.length > 0 && (
             <View style={styles.selectionWarning}>
-              <Icon name="exclamation-triangle" size={16} color="#ffc107" />
+              <Ionicons name="alert-circle-outline" size={p(16)} color="#B7791F" />
               <Text style={styles.selectionWarningText}>Please select a delivery address to continue</Text>
             </View>
           )}
@@ -819,146 +848,130 @@ const CheckoutScreen = ({ navigation }) => {
 
         {/* Payment Section */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Payment</Text>
-            <TouchableOpacity onPress={handleAddNewPayment}>
-              <Text style={styles.addNewButton}>Add New</Text>
-            </TouchableOpacity>
-          </View>
+          {renderSectionHeader('wallet-outline', 'Payment method', 'Add new', handleAddNewPayment)}
 
           {paymentSettings.length > 0 ? (
-            paymentSettings.map((payment) => (
-              <TouchableOpacity
-                key={payment.id}
-                style={[
-                  styles.paymentCard,
-                  selectedPaymentMethod?.id === payment.id && styles.selectedPaymentCard,
-                  payment.status !== 'active' && styles.disabledPaymentCard
-                ]}
-                onPress={() => payment.status === 'active' && handlePaymentSelect(payment)}
-                disabled={payment.status !== 'active'}
-              >
-                <View style={styles.paymentInfo}>
-                  <View style={[styles.paymentLogo, { backgroundColor: getPaymentColor(payment.payment_method) }]}>
-                    <Icon name={getPaymentIcon(payment.payment_method)} size={20} color="#fff" />
+            paymentSettings.map((payment) => {
+              const selected = selectedPaymentMethod?.id === payment.id;
+              const active = payment.status === 'active';
+              return (
+                <TouchableOpacity
+                  key={payment.id}
+                  style={[
+                    styles.optionCard,
+                    styles.optionCardCenter,
+                    selected && styles.optionCardSelected,
+                    !active && styles.disabledPaymentCard,
+                  ]}
+                  onPress={() => active && handlePaymentSelect(payment)}
+                  disabled={!active}
+                  activeOpacity={0.85}
+                >
+                  <View style={[styles.paymentLogo, selected && styles.paymentLogoSelected]}>
+                    <Ionicons
+                      name={getPaymentIcon(payment.payment_method)}
+                      size={p(19)}
+                      color={selected ? COLORS.white : COLORS.green}
+                    />
                   </View>
-                  <View style={styles.paymentDetails}>
-                    <Text style={styles.paymentType}>{formatPaymentMethod(payment.payment_method)}</Text>
-                    <View style={styles.paymentStatusContainer}>
-                      <View style={[
-                        styles.paymentStatusDot,
-                        { backgroundColor: payment.status === 'active' ? '#28a745' : '#dc3545' }
-                      ]} />
-                      <Text style={[
-                        styles.paymentStatus,
-                        { color: payment.status === 'active' ? '#28a745' : '#dc3545' }
-                      ]}>
-                        {payment.status === 'active' ? 'Available' : 'Unavailable'}
-                      </Text>
-                    </View>
+                  <View style={styles.optionContent}>
+                    <Text style={styles.optionTitle}>{formatPaymentMethod(payment.payment_method)}</Text>
+                    {active ? (
+                      getPaymentSubtitle(payment.payment_method) ? (
+                        <Text style={styles.paymentSubtitle}>{getPaymentSubtitle(payment.payment_method)}</Text>
+                      ) : null
+                    ) : (
+                      <Text style={styles.unavailableText}>Currently unavailable</Text>
+                    )}
                   </View>
-                </View>
-                <View style={styles.paymentSelection}>
-                  {selectedPaymentMethod?.id === payment.id ? (
-                    <Icon name="check-circle" size={20} color={COLORS.green} />
-                  ) : (
-                    <View style={styles.radioButton} />
-                  )}
-                </View>
-              </TouchableOpacity>
-            ))
+                  {renderRadio(selected)}
+                </TouchableOpacity>
+              );
+            })
           ) : (
-            <View style={styles.noPaymentCard}>
-              <Icon name="credit-card" size={30} color="#ccc" />
-              <Text style={styles.noPaymentText}>No payment methods available</Text>
+            <View style={styles.emptyBlock}>
+              <Ionicons name="card-outline" size={p(28)} color={COLORS.textLight} />
+              <Text style={styles.emptyBlockText}>No payment methods available</Text>
             </View>
           )}
 
-          {/* Selection Status */}
           {!selectedPaymentMethod && paymentSettings.length > 0 && (
             <View style={styles.selectionWarning}>
-              <Icon name="exclamation-triangle" size={16} color="#ffc107" />
+              <Ionicons name="alert-circle-outline" size={p(16)} color="#B7791F" />
               <Text style={styles.selectionWarningText}>Please select a payment method to continue</Text>
             </View>
           )}
         </View>
 
-        {/* Delivery Information */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Delivery Information</Text>
-          <View style={styles.deliveryInfo}>
-            <View style={styles.deliveryRow}>
-              <Icon name="truck" size={16} color={COLORS.green} />
-              <Text style={styles.deliveryText}>Free delivery on orders above ₹100</Text>
-            </View>
-            <View style={styles.deliveryRow}>
-              <Icon name="clock-o" size={16} color={COLORS.green} />
-              <Text style={styles.deliveryText}>Estimated delivery: 2-3 business days</Text>
-            </View>
-          </View>
-        </View>
-
         {/* Coupon Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Have a Coupon?</Text>
-          <View style={styles.couponContainer}>
-            <View style={styles.couponInputContainer}>
+          {renderSectionHeader('pricetag-outline', 'Apply coupon')}
+          {appliedCoupon ? (
+            <View style={styles.appliedCouponContainer}>
+              <Ionicons name="checkmark-circle" size={p(20)} color={COLORS.green} />
+              <View style={styles.optionContent}>
+                <Text style={styles.appliedCouponText}>'{appliedCoupon}' applied</Text>
+                {localDiscountAmount > 0 && (
+                  <Text style={styles.appliedCouponSub}>You save ₹{localDiscountAmount.toFixed(2)}</Text>
+                )}
+              </View>
+              <TouchableOpacity onPress={handleRemoveCoupon} activeOpacity={0.7}>
+                <Text style={styles.removeCouponText}>Remove</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={[styles.couponInputContainer, couponError ? styles.couponInputError : null]}>
+              <Ionicons name="ticket-outline" size={p(18)} color={COLORS.textLight} />
               <TextInput
                 style={styles.couponInput}
                 placeholder="Enter coupon code"
-                placeholderTextColor="#999"
+                placeholderTextColor={COLORS.textLight}
                 value={couponCode}
-                onChangeText={setCouponCode}
-                editable={!appliedCoupon}
+                onChangeText={text => {
+                  setCouponCode(text);
+                  if (couponError) setCouponError('');
+                }}
                 autoCapitalize="characters"
                 autoCorrect={false}
               />
-              {!appliedCoupon ? (
-                <TouchableOpacity
-                  style={styles.applyCouponButton}
-                  onPress={handleApplyCoupon}
-                >
-                  <Text style={styles.applyCouponButtonText}>Apply</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.removeCouponButton}
-                  onPress={handleRemoveCoupon}
-                >
-                  <Icon name="times" size={16} color="#fff" />
-                </TouchableOpacity>
-              )}
+              <TouchableOpacity
+                style={styles.applyCouponButton}
+                onPress={handleApplyCoupon}
+                disabled={!couponCode.trim()}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.applyCouponButtonText, !couponCode.trim() && styles.applyDisabled]}>Apply</Text>
+              </TouchableOpacity>
             </View>
-            {appliedCoupon && (
-              <View style={styles.appliedCouponContainer}>
-                <Icon name="check-circle" size={16} color="#28a745" />
-                <Text style={styles.appliedCouponText}>Coupon "{appliedCoupon}" applied</Text>
-              </View>
-            )}
-            {couponError ? (
-              <Text style={styles.couponErrorText}>{couponError}</Text>
-            ) : null}
-            {!appliedCoupon && totalAmount < 100 && (
-              <View style={styles.couponInfoContainer}>
-                <Icon name="info-circle" size={14} color="#666" />
-                <Text style={styles.couponInfoText}>Minimum order ₹100 required for coupon</Text>
-              </View>
-            )}
-          </View>
+          )}
+          {couponError ? <Text style={styles.couponErrorText}>{couponError}</Text> : null}
+          {!appliedCoupon && totalAmount < 100 && (
+            <View style={styles.couponInfoContainer}>
+              <Ionicons name="information-circle-outline" size={p(14)} color={COLORS.textMuted} />
+              <Text style={styles.couponInfoText}>Minimum order ₹100 required for coupon</Text>
+            </View>
+          )}
         </View>
 
         {/* Order Summary */}
-        <View style={styles.orderSummaryCard}>
-          <View style={styles.orderSummaryHeader}>
-            <Text style={styles.sectionTitle}>Order Summary</Text>
-            <Text style={styles.cartItemsCount}>{cartItems.length} item{cartItems.length !== 1 ? 's' : ''}</Text>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionHeaderLeft}>
+              <View style={styles.sectionIcon}>
+                <Ionicons name="receipt-outline" size={p(16)} color={COLORS.green} />
+              </View>
+              <Text style={styles.sectionTitle}>Bill details</Text>
+            </View>
+            <Text style={styles.cartItemsCount}>
+              {cartItems.length} item{cartItems.length !== 1 ? 's' : ''}
+            </Text>
           </View>
 
-          {/* Cart Items */}
-          {cartItems.map((item, index) => (
+          {cartItems.map((item) => (
             <View key={item.id} style={styles.cartItemRow}>
+              <View style={styles.cartItemDot} />
               <View style={styles.cartItemInfo}>
-                <Text style={styles.cartItemName}>{item.name}</Text>
+                <Text style={styles.cartItemName} numberOfLines={1}>{item.name}</Text>
                 <Text style={styles.cartItemDetails}>
                   {item.quantity_kg} {item.unit_type} × ₹{item.price_per_kg}
                 </Text>
@@ -970,48 +983,68 @@ const CheckoutScreen = ({ navigation }) => {
           <View style={styles.summaryDivider} />
 
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Subtotal</Text>
+            <Text style={styles.summaryLabel}>Item total</Text>
             <Text style={styles.summaryValue}>₹{totalAmount.toFixed(2)}</Text>
           </View>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Delivery Fee</Text>
-            <Text style={styles.summaryValue}>₹0.00</Text>
+            <Text style={styles.summaryLabel}>Delivery fee</Text>
+            <Text style={styles.freeText}>FREE</Text>
           </View>
           {appliedCoupon && localDiscountAmount > 0 && (
-            <View style={[styles.summaryRow, styles.discountRow]}>
-              <Text style={styles.discountLabel}>Coupon Discount</Text>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Coupon discount</Text>
               <Text style={styles.discountValue}>-₹{localDiscountAmount.toFixed(2)}</Text>
             </View>
           )}
-          <View style={[styles.summaryRow, styles.totalRow]}>
-            <Text style={styles.totalLabel}>Total Price</Text>
-            <Text style={styles.totalValue}>
-              ₹{appliedCoupon && localFinalAmount > 0 ? localFinalAmount.toFixed(2) : totalAmount.toFixed(2)}
-            </Text>
+          <View style={styles.totalRow}>
+            <Text style={styles.grandTotalLabel}>To pay</Text>
+            <Text style={styles.grandTotalValue}>₹{payableAmount.toFixed(2)}</Text>
+          </View>
+
+          {appliedCoupon && localDiscountAmount > 0 && (
+            <View style={styles.savingsBanner}>
+              <Ionicons name="sparkles-outline" size={p(15)} color={COLORS.green} />
+              <Text style={styles.savingsText}>You're saving ₹{localDiscountAmount.toFixed(2)} on this order</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Delivery Information */}
+        <View style={styles.infoStrip}>
+          <View style={styles.infoItem}>
+            <Ionicons name="bicycle-outline" size={p(16)} color={COLORS.green} />
+            <Text style={styles.infoText}>Free delivery on orders above ₹100</Text>
+          </View>
+          <View style={styles.infoItem}>
+            <Ionicons name="time-outline" size={p(16)} color={COLORS.green} />
+            <Text style={styles.infoText}>Estimated delivery: 2-3 business days</Text>
           </View>
         </View>
       </ScrollView>
 
       {/* Bottom Payment Bar */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, p(12)) }]}>
         <View style={styles.totalContainer}>
-          <Text style={styles.totalLabel}>Total Price</Text>
-          <Text style={styles.totalAmount}>
-            ₹{appliedCoupon && localFinalAmount > 0 ? localFinalAmount.toFixed(2) : totalAmount.toFixed(2)}
+          <Text style={styles.totalLabel}>
+            {selectedPaymentMethod?.payment_method
+              ? formatPaymentMethod(selectedPaymentMethod.payment_method)
+              : 'Total'}
           </Text>
+          <Text style={styles.totalAmount}>₹{payableAmount.toFixed(2)}</Text>
         </View>
         <TouchableOpacity
-          style={[
-            styles.paymentButton,
-            (!selectedAddress || !selectedPaymentMethod || placeOrderLoading || paymentVerificationLoading) && styles.paymentButtonDisabled
-          ]}
+          style={[styles.paymentButton, !canProceed && styles.paymentButtonDisabled]}
           onPress={handlePayment}
-          disabled={!selectedAddress || !selectedPaymentMethod || placeOrderLoading || paymentVerificationLoading}
+          disabled={!canProceed}
+          activeOpacity={0.85}
         >
-          {(placeOrderLoading || paymentVerificationLoading) ? (
-            <ActivityIndicator size="small" color="#fff" />
+          {isPlacing ? (
+            <ActivityIndicator size="small" color={COLORS.white} />
           ) : (
-            <Text style={styles.paymentButtonText}>Proceed</Text>
+            <>
+              <Text style={styles.paymentButtonText}>Proceed</Text>
+              <Ionicons name="arrow-forward" size={p(17)} color={COLORS.white} />
+            </>
           )}
         </TouchableOpacity>
       </View>
@@ -1050,10 +1083,10 @@ const CheckoutScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showAddPaymentModal}
         onClose={() => setShowAddPaymentModal(false)}
-        title="Add Payment Method"
-        message="This feature is coming soon. For now, please use one of the existing payment methods."
+        title="Coming soon"
+        message="Adding new payment methods is coming soon. Please use one of the available methods for now."
         confirmText="OK"
-        cancelText="Cancel"
+        cancelText=""
         onConfirm={() => setShowAddPaymentModal(false)}
         onCancel={() => setShowAddPaymentModal(false)}
         type="info"
@@ -1063,8 +1096,8 @@ const CheckoutScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showSetPrimaryModal}
         onClose={() => setShowSetPrimaryModal(false)}
-        title="Set Primary Address"
-        message={`Are you sure you want to set "${addressToSetPrimary?.address_label}" as your primary address?`}
+        title="Set primary address"
+        message={`Use "${addressToSetPrimary?.address_label}" as your primary address?`}
         confirmText="Yes"
         cancelText="No"
         onConfirm={handleSetPrimaryAddress}
@@ -1076,9 +1109,9 @@ const CheckoutScreen = ({ navigation }) => {
       <ConfirmationModal
         visible={showConfirmPaymentModal}
         onClose={() => setShowConfirmPaymentModal(false)}
-        title="Confirm Payment"
-        message={`Are you sure you want to proceed with payment using ${selectedPaymentMethod?.payment_method ? formatPaymentMethod(selectedPaymentMethod.payment_method) : 'the selected payment method'}?`}
-        confirmText="Yes"
+        title="Confirm order"
+        message={`Place this order for ₹${payableAmount.toFixed(2)} using ${selectedPaymentMethod?.payment_method ? formatPaymentMethod(selectedPaymentMethod.payment_method) : 'the selected payment method'}?`}
+        confirmText="Yes, proceed"
         cancelText="No"
         onConfirm={handleConfirmPayment}
         onCancel={() => setShowConfirmPaymentModal(false)}
@@ -1089,23 +1122,16 @@ const CheckoutScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: p(14),
-    paddingTop: p(14),
-  },
-  scrollContent: {
-    paddingBottom: p(120), // Increased padding to account for the improved bottom bar
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  content: { flex: 1, paddingHorizontal: p(14) },
+  scrollContent: { paddingTop: p(14), paddingBottom: p(24) },
+
+  // Section card
   section: {
     backgroundColor: COLORS.white,
-    borderRadius: p(14),
+    borderRadius: p(16),
     padding: p(14),
-    marginBottom: p(14),
+    marginBottom: p(12),
     borderWidth: 1,
     borderColor: COLORS.border,
   },
@@ -1115,537 +1141,300 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: p(12),
   },
-  sectionTitle: {
-    fontSize: p(16),
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-  },
-  addNewButton: {
-    fontSize: p(12),
-    color: COLORS.green,
-    fontFamily: 'Poppins-SemiBold',
-    paddingVertical: p(5),
-    paddingHorizontal: p(12),
-    backgroundColor: COLORS.greenLight,
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#D6EEDB',
-  },
-  sectionInstruction: {
-    fontSize: fontSizes.xs,
-    color: COLORS.textMuted,
-    fontFamily: 'Poppins-Regular',
-    marginTop: p(4),
-    marginBottom: p(10),
-  },
-  addressCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: p(12),
-    paddingHorizontal: p(12),
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-    borderRadius: p(12),
-    marginBottom: p(8),
-  },
-  selectedAddressCard: {
-    borderColor: COLORS.green,
-    borderWidth: 1.5,
-    backgroundColor: COLORS.greenLight,
-  },
-  addressIconContainer: {
-    width: p(36),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioButton: {
-    width: p(18),
-    height: p(18),
+  sectionHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: p(8), flex: 1 },
+  sectionIcon: {
+    width: p(30),
+    height: p(30),
     borderRadius: p(9),
-    borderWidth: 2,
-    borderColor: '#ddd',
-    backgroundColor: '#fff',
-  },
-  addressContent: {
-    flex: 1,
-    marginLeft: p(14),
-  },
-  addressLabel: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-SemiBold',
-    marginBottom: p(4),
-  },
-  addressText: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    lineHeight: p(16),
-  },
-  editButton: {
-    padding: p(5),
-  },
-  noAddressCard: {
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    paddingVertical: p(16),
+    justifyContent: 'center',
   },
-  noAddressText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    marginTop: p(8),
-  },
-  addAddressButton: {
-    backgroundColor: COLORS.green,
-    paddingVertical: p(10),
-    paddingHorizontal: p(18),
-    borderRadius: p(10),
-    marginTop: p(16),
-  },
-  addAddressButtonText: {
-    color: COLORS.white,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
-  paymentCard: {
+  sectionTitle: { fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  addNewButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: p(12),
-    paddingHorizontal: p(12),
+    gap: p(2),
+    paddingVertical: p(4),
+    paddingHorizontal: p(10),
+    borderRadius: p(20),
+    borderWidth: 1,
+    borderColor: '#CDEBD2',
+  },
+  addNewButtonText: { fontSize: p(12), color: COLORS.green, fontFamily: 'Poppins-SemiBold' },
+  sectionInstruction: {
+    fontSize: p(11),
+    color: COLORS.textLight,
+    fontFamily: 'Poppins-Regular',
+    marginTop: p(2),
+  },
+
+  // Selectable option (address / payment)
+  optionCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: p(12),
+    padding: p(12),
     borderWidth: 1,
     borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.white,
     borderRadius: p(12),
     marginBottom: p(8),
   },
-  selectedPaymentCard: {
-    borderColor: COLORS.green,
-    borderWidth: 1.5,
+  optionCardCenter: { alignItems: 'center' },
+  optionCardSelected: { borderColor: COLORS.green, borderWidth: 1.5, backgroundColor: '#F7FBF8' },
+  optionContent: { flex: 1 },
+  optionTitle: { flexShrink: 1, fontSize: p(14), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: p(6), marginBottom: p(2) },
+  primaryBadge: {
     backgroundColor: COLORS.greenLight,
+    paddingHorizontal: p(7),
+    paddingVertical: p(1),
+    borderRadius: p(8),
   },
-  disabledPaymentCard: {
-    opacity: 0.5,
-    backgroundColor: '#f5f5f5',
-  },
-  paymentInfo: {
-    flexDirection: 'row',
+  primaryBadgeText: { fontSize: p(10), color: COLORS.green, fontFamily: 'Poppins-SemiBold' },
+  addressText: { fontSize: p(12), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', lineHeight: p(18) },
+  editButton: { paddingTop: p(2) },
+  radioOuter: {
+    width: p(20),
+    height: p(20),
+    borderRadius: p(10),
+    borderWidth: 2,
+    borderColor: '#CFCFCF',
     alignItems: 'center',
-    flex: 1,
+    justifyContent: 'center',
+    marginTop: p(1),
   },
+  radioOuterSelected: { borderColor: COLORS.green },
+  radioInner: { width: p(10), height: p(10), borderRadius: p(5), backgroundColor: COLORS.green },
+
+  // Payment
   paymentLogo: {
-    width: p(36),
-    height: p(36),
-    borderRadius: p(18),
-    justifyContent: 'center',
+    width: p(40),
+    height: p(40),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
-    marginRight: p(14),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    justifyContent: 'center',
   },
-  paymentDetails: {
+  paymentLogoSelected: { backgroundColor: COLORS.green },
+  paymentSubtitle: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', marginTop: p(1) },
+  unavailableText: { fontSize: p(11), color: COLORS.red, fontFamily: 'Poppins-Regular', marginTop: p(1) },
+  disabledPaymentCard: { opacity: 0.55, backgroundColor: '#FAFAFA' },
+
+  // Empty blocks
+  emptyBlock: { alignItems: 'center', paddingVertical: p(14) },
+  emptyBlockText: { fontSize: p(13), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', marginTop: p(6) },
+  smallPrimaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(4),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(9),
+    paddingHorizontal: p(18),
+    borderRadius: p(12),
+    marginTop: p(12),
+  },
+  smallPrimaryButtonText: { color: COLORS.white, fontSize: p(13), fontFamily: 'Poppins-SemiBold' },
+
+  selectionWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
+    marginTop: p(8),
+    backgroundColor: '#FFF8E6',
+    paddingVertical: p(8),
+    paddingHorizontal: p(10),
+    borderRadius: p(10),
+  },
+  selectionWarningText: { flex: 1, fontSize: p(12), color: '#8A5A00', fontFamily: 'Poppins-Regular' },
+
+  // Coupon
+  couponInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(8),
+    height: p(48),
+    paddingLeft: p(12),
+    borderWidth: 1.2,
+    borderStyle: 'dashed',
+    borderColor: '#BFBFBF',
+    borderRadius: p(12),
+    backgroundColor: '#FAFAFA',
+  },
+  couponInputError: { borderColor: COLORS.red },
+  couponInput: {
     flex: 1,
-  },
-  paymentType: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
+    fontSize: p(14),
+    color: COLORS.text,
     fontFamily: 'Poppins-SemiBold',
-    marginBottom: p(3),
+    letterSpacing: 0.5,
+    paddingVertical: 0,
   },
-  paymentNumber: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    marginTop: p(4),
-  },
-  paymentStatusContainer: {
+  applyCouponButton: { paddingHorizontal: p(16), height: '100%', justifyContent: 'center' },
+  applyCouponButtonText: { color: COLORS.green, fontSize: p(14), fontFamily: 'Poppins-Bold' },
+  applyDisabled: { color: COLORS.textLight },
+  appliedCouponContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: p(10),
+    backgroundColor: '#F7FBF8',
+    borderWidth: 1.2,
+    borderStyle: 'dashed',
+    borderColor: COLORS.green,
+    paddingVertical: p(10),
+    paddingHorizontal: p(12),
+    borderRadius: p(12),
   },
-  paymentStatusDot: {
-    width: p(6),
-    height: p(6),
-    borderRadius: p(3),
-    marginRight: p(6),
-  },
-  paymentStatus: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-  },
-  paymentSelection: {
-    width: p(36),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  orderSummaryCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: p(14),
-    padding: p(14),
-    marginBottom: p(14),
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  orderSummaryHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(12),
-    paddingBottom: p(10),
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
+  appliedCouponText: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  appliedCouponSub: { fontSize: p(11), color: COLORS.green, fontFamily: 'Poppins-Regular' },
+  removeCouponText: { fontSize: p(12), color: COLORS.red, fontFamily: 'Poppins-SemiBold' },
+  couponErrorText: { fontSize: p(12), color: COLORS.red, fontFamily: 'Poppins-Regular', marginTop: p(6) },
+  couponInfoContainer: { flexDirection: 'row', alignItems: 'center', gap: p(5), marginTop: p(8) },
+  couponInfoText: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+
+  // Bill details
   cartItemsCount: {
-    fontSize: fontSizes.sm,
+    fontSize: p(11),
     color: COLORS.textMuted,
     fontFamily: 'Poppins-SemiBold',
     backgroundColor: COLORS.bg,
     paddingVertical: p(3),
     paddingHorizontal: p(10),
-    borderRadius: p(8),
+    borderRadius: p(10),
+    overflow: 'hidden',
+  },
+  cartItemRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: p(7), gap: p(10) },
+  cartItemDot: { width: p(6), height: p(6), borderRadius: p(3), backgroundColor: COLORS.green },
+  cartItemInfo: { flex: 1 },
+  cartItemName: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  cartItemDetails: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  cartItemSubtotal: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  summaryDivider: {
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#DADADA',
+    marginVertical: p(10),
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: p(8),
-    paddingVertical: p(8),
-    paddingHorizontal: p(10),
-    backgroundColor: COLORS.bg,
-    borderRadius: p(8),
+    paddingVertical: p(4),
   },
-  summaryLabel: {
-    fontSize: fontSizes.sm,
-    color: COLORS.textMuted,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  summaryValue: {
-    fontSize: fontSizes.base,
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-  },
+  summaryLabel: { fontSize: p(13), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  summaryValue: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  freeText: { fontSize: p(13), color: COLORS.green, fontFamily: 'Poppins-Bold' },
+  discountValue: { fontSize: p(13), color: COLORS.green, fontFamily: 'Poppins-SemiBold' },
   totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: p(8),
+    paddingTop: p(10),
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
+  },
+  grandTotalLabel: { fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-Bold' },
+  grandTotalValue: { fontSize: p(16), color: COLORS.text, fontFamily: 'Poppins-Bold' },
+  savingsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
     marginTop: p(12),
-    borderWidth: 1,
-    borderColor: '#D6EEDB',
-    paddingVertical: p(10),
     backgroundColor: COLORS.greenLight,
+    paddingVertical: p(8),
+    paddingHorizontal: p(12),
     borderRadius: p(10),
   },
-  totalLabel: {
-    fontSize: fontSizes.lg,
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-  },
-  totalValue: {
-    fontSize: fontSizes.lg,
-    color: COLORS.green,
-    fontFamily: 'Poppins-Bold',
-  },
-  cartItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  savingsText: { fontSize: p(12), color: COLORS.green, fontFamily: 'Poppins-SemiBold' },
+
+  // Delivery info
+  infoStrip: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
     paddingVertical: p(10),
-    paddingHorizontal: p(6),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f8f9fa',
-    backgroundColor: '#fafafa',
-    borderRadius: p(6),
-    marginBottom: p(5),
+    paddingHorizontal: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: p(6),
   },
-  cartItemInfo: {
-    flex: 1,
-    marginRight: p(10),
-  },
-  cartItemName: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-SemiBold',
-    marginBottom: p(2),
-  },
-  cartItemDetails: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
-  cartItemSubtotal: {
-    fontSize: fontSizes.base,
-    color: '#019a34',
-    fontFamily: 'Poppins-Bold',
-    backgroundColor: '#f0fff4',
-    paddingVertical: p(4),
-    paddingHorizontal: p(8),
-    borderRadius: p(8),
-  },
-  summaryDivider: {
-    height: p(6),
-    backgroundColor: '#f0f0f0',
-    marginTop: p(10),
-    marginBottom: p(10),
-  },
+  infoItem: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  infoText: { flex: 1, fontSize: p(12), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+
+  // Bottom bar
   bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: COLORS.white,
     paddingHorizontal: p(16),
-    paddingVertical: p(14),
+    paddingTop: p(12),
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: p(12),
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    marginBottom: Platform.OS === 'ios' ? 28 : 22
   },
-  totalContainer: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-  },
-  totalLabel: {
-    fontSize: fontSizes.xs,
-    color: COLORS.textMuted,
-    fontFamily: 'Poppins-Regular',
-    marginBottom: p(2),
-  },
-  totalAmount: {
-    fontSize: p(18),
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-  },
+  totalContainer: { flex: 1 },
+  totalLabel: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  totalAmount: { fontSize: p(19), color: COLORS.text, fontFamily: 'Poppins-Bold' },
   paymentButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
     backgroundColor: COLORS.green,
-    paddingVertical: p(10),
-    paddingHorizontal: p(22),
-    borderRadius: p(10),
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: p(120),
+    height: p(50),
+    paddingHorizontal: p(26),
+    borderRadius: p(14),
+    minWidth: p(150),
   },
-  paymentButtonText: {
-    color: COLORS.white,
-    fontSize: p(14),
-    fontFamily: 'Poppins-Bold',
-    letterSpacing: 0.3,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: COLORS.bg,
-  },
-  loadingText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: COLORS.textMuted,
-    fontFamily: 'Poppins-Regular',
-  },
-  primaryIndicator: {
-    fontSize: fontSizes.xs,
-    color: COLORS.green,
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(4),
-  },
-  deliveryInfo: {
-    marginTop: p(12),
-  },
-  deliveryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(8),
-  },
-  deliveryText: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    marginLeft: p(8),
-  },
+  paymentButtonText: { color: COLORS.white, fontSize: p(15), fontFamily: 'Poppins-SemiBold' },
+  paymentButtonDisabled: { opacity: 0.5 },
 
-  // Coupon Section Styles
-  couponContainer: {
-    marginTop: p(12),
-  },
-  couponInputContainer: {
-    flexDirection: 'row',
+  // Loading
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: p(24) },
+  loadingCard: {
     alignItems: 'center',
-    marginBottom: p(8),
-  },
-  couponInput: {
-    flex: 1,
-    height: p(44),
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
-    paddingHorizontal: p(12),
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-    backgroundColor: '#fafafa',
-    marginRight: p(8),
-  },
-  applyCouponButton: {
-    backgroundColor: COLORS.green,
-    paddingVertical: p(12),
-    paddingHorizontal: p(16),
-    borderRadius: p(10),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  applyCouponButtonText: {
-    color: COLORS.white,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
-  removeCouponButton: {
-    backgroundColor: COLORS.red,
-    paddingVertical: p(12),
-    paddingHorizontal: p(12),
-    borderRadius: p(10),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  appliedCouponContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#d4edda',
-    paddingVertical: p(8),
-    paddingHorizontal: p(12),
-    borderRadius: p(6),
-    borderLeftWidth: 4,
-    borderLeftColor: '#28a745',
-  },
-  appliedCouponText: {
-    fontSize: fontSizes.sm,
-    color: '#155724',
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(6),
-  },
-  couponErrorText: {
-    fontSize: fontSizes.xs,
-    color: '#dc3545',
-    fontFamily: 'Poppins-Regular',
-    marginTop: p(4),
-  },
-  couponInfoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    paddingVertical: p(6),
-    paddingHorizontal: p(10),
-    borderRadius: p(6),
-    marginTop: p(6),
-    borderLeftWidth: 3,
-    borderLeftColor: '#6c757d',
-  },
-  couponInfoText: {
-    fontSize: fontSizes.xs,
-    color: '#6c757d',
-    fontFamily: 'Poppins-Regular',
-    marginLeft: p(6),
-  },
-
-  // Discount Row Styles
-  discountRow: {
-    backgroundColor: '#d4edda',
-    borderLeftWidth: 4,
-    borderLeftColor: '#28a745',
-  },
-  discountLabel: {
-    fontSize: fontSizes.sm,
-    color: '#155724',
-    fontFamily: 'Poppins-SemiBold',
-  },
-  discountValue: {
-    fontSize: fontSizes.base,
-    color: '#28a745',
-    fontFamily: 'Poppins-Bold',
-  },
-  emptyCartContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: p(16),
     backgroundColor: COLORS.white,
+    borderRadius: p(18),
+    paddingVertical: p(26),
+    paddingHorizontal: p(30),
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  emptyCartTitle: {
-    fontSize: p(18),
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-    marginTop: p(16),
+  loadingTitle: { marginTop: p(14), fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  loadingText: { marginTop: p(4), fontSize: p(12), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', textAlign: 'center' },
+
+  // Empty cart
+  emptyCartContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: p(32) },
+  emptyIconCircle: {
+    width: p(92),
+    height: p(92),
+    borderRadius: p(46),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  emptyCartTitle: { fontSize: p(17), color: COLORS.text, fontFamily: 'Poppins-SemiBold', marginTop: p(16) },
   emptyCartText: {
-    fontSize: fontSizes.sm,
+    fontSize: p(13),
     color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
-    marginTop: p(8),
+    marginTop: p(6),
     textAlign: 'center',
+    lineHeight: p(19),
   },
   shopNowButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
     backgroundColor: COLORS.green,
     paddingVertical: p(12),
-    paddingHorizontal: p(24),
-    borderRadius: p(10),
-    marginTop: p(24),
+    paddingHorizontal: p(26),
+    borderRadius: p(14),
+    marginTop: p(22),
   },
-  shopNowButtonText: {
-    color: COLORS.white,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
-  paymentButtonDisabled: {
-    opacity: 0.6,
-    backgroundColor: '#95a5a6',
-    shadowColor: '#95a5a6',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  noPaymentCard: {
-    alignItems: 'center',
-    paddingVertical: p(16),
-  },
-  noPaymentText: {
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    marginTop: p(8),
-  },
-  selectionWarning: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: p(12),
-    backgroundColor: '#fff3cd',
-    paddingVertical: p(8),
-    paddingHorizontal: p(12),
-    borderRadius: p(6),
-    borderLeftWidth: 4,
-    borderLeftColor: '#ffeeba',
-  },
-  selectionWarningText: {
-    fontSize: fontSizes.xs,
-    color: '#856404',
-    fontFamily: 'Poppins-Regular',
-    marginLeft: p(4),
-  },
-  successModalButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: p(10),
-    paddingHorizontal: p(16),
-    backgroundColor: '#019a34',
-    borderRadius: p(8),
-    minHeight: p(40),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-  },
+  shopNowButtonText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-SemiBold' },
 });
 
 export default CheckoutScreen;

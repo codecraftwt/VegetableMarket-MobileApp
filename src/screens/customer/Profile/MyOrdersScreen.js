@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
@@ -159,130 +159,129 @@ const MyOrdersScreen = ({ navigation }) => {
     }
   };
 
-  const getStatusIcon = (status = '') => {
-    const normalized = normalizeStatus(status);
-    switch (normalized) {
+  const getStatusVisual = (status = '', isCanceled = false) => {
+    if (isCanceled) return { icon: 'close-circle-outline', color: COLORS.red, bg: '#FDECEE' };
+    switch (normalizeStatus(status)) {
       case 'pending':
-        return 'clock-o';
+        return { icon: 'time-outline', color: '#D9822B', bg: '#FFF4E5' };
       case 'processing':
-        return 'cog';
+        return { icon: 'sync-outline', color: COLORS.blue, bg: '#EAF1FE' };
+      case 'ready for delivery':
+        return { icon: 'cube-outline', color: COLORS.blue, bg: '#EAF1FE' };
       case 'out for delivery':
-        return 'truck';
+        return { icon: 'bicycle-outline', color: '#D9822B', bg: '#FFF4E5' };
       case 'delivered':
-        return 'check-circle';
-      case 'paid':
-        return 'credit-card';
+        return { icon: 'checkmark-circle-outline', color: COLORS.green, bg: COLORS.greenLight };
+      case 'cancelled':
+        return { icon: 'close-circle-outline', color: COLORS.red, bg: '#FDECEE' };
+      case 'partial':
+        return { icon: 'pie-chart-outline', color: '#D9822B', bg: '#FFF4E5' };
       default:
-        return 'info-circle';
+        return { icon: 'ellipse-outline', color: COLORS.textMuted, bg: COLORS.bg };
     }
   };
 
-  const getStatusColor = (status = '') => {
-    const normalized = normalizeStatus(status);
-    switch (normalized) {
-      case 'pending':
-        return '#FF9800';
-      case 'processing':
-        return '#2196F3';
-      case 'out for delivery':
-        return '#FF9800';
-      case 'delivered':
-        return '#4CAF50';
-      case 'paid':
-        return '#4CAF50';
-      default:
-        return '#666';
-    }
+  const getItemsPreview = (items = []) => {
+    const names = items.map(i => i.vegetable_name || i.name).filter(Boolean);
+    if (names.length === 0) return `${items.length} item${items.length !== 1 ? 's' : ''}`;
+    const shown = names.slice(0, 2).join(', ');
+    return names.length > 2 ? `${shown} +${names.length - 2} more` : shown;
   };
 
-  const OrderCard = ({ order }) => {
+  // Plain render function (avoids remounting cards on every render)
+  const renderOrderCard = (order) => {
     const isThisOrderCancelling = cancellingOrders.has(order.order_id);
-    
+    const status = normalizeStatus(order.delivery_status);
+    const visual = getStatusVisual(order.delivery_status, order.is_canceled);
+    const items = order.items || [];
+    const canCancel = status !== 'delivered' && !order.is_canceled;
+    const canReview = status === 'delivered' && !order.is_reviewed;
+
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
+        key={order.order_id}
         style={styles.orderCard}
         onPress={() => navigation.navigate('OrderDetails', { order })}
-        activeOpacity={0.8}
+        activeOpacity={0.85}
       >
-        {/* Order Header */}
+        {/* Header */}
         <View style={styles.orderHeader}>
+          <View style={[styles.statusIcon, { backgroundColor: visual.bg }]}>
+            <Ionicons name={visual.icon} size={p(20)} color={visual.color} />
+          </View>
           <View style={styles.orderInfo}>
-            <Text style={styles.orderNumber}>ORD-{order.order_id}</Text>
+            <Text style={styles.orderNumber}>Order #ORD-{order.order_id}</Text>
             <Text style={styles.orderDate}>{order.created_at}</Text>
           </View>
           <View style={styles.orderTotal}>
             <Text style={styles.totalAmount}>₹{order.final_amount}</Text>
+            <Ionicons name="chevron-forward" size={p(16)} color={COLORS.textLight} />
           </View>
         </View>
 
-        {/* Status Section */}
+        {/* Items */}
+        <View style={styles.itemsPreview}>
+          <Ionicons name="basket-outline" size={p(15)} color={COLORS.textMuted} />
+          <Text style={styles.itemsPreviewText} numberOfLines={1}>{getItemsPreview(items)}</Text>
+          <Text style={styles.itemsCount}>
+            {items.length} item{items.length !== 1 ? 's' : ''}
+          </Text>
+        </View>
+
+        {/* Status pills */}
         <View style={styles.statusSection}>
-          <View style={[styles.statusPill, { backgroundColor: order.is_paid ? '#EAF6EC' : '#FFF4E5' }]}>
-            <Icon name="credit-card" size={12} color={order.is_paid ? COLORS.green : '#E67E22'} />
-            <Text style={[styles.statusText, { color: order.is_paid ? COLORS.green : '#E67E22' }]}>
+          <View style={[styles.statusPill, { backgroundColor: visual.bg }]}>
+            <View style={[styles.statusDot, { backgroundColor: visual.color }]} />
+            <Text style={[styles.statusText, { color: visual.color }]}>
+              {order.is_canceled ? 'Cancelled' : getFriendlyStatus(order.delivery_status, 'delivery')}
+            </Text>
+          </View>
+          <View style={[styles.statusPill, { backgroundColor: order.is_paid ? COLORS.greenLight : '#FFF4E5' }]}>
+            <Ionicons name="card-outline" size={p(12)} color={order.is_paid ? COLORS.green : '#D9822B'} />
+            <Text style={[styles.statusText, { color: order.is_paid ? COLORS.green : '#D9822B' }]}>
               {getFriendlyStatus(order.payment_status, 'payment')}
             </Text>
           </View>
-          
-          <View style={[styles.statusPill, { backgroundColor: getStatusColor(order.delivery_status) + '15' }]}>
-            <Icon name={getStatusIcon(order.delivery_status)} size={12} color={getStatusColor(order.delivery_status)} />
-            <Text style={[styles.statusText, { color: getStatusColor(order.delivery_status) }]}>
-              {getFriendlyStatus(order.delivery_status, 'delivery')}
-            </Text>
-          </View>
         </View>
 
-        {/* Items Preview */}
-        <View style={styles.itemsPreview}>
-          <View style={styles.itemsPreviewLeft}>
-            <Icon name="shopping-bag" size={13} color={COLORS.green} />
-            <Text style={styles.itemsPreviewText}>
-              {order.items.length} item{order.items.length !== 1 ? 's' : ''} • Tap to view details
-            </Text>
-          </View>
-          <Icon name="chevron-right" size={12} color={COLORS.textLight} />
-        </View>
+        {/* Actions */}
+        {(canCancel || canReview || order.is_reviewed) && (
+          <View style={styles.actionsRow}>
+            {canCancel && (
+              <TouchableOpacity
+                style={[styles.cancelButton, isThisOrderCancelling && styles.buttonDisabled]}
+                onPress={() => handleCancelOrder(order)}
+                activeOpacity={0.8}
+                disabled={isThisOrderCancelling}
+              >
+                {isThisOrderCancelling ? (
+                  <ActivityIndicator size="small" color={COLORS.red} />
+                ) : (
+                  <Ionicons name="close-circle-outline" size={p(15)} color={COLORS.red} />
+                )}
+                <Text style={styles.cancelButtonText}>
+                  {isThisOrderCancelling ? 'Cancelling...' : 'Cancel order'}
+                </Text>
+              </TouchableOpacity>
+            )}
 
-        {/* Cancel Order Button - Only show for cancellable orders */}
-        {normalizeStatus(order.delivery_status) !== 'delivered' && !order.is_canceled && (
-          <View style={styles.cancelSection}>
-            <TouchableOpacity 
-              style={[styles.cancelButton, isThisOrderCancelling && styles.buttonDisabled]}
-              onPress={() => handleCancelOrder(order)}
-              activeOpacity={0.8}
-              disabled={isThisOrderCancelling}
-            >
-              {isThisOrderCancelling ? (
-                <ActivityIndicator size="small" color="#dc3545" />
-              ) : (
-                <Icon name="times-circle" size={14} color="#dc3545" />
-              )}
-              <Text style={styles.cancelButtonText}>
-                {isThisOrderCancelling ? 'Cancelling...' : 'Cancel Order'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
+            {canReview && (
+              <TouchableOpacity
+                style={styles.reviewButton}
+                onPress={() => handleReviewOrder(order)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="star" size={p(14)} color="#F5A623" />
+                <Text style={styles.reviewButtonText}>Rate this order</Text>
+              </TouchableOpacity>
+            )}
 
-        {/* Review Order Button - Only show for delivered orders that haven't been reviewed */}
-        {normalizeStatus(order.delivery_status) === 'delivered' && !order.is_reviewed && (
-          <View style={styles.reviewSection}>
-            <TouchableOpacity 
-              style={styles.reviewButton}
-              onPress={() => handleReviewOrder(order)}
-              activeOpacity={0.8}
-            >
-              <Icon name="star" size={14} color="#FFD700" />
-              <Text style={styles.reviewButtonText}>Review Order</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Already Reviewed Indicator */}
-        {order.is_reviewed && (
-          <View style={styles.reviewedSection}>
-            <Icon name="check-circle" size={14} color="#4CAF50" />
-            <Text style={styles.reviewedText}>Review Submitted</Text>
+            {order.is_reviewed && (
+              <View style={styles.reviewedSection}>
+                <Ionicons name="checkmark-circle" size={p(15)} color={COLORS.green} />
+                <Text style={styles.reviewedText}>Review submitted</Text>
+              </View>
+            )}
           </View>
         )}
       </TouchableOpacity>
@@ -292,108 +291,85 @@ const MyOrdersScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={styles.container}>
-        <CustomerHeader 
+        <CustomerHeader
           title="My Orders"
           showBackButton={true}
           onBackPress={handleBackPress}
           showNotification={true}
           navigation={navigation}
         />
-        <View style={styles.loadingContainer}>
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Skeleton Header Section */}
-            <View style={styles.headerSection}>
-              <SkeletonLoader type="text" width="60%" height={p(28)} style={styles.skeletonTitle} />
-              <SkeletonLoader type="text" width="85%" height={p(16)} />
-            </View>
-            
-            {/* Skeleton Order Cards */}
-            {[1, 2, 3].map((item) => (
-              <View key={item} style={styles.skeletonOrderCard}>
-                {/* Order Header Skeleton */}
-                <View style={styles.skeletonOrderHeader}>
-                  <View style={styles.skeletonOrderInfo}>
-                    <SkeletonLoader type="text" width="75%" height={p(22)} style={styles.skeletonLine} />
-                    <SkeletonLoader type="text" width="55%" height={p(16)} />
-                  </View>
-                  <View style={styles.skeletonOrderTotal}>
-                    <SkeletonLoader type="text" width="65%" height={p(22)} />
-                  </View>
+        <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <View style={styles.headerSection}>
+            <SkeletonLoader type="text" width="40%" height={p(20)} style={styles.skeletonLine} />
+            <SkeletonLoader type="text" width="65%" height={p(14)} />
+          </View>
+          {[1, 2, 3].map(item => (
+            <View key={item} style={styles.orderCard}>
+              <View style={styles.orderHeader}>
+                <SkeletonLoader type="category" width={p(42)} height={p(42)} borderRadius={p(12)} />
+                <View style={styles.orderInfo}>
+                  <SkeletonLoader type="text" width="70%" height={p(16)} style={styles.skeletonLine} />
+                  <SkeletonLoader type="text" width="45%" height={p(12)} />
                 </View>
-
-                {/* Status Section Skeleton */}
-                <View style={styles.skeletonStatusSection}>
-                  <View style={styles.skeletonStatusItem}>
-                    <SkeletonLoader type="category" width={p(16)} height={p(16)} borderRadius={p(8)} />
-                    <SkeletonLoader type="text" width="60%" height={p(16)} style={styles.skeletonStatusText} />
-                  </View>
-                  <View style={styles.skeletonStatusItem}>
-                    <SkeletonLoader type="category" width={p(16)} height={p(16)} borderRadius={p(8)} />
-                    <SkeletonLoader type="text" width="70%" height={p(16)} style={styles.skeletonStatusText} />
-                  </View>
-                </View>
-
-                {/* Items Preview Skeleton */}
-                <View style={styles.skeletonItemsPreview}>
-                  <SkeletonLoader type="category" width={p(16)} height={p(16)} borderRadius={p(8)} />
-                  <SkeletonLoader type="text" width="80%" height={p(16)} style={styles.skeletonItemsText} />
-                </View>
-
-                {/* Action Button Skeleton */}
-                <View style={styles.skeletonActionSection}>
-                  <SkeletonLoader type="category" width="60%" height={p(40)} borderRadius={p(20)} />
-                </View>
+                <SkeletonLoader type="text" width={p(60)} height={p(18)} />
               </View>
-            ))}
-          </ScrollView>
-        </View>
+              <SkeletonLoader type="text" width="85%" height={p(14)} style={styles.skeletonGap} />
+              <View style={styles.statusSection}>
+                <SkeletonLoader type="category" width={p(90)} height={p(24)} borderRadius={p(12)} />
+                <SkeletonLoader type="category" width={p(80)} height={p(24)} borderRadius={p(12)} />
+              </View>
+            </View>
+          ))}
+        </ScrollView>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <CustomerHeader 
+      <CustomerHeader
         title="My Orders"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={true}
         navigation={navigation}
       />
-      
-      <ScrollView 
-        style={styles.content} 
+
+      <ScrollView
+        style={styles.content}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, orders.length === 0 && styles.scrollEmpty]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} tintColor={COLORS.green} />
         }
       >
         {orders.length > 0 ? (
           <>
             <View style={styles.headerSection}>
-              <Text style={styles.sectionTitle}>Order History</Text>
+              <Text style={styles.sectionTitle}>Order history</Text>
               <Text style={styles.sectionSubtitle}>
-                Track your orders and delivery status
+                {orders.length} order{orders.length !== 1 ? 's' : ''} · Tap an order to track it
               </Text>
             </View>
-            
-            {orders.map((order) => (
-              <OrderCard key={order.order_id} order={order} />
-            ))}
+
+            {orders.map(renderOrderCard)}
           </>
         ) : (
           <View style={styles.emptyState}>
-            <Icon name="shopping-bag" size={80} color="#ccc" />
-            <Text style={styles.emptyStateTitle}>No Orders Yet</Text>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="bag-handle-outline" size={p(44)} color={COLORS.green} />
+            </View>
+            <Text style={styles.emptyStateTitle}>No orders yet</Text>
             <Text style={styles.emptyStateSubtitle}>
-              Start shopping to see your order history here
+              Your orders will show up here once you shop for fresh vegetables.
             </Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.shopNowButton}
               onPress={() => navigation.navigate('App', { screen: 'BucketTab' })}
+              activeOpacity={0.85}
             >
-              <Text style={styles.shopNowText}>Start Shopping</Text>
+              <Text style={styles.shopNowText}>Start shopping</Text>
+              <Ionicons name="arrow-forward" size={p(16)} color={COLORS.white} />
             </TouchableOpacity>
           </View>
         )}
@@ -419,9 +395,9 @@ const MyOrdersScreen = ({ navigation }) => {
           setSelectedOrder(null);
         }}
         onConfirm={handleConfirmCancelOrder}
-        title="Cancel Order"
-        message={`Are you sure you want to cancel order ${selectedOrder?.order_id}? This action cannot be undone.`}
-        confirmText="Yes"
+        title="Cancel order"
+        message={`Cancel order #ORD-${selectedOrder?.order_id}? This cannot be undone.`}
+        confirmText="Yes, cancel"
         cancelText="No"
         type="warning"
         loading={selectedOrder ? cancellingOrders.has(selectedOrder.order_id) : false}
@@ -443,294 +419,138 @@ const MyOrdersScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: p(14),
-  },
-  scrollContent: {
-    paddingBottom: p(16),
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  content: { flex: 1, paddingHorizontal: p(14) },
+  scrollContent: { paddingBottom: p(20) },
+  scrollEmpty: { flexGrow: 1 },
 
   // Header Section
-  headerSection: {
-    marginTop: p(14),
-    marginBottom: p(12),
-  },
-  sectionTitle: {
-    fontSize: p(18),
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-    marginBottom: p(2),
-  },
-  sectionSubtitle: {
-    fontSize: fontSizes.xs,
-    color: COLORS.textMuted,
-    fontFamily: 'Poppins-Regular',
-  },
-  
+  headerSection: { marginTop: p(14), marginBottom: p(12), marginLeft: p(2) },
+  sectionTitle: { fontSize: p(17), color: COLORS.text, fontFamily: 'Poppins-Bold' },
+  sectionSubtitle: { fontSize: p(12), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+
   // Order Card
   orderCard: {
     backgroundColor: COLORS.white,
-    borderRadius: p(14),
+    borderRadius: p(16),
     padding: p(14),
     marginBottom: p(12),
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  
-  // Order Header
-  orderHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  orderHeader: { flexDirection: 'row', alignItems: 'center', gap: p(12) },
+  statusIcon: {
+    width: p(42),
+    height: p(42),
+    borderRadius: p(12),
     alignItems: 'center',
-    marginBottom: p(10),
-    paddingBottom: p(10),
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    justifyContent: 'center',
   },
-  orderInfo: {
-    flex: 1,
-  },
-  orderNumber: {
-    fontSize: fontSizes.base,
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-    marginBottom: p(2),
-  },
-  orderDate: {
-    fontSize: fontSizes.xs,
-    color: COLORS.textMuted,
-    fontFamily: 'Poppins-Regular',
-  },
-  orderTotal: {
-    alignItems: 'flex-end',
-  },
-  totalAmount: {
-    fontSize: fontSizes.base,
-    color: COLORS.green,
-    fontFamily: 'Poppins-Bold',
-  },
+  orderInfo: { flex: 1 },
+  orderNumber: { fontSize: p(14), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  orderDate: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', marginTop: p(1) },
+  orderTotal: { flexDirection: 'row', alignItems: 'center', gap: p(2) },
+  totalAmount: { fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-Bold' },
 
-  // Status Section
-  statusSection: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: p(8),
-    marginBottom: p(12),
-    paddingBottom: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: p(10),
-    paddingVertical: p(5),
-    borderRadius: p(8),
-  },
-  statusText: {
-    fontSize: p(11),
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(6),
-  },
-
-  // Items Preview
+  // Items preview
   itemsPreview: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: p(8),
+    marginTop: p(12),
+    paddingVertical: p(9),
+    paddingHorizontal: p(10),
+    backgroundColor: '#FAFAFA',
+    borderRadius: p(10),
   },
-  itemsPreviewLeft: {
+  itemsPreviewText: { flex: 1, fontSize: p(12), color: COLORS.text, fontFamily: 'Poppins-Regular' },
+  itemsCount: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-SemiBold' },
+
+  // Status pills
+  statusSection: { flexDirection: 'row', flexWrap: 'wrap', gap: p(8), marginTop: p(10) },
+  statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    gap: p(5),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
+    borderRadius: p(20),
   },
-  itemsPreviewText: {
-    fontSize: fontSizes.xs,
-    color: COLORS.textMuted,
-    fontFamily: 'Poppins-Regular',
-    marginLeft: p(6),
-  },
+  statusDot: { width: p(6), height: p(6), borderRadius: p(3) },
+  statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
 
-  // Cancel Section
-  cancelSection: {
+  // Actions
+  actionsRow: {
+    flexDirection: 'row',
+    gap: p(8),
     marginTop: p(12),
     paddingTop: p(12),
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: '#F0F0F0',
   },
   cancelButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(8),
-    paddingHorizontal: p(16),
+    gap: p(6),
+    height: p(38),
     borderRadius: p(10),
     borderWidth: 1,
-    borderColor: '#FECACA',
-    backgroundColor: '#FFF5F5',
+    borderColor: '#F8D3D7',
+    backgroundColor: COLORS.white,
   },
-  cancelButtonText: {
-    fontSize: fontSizes.xs,
-    color: COLORS.red,
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(6),
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-
-  // Review Section
-  reviewSection: {
-    marginTop: p(12),
-    paddingTop: p(12),
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
+  cancelButtonText: { fontSize: p(12), color: COLORS.red, fontFamily: 'Poppins-SemiBold' },
+  buttonDisabled: { opacity: 0.7 },
   reviewButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(8),
-    paddingHorizontal: p(16),
+    gap: p(6),
+    height: p(38),
     borderRadius: p(10),
     borderWidth: 1,
-    borderColor: COLORS.yellow,
+    borderColor: '#F7DFA0',
     backgroundColor: '#FFFBEB',
   },
-  reviewButtonText: {
-    fontSize: fontSizes.xs,
-    color: '#A1781A',
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(6),
-  },
-
-  // Reviewed Section
-  reviewedSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: p(12),
-    paddingTop: p(12),
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  reviewedText: {
-    fontSize: fontSizes.xs,
-    color: COLORS.green,
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(6),
-  },
+  reviewButtonText: { fontSize: p(12), color: '#9A6B00', fontFamily: 'Poppins-SemiBold' },
+  reviewedSection: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: p(6), height: p(38) },
+  reviewedText: { fontSize: p(12), color: COLORS.green, fontFamily: 'Poppins-SemiBold' },
 
   // Empty State
-  emptyState: {
+  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(24), paddingVertical: p(40) },
+  emptyIconCircle: {
+    width: p(92),
+    height: p(92),
+    borderRadius: p(46),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(64),
   },
-  emptyStateTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-    marginTop: p(16),
-    marginBottom: p(8),
-  },
+  emptyStateTitle: { fontSize: p(17), color: COLORS.text, fontFamily: 'Poppins-SemiBold', marginTop: p(16), marginBottom: p(6) },
   emptyStateSubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(13),
+    color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: p(18),
+    lineHeight: p(19),
     fontFamily: 'Poppins-Regular',
-    marginBottom: p(24),
+    marginBottom: p(22),
   },
   shopNowButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
     backgroundColor: COLORS.green,
-    paddingHorizontal: p(24),
+    paddingHorizontal: p(26),
     paddingVertical: p(12),
-    borderRadius: p(10),
-  },
-  shopNowText: {
-    color: COLORS.white,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: p(40),
-  },
-  loadingText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-  },
-  // Skeleton styles
-  skeletonTitle: {
-    marginBottom: p(4),
-  },
-  skeletonLine: {
-    marginBottom: p(4),
-  },
-  skeletonOrderCard: {
-    backgroundColor: COLORS.white,
     borderRadius: p(14),
-    padding: p(14),
-    marginBottom: p(12),
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
-  skeletonOrderHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(12),
-    paddingBottom: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  skeletonOrderInfo: {
-    flex: 1,
-  },
-  skeletonOrderTotal: {
-    alignItems: 'flex-end',
-  },
-  skeletonStatusSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: p(12),
-    paddingBottom: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  skeletonStatusItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  skeletonStatusText: {
-    marginLeft: p(6),
-  },
-  skeletonItemsPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: p(12),
-  },
-  skeletonItemsText: {
-    marginLeft: p(6),
-  },
-  skeletonActionSection: {
-    marginTop: p(12),
-    paddingTop: p(12),
-    borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    alignItems: 'center',
-  },
+  shopNowText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-SemiBold' },
+
+  // Skeleton
+  skeletonLine: { marginBottom: p(6) },
+  skeletonGap: { marginTop: p(12) },
 });
 
 export default MyOrdersScreen;

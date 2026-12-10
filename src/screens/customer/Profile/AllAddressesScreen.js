@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
@@ -12,6 +13,7 @@ import { ROLES } from '../../../redux/slices/authSlice';
 
 const AllAddressesScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const addressesState = useSelector(state => state.addresses);
   const authState = useSelector(state => state.auth);
   const { addresses, primaryAddress, loading, error, setPrimaryLoading, setPrimaryError, deleteLoading, deleteError } = addressesState;
@@ -150,137 +152,161 @@ const AllAddressesScreen = ({ navigation, route }) => {
     return parts.join(', ');
   }, []);
 
-  const AddressCard = useCallback(({ address, isPrimary }) => (
-    <View style={[styles.addressCard, isPrimary && styles.primaryAddressCard]}>
-      <View style={styles.addressHeader}>
-        <View style={styles.addressTitleContainer}>
-          <View style={styles.locationIconCircle}>
-            <Icon name="map-marker" size={16} color={COLORS.green} />
-          </View>
-          <Text style={[styles.addressLabel, isPrimary && styles.primaryAddressLabel]}>
-            {address.address_label || 'Unnamed Address'}
-          </Text>
-          {isPrimary && (
-            <View style={styles.primaryBadge}>
-              <Text style={styles.primaryBadgeText}>Primary</Text>
-            </View>
-          )}
+  const getLabelIcon = (label = '') => {
+    const l = label.toLowerCase();
+    if (l.includes('home') || l.includes('house')) return 'home-outline';
+    if (l.includes('office') || l.includes('work')) return 'briefcase-outline';
+    if (l.includes('farm')) return 'leaf-outline';
+    return 'location-outline';
+  };
+
+  // Plain render function (no remounts)
+  const renderAddressCard = (address, isPrimary) => (
+    <View key={address.id} style={[styles.addressCard, isPrimary && styles.primaryAddressCard]}>
+      <View style={styles.cardTop}>
+        <View style={[styles.labelIcon, isPrimary && styles.labelIconPrimary]}>
+          <Ionicons
+            name={getLabelIcon(address.address_label)}
+            size={p(18)}
+            color={isPrimary ? COLORS.white : COLORS.green}
+          />
         </View>
+        <View style={styles.flex1}>
+          <View style={styles.labelRow}>
+            <Text style={styles.addressLabel} numberOfLines={1}>
+              {address.address_label || 'Unnamed address'}
+            </Text>
+            {isPrimary && (
+              <View style={styles.primaryBadge}>
+                <Ionicons name="checkmark-circle" size={p(12)} color={COLORS.green} />
+                <Text style={styles.primaryBadgeText}>Primary</Text>
+              </View>
+            )}
+          </View>
+          <Text style={styles.addressText}>{formatAddress(address)}</Text>
+        </View>
+      </View>
+
+      <View style={styles.cardActions}>
+        {!isPrimary ? (
+          <TouchableOpacity
+            style={[styles.setPrimaryButton, setPrimaryLoading && styles.actionButtonDisabled]}
+            onPress={() => handleSetPrimary(address)}
+            disabled={setPrimaryLoading}
+            activeOpacity={0.8}
+          >
+            {setPrimaryLoading ? (
+              <ActivityIndicator size="small" color={COLORS.green} />
+            ) : (
+              <>
+                <Ionicons name="star-outline" size={p(14)} color={COLORS.green} />
+                <Text style={styles.setPrimaryButtonText}>Set as primary</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        ) : (
+          <Text style={styles.deliverHint}>Default for deliveries</Text>
+        )}
+
         <View style={styles.actionButtons}>
-          <TouchableOpacity 
-            style={[styles.deleteActionButton, deleteLoading && styles.actionButtonDisabled]}
+          <TouchableOpacity
+            style={styles.iconAction}
+            onPress={() => handleEditAddress(address)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="create-outline" size={p(17)} color={COLORS.text} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.iconAction, styles.iconActionDanger, deleteLoading && styles.actionButtonDisabled]}
             onPress={() => handleDeleteAddress(address)}
             disabled={deleteLoading}
+            activeOpacity={0.8}
           >
             {deleteLoading ? (
               <ActivityIndicator size="small" color={COLORS.red} />
             ) : (
-              <Icon name="trash" size={16} color={COLORS.red} />
+              <Ionicons name="trash-outline" size={p(17)} color={COLORS.red} />
             )}
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.editActionButton}
-            onPress={() => handleEditAddress(address)}
-          >
-            <Icon name="edit" size={16} color={COLORS.green} />
           </TouchableOpacity>
         </View>
       </View>
-      
-      <Text style={[styles.addressText, isPrimary && styles.primaryAddressText]}>
-        {formatAddress(address)}
-      </Text>
-      
-      {!isPrimary && (
-        <TouchableOpacity 
-          style={[styles.setPrimaryButton, setPrimaryLoading && styles.setPrimaryButtonDisabled]}
-          onPress={() => handleSetPrimary(address)}
-          disabled={setPrimaryLoading}
-        >
-          {setPrimaryLoading ? (
-            <ActivityIndicator size="small" color={COLORS.green} />
-          ) : (
-            <>
-              <Icon name="star" size={14} color={COLORS.green} />
-              <Text style={styles.setPrimaryButtonText}>Set as Primary</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      )}
     </View>
-  ), [formatAddress, handleEditAddress, handleDeleteAddress, handleSetPrimary, setPrimaryLoading, deleteLoading]);
+  );
 
   const EmptyState = useMemo(() => (
     <View style={styles.emptyContainer}>
       <View style={styles.emptyIconCircle}>
-        <Icon name="map-marker" size={38} color={COLORS.green} />
+        <Ionicons name="location-outline" size={p(40)} color={COLORS.green} />
       </View>
-      <Text style={styles.emptyTitle}>No Addresses Found</Text>
+      <Text style={styles.emptyTitle}>No addresses yet</Text>
       <Text style={styles.emptySubtitle}>
-        You haven't added any addresses yet. Add your first address to get started.
+        Add an address so we know where to deliver your fresh vegetables.
       </Text>
       {isCustomer && (
-        <TouchableOpacity 
-          style={styles.addFirstAddressButton}
-          onPress={handleAddNewAddress}
-        >
-          <Icon name="plus" size={16} color={COLORS.white} />
-          <Text style={styles.addFirstAddressButtonText}>Add Address</Text>
+        <TouchableOpacity style={styles.addFirstAddressButton} onPress={handleAddNewAddress} activeOpacity={0.85}>
+          <Ionicons name="add" size={p(18)} color={COLORS.white} />
+          <Text style={styles.addFirstAddressButtonText}>Add address</Text>
         </TouchableOpacity>
       )}
     </View>
   ), [isCustomer, handleAddNewAddress]);
 
+  const sortedAddresses = useMemo(() => {
+    if (!primaryAddress) return addresses;
+    return [...addresses].sort((a, b) => (b.id === primaryAddress.id) - (a.id === primaryAddress.id));
+  }, [addresses, primaryAddress]);
+
   return (
     <View style={styles.container}>
-      <CustomerHeader 
-        title="All Addresses"
+      <CustomerHeader
+        title="My Addresses"
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
       />
-      
-      {loading ? (
-        <View style={styles.loadingContainer}>
+
+      {loading && addresses.length === 0 ? (
+        <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.green} />
           <Text style={styles.loadingText}>Loading addresses...</Text>
         </View>
       ) : error ? (
-        <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={48} color={COLORS.red} />
+        <View style={styles.centerContainer}>
+          <View style={styles.errorIcon}>
+            <Ionicons name="alert-circle-outline" size={p(34)} color={COLORS.red} />
+          </View>
           <Text style={styles.errorText}>Failed to load addresses</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchAllAddresses())}>
+          <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchAllAddresses())} activeOpacity={0.85}>
+            <Ionicons name="refresh" size={p(16)} color={COLORS.white} />
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
       ) : addresses.length === 0 ? (
         EmptyState
       ) : (
-        <ScrollView 
-          style={styles.content} 
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
-          <View style={styles.addressesList}>
-            {addresses.map((address) => (
-              <AddressCard 
-                key={address.id} 
-                address={address} 
-                isPrimary={primaryAddress && primaryAddress.id === address.id}
-              />
-            ))}
-          </View>
-          
+        <>
+          <ScrollView
+            style={styles.content}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+          >
+            <Text style={styles.countText}>
+              {addresses.length} saved {addresses.length === 1 ? 'address' : 'addresses'}
+            </Text>
+            {sortedAddresses.map(address =>
+              renderAddressCard(address, !!primaryAddress && primaryAddress.id === address.id),
+            )}
+          </ScrollView>
+
           {isCustomer && (
-            <TouchableOpacity 
-              style={styles.addNewAddressButton}
-              onPress={handleAddNewAddress}
-            >
-              <Icon name="plus" size={16} color={COLORS.green} />
-              <Text style={styles.addNewAddressButtonText}>Add New Address</Text>
-            </TouchableOpacity>
+            <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, p(12)) }]}>
+              <TouchableOpacity style={styles.addNewAddressButton} onPress={handleAddNewAddress} activeOpacity={0.85}>
+                <Ionicons name="add-circle-outline" size={p(19)} color={COLORS.white} />
+                <Text style={styles.addNewAddressButtonText}>Add new address</Text>
+              </TouchableOpacity>
+            </View>
           )}
-        </ScrollView>
+        </>
       )}
 
       {/* Success Modal */}
@@ -307,9 +333,9 @@ const AllAddressesScreen = ({ navigation, route }) => {
       <ConfirmationModal
         visible={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
-        title="Set Primary Address"
-        message={`Are you sure you want to set "${selectedAddress?.address_label}" as your primary address?`}
-        confirmText="Set Primary"
+        title="Set primary address"
+        message={`Use "${selectedAddress?.address_label}" as your primary address?`}
+        confirmText="Set primary"
         cancelText="Cancel"
         onConfirm={handleConfirmSetPrimary}
         onCancel={() => setShowConfirmModal(false)}
@@ -321,8 +347,8 @@ const AllAddressesScreen = ({ navigation, route }) => {
       <ConfirmationModal
         visible={showDeleteConfirmModal}
         onClose={handleCancelDelete}
-        title="Delete Address"
-        message={`Are you sure you want to delete "${addressToDelete?.address_label || 'this address'}"? This action cannot be undone.`}
+        title="Delete address"
+        message={`Delete "${addressToDelete?.address_label || 'this address'}"? This cannot be undone.`}
         confirmText="Delete"
         cancelText="Cancel"
         onConfirm={handleConfirmDelete}
@@ -335,235 +361,160 @@ const AllAddressesScreen = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  flex1: { flex: 1 },
+  content: { flex: 1, paddingHorizontal: p(14) },
+  scrollContent: { flexGrow: 1, paddingTop: p(14), paddingBottom: p(20) },
+  countText: {
+    fontSize: p(12),
+    color: COLORS.textMuted,
+    fontFamily: 'Poppins-SemiBold',
+    marginBottom: p(10),
+    marginLeft: p(2),
   },
-  content: {
-    flex: 1,
-    paddingHorizontal: p(14),
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingBottom: p(16),
-  },
-  
-  // Addresses List
-  addressesList: {
-    marginTop: p(14),
-  },
+
+  // Address card
   addressCard: {
     backgroundColor: COLORS.white,
-    borderRadius: p(14),
+    borderRadius: p(16),
     padding: p(14),
     marginBottom: p(12),
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  primaryAddressCard: {
-    borderColor: COLORS.green,
-    borderWidth: 1.5,
-    backgroundColor: COLORS.white,
-  },
-  addressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(8),
-  },
-  addressTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  locationIconCircle: {
-    width: p(28),
-    height: p(28),
-    borderRadius: p(14),
+  primaryAddressCard: { borderColor: COLORS.green, borderWidth: 1.5 },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: p(12) },
+  labelIcon: {
+    width: p(40),
+    height: p(40),
+    borderRadius: p(12),
     backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: p(8),
   },
-  addressLabel: {
-    fontSize: p(15),
-    color: COLORS.text,
-    fontFamily: 'Poppins-Bold',
-    marginRight: p(8),
-  },
-  primaryAddressLabel: {
-    color: COLORS.text,
-  },
+  labelIconPrimary: { backgroundColor: COLORS.green },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: p(8), marginBottom: p(3) },
+  addressLabel: { flexShrink: 1, fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
   primaryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(3),
     backgroundColor: COLORS.greenLight,
     paddingHorizontal: p(8),
     paddingVertical: p(2),
     borderRadius: p(10),
-    borderWidth: 1,
-    borderColor: '#D6EEDB',
   },
-  primaryBadgeText: {
-    color: COLORS.green,
-    fontSize: p(11),
-    fontFamily: 'Poppins-SemiBold',
-  },
-  actionButtons: {
+  primaryBadgeText: { color: COLORS.green, fontSize: p(10), fontFamily: 'Poppins-SemiBold' },
+  addressText: { fontSize: p(13), color: COLORS.textMuted, lineHeight: p(19), fontFamily: 'Poppins-Regular' },
+
+  cardActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: p(8),
-  },
-  deleteActionButton: {
-    padding: p(7),
-    borderRadius: p(8),
-    backgroundColor: '#FDECEE',
-  },
-  editActionButton: {
-    padding: p(7),
-    borderRadius: p(8),
-    backgroundColor: COLORS.greenLight,
-  },
-  actionButtonDisabled: {
-    opacity: 0.6,
-  },
-  addressText: {
-    fontSize: fontSizes.sm,
-    color: COLORS.textMuted,
-    lineHeight: p(20),
-    fontFamily: 'Poppins-Regular',
-    marginBottom: p(8),
-    paddingLeft: p(36),
-  },
-  primaryAddressText: {
-    color: COLORS.textMuted,
-    marginBottom: 0,
+    justifyContent: 'space-between',
+    marginTop: p(12),
+    paddingTop: p(12),
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
   },
   setPrimaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginLeft: p(36),
+    gap: p(5),
     paddingVertical: p(6),
     paddingHorizontal: p(12),
-    borderRadius: p(8),
-    backgroundColor: COLORS.greenLight,
+    borderRadius: p(20),
     borderWidth: 1,
-    borderColor: '#D6EEDB',
+    borderColor: '#CDEBD2',
+    backgroundColor: COLORS.white,
   },
-  setPrimaryButtonText: {
-    color: COLORS.green,
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(5),
+  setPrimaryButtonText: { color: COLORS.green, fontSize: p(12), fontFamily: 'Poppins-SemiBold' },
+  deliverHint: { fontSize: p(12), color: COLORS.textLight, fontFamily: 'Poppins-Regular' },
+  actionButtons: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  iconAction: {
+    width: p(36),
+    height: p(36),
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.white,
   },
-  setPrimaryButtonDisabled: {
-    opacity: 0.6,
-  },
+  iconActionDanger: { borderColor: '#F8D3D7', backgroundColor: '#FFF7F8' },
+  actionButtonDisabled: { opacity: 0.6 },
 
-  // Add New Address Button
+  // Sticky add button
+  bottomBar: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(12),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
   addNewAddressButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.white,
-    paddingVertical: p(14),
-    paddingHorizontal: p(24),
+    gap: p(8),
+    height: p(50),
     borderRadius: p(14),
-    marginTop: p(12),
-    borderWidth: 1.5,
-    borderColor: COLORS.green,
-    borderStyle: 'dashed',
+    backgroundColor: COLORS.green,
   },
-  addNewAddressButtonText: {
-    color: COLORS.green,
-    fontSize: p(14),
-    fontFamily: 'Poppins-Bold',
-    marginLeft: p(8),
-  },
+  addNewAddressButtonText: { color: COLORS.white, fontSize: p(15), fontFamily: 'Poppins-SemiBold' },
 
-  // Empty State
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: p(32),
-  },
+  // Empty state
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: p(32) },
   emptyIconCircle: {
-    width: p(84),
-    height: p(84),
-    borderRadius: p(42),
+    width: p(88),
+    height: p(88),
+    borderRadius: p(44),
     backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyTitle: {
-    fontSize: fontSizes.lg,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-    marginTop: p(16),
-    marginBottom: p(8),
-  },
+  emptyTitle: { fontSize: p(17), color: COLORS.text, fontFamily: 'Poppins-SemiBold', marginTop: p(16), marginBottom: p(6) },
   emptySubtitle: {
-    fontSize: fontSizes.sm,
-    color: '#666',
+    fontSize: p(13),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
     textAlign: 'center',
-    lineHeight: p(20),
-    marginBottom: p(24),
+    lineHeight: p(19),
+    marginBottom: p(22),
   },
   addFirstAddressButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: p(6),
     backgroundColor: COLORS.green,
     paddingVertical: p(12),
-    paddingHorizontal: p(24),
-    borderRadius: p(10),
+    paddingHorizontal: p(26),
+    borderRadius: p(14),
   },
-  addFirstAddressButtonText: {
-    color: COLORS.white,
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    marginLeft: p(8),
-  },
+  addFirstAddressButtonText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-SemiBold' },
 
-  // Loading and Error States
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  // Loading / error
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: p(24) },
+  loadingText: { marginTop: p(12), fontSize: p(13), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  errorIcon: {
+    width: p(68),
+    height: p(68),
+    borderRadius: p(34),
+    backgroundColor: '#FDECEE',
     alignItems: 'center',
-    backgroundColor: COLORS.bg,
-  },
-  loadingText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: COLORS.text,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  errorContainer: {
-    flex: 1,
     justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: COLORS.bg,
-    padding: p(16),
   },
-  errorText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: COLORS.red,
-    fontFamily: 'Poppins-SemiBold',
-    textAlign: 'center',
-  },
+  errorText: { marginTop: p(14), fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-SemiBold', textAlign: 'center' },
   retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
     marginTop: p(16),
     backgroundColor: COLORS.green,
     paddingVertical: p(10),
     paddingHorizontal: p(24),
-    borderRadius: p(10),
+    borderRadius: p(12),
   },
-  retryButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
+  retryButtonText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-SemiBold' },
 });
 
 export default AllAddressesScreen;

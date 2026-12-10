@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Modal, FlatList } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
@@ -103,11 +104,7 @@ const CustomDropdown = ({ label, value, options, onSelect, placeholder, style })
         ]}>
           {value || placeholder}
         </Text>
-        <Icon 
-          name="chevron-down" 
-          size={12} 
-          color={isDisabled ? "#ccc" : "#666"} 
-        />
+        <Ionicons name="chevron-down" size={p(15)} color={isDisabled ? COLORS.textLight : COLORS.textMuted} />
       </TouchableOpacity>
 
       <Modal
@@ -127,18 +124,22 @@ const CustomDropdown = ({ label, value, options, onSelect, placeholder, style })
                   setSearchText('');
                 }}
               >
-                <Icon name="times" size={20} color="#666" />
+                <Ionicons name="close" size={p(18)} color={COLORS.text} />
               </TouchableOpacity>
             </View>
             
             {options && options.length > 0 && (
-              <TextInput
-                style={styles.searchInput}
-                value={searchText}
-                onChangeText={setSearchText}
-                placeholder={`Search ${label.toLowerCase()}...`}
-                autoCapitalize="none"
-              />
+              <View style={styles.searchWrap}>
+                <Ionicons name="search" size={p(16)} color={COLORS.textLight} />
+                <TextInput
+                  style={styles.searchInput}
+                  value={searchText}
+                  onChangeText={setSearchText}
+                  placeholder={`Search ${label.toLowerCase()}...`}
+                  placeholderTextColor={COLORS.textLight}
+                  autoCapitalize="none"
+                />
+              </View>
             )}
 
             <FlatList
@@ -164,6 +165,7 @@ const CustomDropdown = ({ label, value, options, onSelect, placeholder, style })
 
 const ProfileEditScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const profileState = useSelector(state => state.profile);
   const addressesState = useSelector(state => state.addresses);
   const authState = useSelector(state => state.auth);
@@ -670,17 +672,21 @@ const ProfileEditScreen = ({ navigation, route }) => {
     }
   }, [address]);
 
-  const TabButton = useCallback(({ title, tab, icon }) => (
-    <TouchableOpacity
-      style={[styles.tabButton, activeTab === tab && styles.activeTabButton]}
-      onPress={() => setActiveTab(tab)}
-    >
-      <Icon name={icon} size={20} color={activeTab === tab ? '#fff' : '#019a34'} />
-      <Text style={[styles.tabButtonText, activeTab === tab && styles.activeTabButtonText]}>
-        {title}
-      </Text>
-    </TouchableOpacity>
-  ), [activeTab]);
+  const [focusedField, setFocusedField] = useState(null);
+
+  const renderTabButton = (title, tab, icon) => {
+    const active = activeTab === tab;
+    return (
+      <TouchableOpacity
+        style={[styles.tabButton, active && styles.activeTabButton]}
+        onPress={() => setActiveTab(tab)}
+        activeOpacity={0.8}
+      >
+        <Ionicons name={active ? icon : `${icon}-outline`} size={p(17)} color={active ? COLORS.green : COLORS.textMuted} />
+        <Text style={[styles.tabButtonText, active && styles.activeTabButtonText]}>{title}</Text>
+      </TouchableOpacity>
+    );
+  };
 
   // Optimized form handlers with validation
   const handleNameChange = useCallback((text) => {
@@ -707,82 +713,102 @@ const ProfileEditScreen = ({ navigation, route }) => {
     setFormData(prev => ({ ...prev, bio: processedText }));
   }, []);
 
+  // Plain render function (not a component) so TextInputs keep focus while typing
+  const renderField = useCallback((key, { label, icon, required, multiline, ...inputProps }) => {
+    const focused = focusedField === key;
+    return (
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>
+          {label}
+          {required ? <Text style={styles.requiredAsterisk}> *</Text> : null}
+        </Text>
+        <View style={[styles.inputWrap, multiline && styles.inputWrapMultiline, focused && styles.inputFocused]}>
+          {icon ? (
+            <Ionicons
+              name={icon}
+              size={p(17)}
+              color={focused ? COLORS.green : COLORS.textLight}
+              style={multiline ? styles.multilineIcon : null}
+            />
+          ) : null}
+          <TextInput
+            style={[styles.input, multiline && styles.bioInput]}
+            placeholderTextColor={COLORS.textLight}
+            onFocus={() => setFocusedField(key)}
+            onBlur={() => setFocusedField(f => (f === key ? null : f))}
+            multiline={multiline}
+            {...inputProps}
+          />
+        </View>
+      </View>
+    );
+  }, [focusedField]);
+
   const ProfileTab = useMemo(() => (
     <View style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Personal Information</Text>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Full Name</Text>
-        <TextInput
-          style={styles.textInput}
-          value={formData.name}
-          onChangeText={handleNameChange}
-          placeholder="Enter your full name"
-          autoCapitalize="words"
-          returnKeyType="next"
-          blurOnSubmit={false}
-          maxLength={50}
-        />
+      <View style={styles.cardHeader}>
+        <View style={styles.cardHeaderIcon}>
+          <Ionicons name="person-outline" size={p(18)} color={COLORS.green} />
+        </View>
+        <View style={styles.flex1}>
+          <Text style={styles.sectionTitle}>Personal information</Text>
+          <Text style={styles.sectionSubtitle}>Keep your details up to date</Text>
+        </View>
       </View>
 
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Email</Text>
-        <TextInput
-          style={styles.textInput}
-          value={formData.email}
-          onChangeText={handleEmailChange}
-          placeholder="Enter your email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          returnKeyType="next"
-          blurOnSubmit={false}
-          maxLength={100}
-        />
-      </View>
+      {renderField('name', {
+        label: 'Full name',
+        icon: 'person-outline',
+        value: formData.name,
+        onChangeText: handleNameChange,
+        placeholder: 'Enter your full name',
+        autoCapitalize: 'words',
+        returnKeyType: 'next',
+        blurOnSubmit: false,
+        maxLength: 50,
+      })}
 
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Phone</Text>
-        <TextInput
-          style={styles.textInput}
-          value={formData.phone}
-          onChangeText={handlePhoneChange}
-          placeholder="Enter your phone number"
-          keyboardType="phone-pad"
-          returnKeyType="next"
-          blurOnSubmit={false}
-          maxLength={10}
-        />
-      </View>
+      {renderField('email', {
+        label: 'Email',
+        icon: 'mail-outline',
+        value: formData.email,
+        onChangeText: handleEmailChange,
+        placeholder: 'Enter your email',
+        keyboardType: 'email-address',
+        autoCapitalize: 'none',
+        returnKeyType: 'next',
+        blurOnSubmit: false,
+        maxLength: 100,
+      })}
 
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Bio</Text>
-        <TextInput
-          style={[styles.textInput, styles.bioInput]}
-          value={formData.bio}
-          onChangeText={handleBioChange}
-          placeholder="Tell us about yourself..."
-          multiline={true}
-          numberOfLines={4}
-          textAlignVertical="top"
-          returnKeyType="default"
-          blurOnSubmit={true}
-          maxLength={500}
-        />
-      </View>
+      {renderField('phone', {
+        label: 'Phone',
+        icon: 'call-outline',
+        value: formData.phone,
+        onChangeText: handlePhoneChange,
+        placeholder: 'Enter your phone number',
+        keyboardType: 'phone-pad',
+        returnKeyType: 'next',
+        blurOnSubmit: false,
+        maxLength: 10,
+      })}
 
-      <TouchableOpacity
-        style={[styles.saveButton, updateLoading && styles.saveButtonDisabled]}
-        onPress={() => setShowConfirmProfileModal(true)}
-        disabled={updateLoading}
-      >
-        {updateLoading ? (
-          <ActivityIndicator size="small" color="#fff" />
-        ) : (
-          <Text style={styles.saveButtonText}>Save Profile</Text>
-        )}
-      </TouchableOpacity>
+      {renderField('bio', {
+        label: 'Bio',
+        icon: 'create-outline',
+        multiline: true,
+        value: formData.bio,
+        onChangeText: handleBioChange,
+        placeholder: 'Tell us about yourself...',
+        numberOfLines: 4,
+        textAlignVertical: 'top',
+        returnKeyType: 'default',
+        blurOnSubmit: true,
+        maxLength: 500,
+      })}
+      <Text style={styles.counterText}>{formData.bio.length}/500</Text>
     </View>
-  ), [formData, handleNameChange, handleEmailChange, handlePhoneChange, handleBioChange, updateLoading]);
+  ), [formData, handleNameChange, handleEmailChange, handlePhoneChange, handleBioChange, renderField]);
 
   // Optimized address handlers with validation
   const handleAddressLabelChange = useCallback((text) => {
@@ -858,59 +884,58 @@ const ProfileEditScreen = ({ navigation, route }) => {
   const AddressTab = useMemo(() => {
     return (
       <View style={styles.tabContent}>
-        <View style={styles.addressHeader}>
-          <View style={styles.addressTitleContainer}>
-            <Text style={styles.sectionTitle}>
-              {isAddingNewAddress ? 'Add New Address' : editingAddressId ? 'Edit Address' : 'Delivery Address'}
-            </Text>
-            {!isAddingNewAddress && isCustomer && (
-              <TouchableOpacity
-                style={styles.seeAllButton}
-                onPress={() => navigation.navigate('AllAddresses')}
-              >
-                <Text style={styles.seeAllButtonText}>See all addresses</Text>
-                <Icon name="chevron-right" size={12} color="#007bff" />
-              </TouchableOpacity>
-            )}
+        <View style={styles.cardHeader}>
+          <View style={styles.cardHeaderIcon}>
+            <Ionicons name="location-outline" size={p(18)} color={COLORS.green} />
           </View>
-          {isAddingNewAddress && (
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={handleCancelAddAddress}
-            >
-              <Icon name="times" size={16} color="#dc3545" />
+          <View style={styles.flex1}>
+            <Text style={styles.sectionTitle}>
+              {isAddingNewAddress ? 'Add new address' : editingAddressId ? 'Edit address' : 'Delivery address'}
+            </Text>
+            <Text style={styles.sectionSubtitle}>Where should we deliver?</Text>
+          </View>
+          {isAddingNewAddress ? (
+            <TouchableOpacity style={styles.cancelButton} onPress={handleCancelAddAddress} activeOpacity={0.8}>
+              <Ionicons name="close" size={p(14)} color={COLORS.red} />
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
-          )}
+          ) : isCustomer ? (
+            <TouchableOpacity
+              style={styles.seeAllButton}
+              onPress={() => navigation.navigate('AllAddresses')}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.seeAllButtonText}>See all</Text>
+              <Ionicons name="chevron-forward" size={p(13)} color={COLORS.green} />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
-        <View style={[styles.inputGroup, { marginTop: 0 }]}>
-          {renderRequiredLabel('Address Label')}
-          <TextInput
-            style={styles.textInput}
-            value={addressData.addressLabel}
-            onChangeText={handleAddressLabelChange}
-            placeholder="Enter Address Label e.g. Home, Farm, etc"
-            autoCapitalize="words"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            maxLength={50}
-          />
-        </View>
+        {renderField('addressLabel', {
+          label: 'Address label',
+          required: true,
+          icon: 'bookmark-outline',
+          value: addressData.addressLabel,
+          onChangeText: handleAddressLabelChange,
+          placeholder: 'e.g. Home, Farm, Office',
+          autoCapitalize: 'words',
+          returnKeyType: 'next',
+          blurOnSubmit: false,
+          maxLength: 50,
+        })}
 
-        <View style={styles.inputGroup}>
-          {renderRequiredLabel('Address Line')}
-          <TextInput
-            style={styles.textInput}
-            value={addressData.addressLine}
-            onChangeText={handleAddressLineChange}
-            placeholder="Enter Address Line"
-            autoCapitalize="words"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            maxLength={200}
-          />
-        </View>
+        {renderField('addressLine', {
+          label: 'Address line',
+          required: true,
+          icon: 'home-outline',
+          value: addressData.addressLine,
+          onChangeText: handleAddressLineChange,
+          placeholder: 'House no., street, area',
+          autoCapitalize: 'words',
+          returnKeyType: 'next',
+          blurOnSubmit: false,
+          maxLength: 200,
+        })}
 
         {/* Row 1: Country and State */}
         <View style={styles.row}>
@@ -978,72 +1003,54 @@ const ProfileEditScreen = ({ navigation, route }) => {
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: p(10) }]}>
             {renderRequiredLabel('Taluka')}
-            <TextInput
-              style={styles.textInput}
-              value={addressData.taluka}
-              onChangeText={handleTalukaChange}
-              placeholder="Enter Taluka"
-              autoCapitalize="words"
-              returnKeyType="next"
-              blurOnSubmit={false}
-              maxLength={50}
-            />
+            <View style={[styles.inputWrap, focusedField === 'taluka' && styles.inputFocused]}>
+              <TextInput
+                style={styles.input}
+                value={addressData.taluka}
+                onChangeText={handleTalukaChange}
+                placeholder="Enter taluka"
+                placeholderTextColor={COLORS.textLight}
+                onFocus={() => setFocusedField('taluka')}
+                onBlur={() => setFocusedField(f => (f === 'taluka' ? null : f))}
+                autoCapitalize="words"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                maxLength={50}
+              />
+            </View>
           </View>
           <View style={[styles.inputGroup, { flex: 1 }]}>
             {renderRequiredLabel('Pincode')}
-            <TextInput
-              style={styles.textInput}
-              value={addressData.pincode}
-              onChangeText={handlePincodeChange}
-              placeholder="Enter Pincode"
-              keyboardType="numeric"
-              returnKeyType="done"
-              blurOnSubmit={true}
-              maxLength={6}
-            />
+            <View style={[styles.inputWrap, focusedField === 'pincode' && styles.inputFocused]}>
+              <TextInput
+                style={styles.input}
+                value={addressData.pincode}
+                onChangeText={handlePincodeChange}
+                placeholder="6-digit pincode"
+                placeholderTextColor={COLORS.textLight}
+                onFocus={() => setFocusedField('pincode')}
+                onBlur={() => setFocusedField(f => (f === 'pincode' ? null : f))}
+                keyboardType="numeric"
+                returnKeyType="done"
+                blurOnSubmit={true}
+                maxLength={6}
+              />
+            </View>
           </View>
         </View>
 
-        {isAddingNewAddress ? (
-          <TouchableOpacity
-            style={[styles.addButton, addAddressLoading && styles.addButtonDisabled]}
-            onPress={() => setShowConfirmAddAddressModal(true)}
-            disabled={addAddressLoading}
-          >
-            {addAddressLoading ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Text style={styles.addButtonText}>Add Address</Text>
-            )}
+        {!isAddingNewAddress && isCustomer && (
+          <TouchableOpacity style={styles.addNewButton} onPress={handleAddNewAddress} activeOpacity={0.8}>
+            <Ionicons name="add-circle-outline" size={p(18)} color={COLORS.green} />
+            <Text style={styles.addNewButtonText}>Add new address</Text>
           </TouchableOpacity>
-        ) : (
-          <View style={styles.buttonContainer}>
-            <TouchableOpacity
-              style={[styles.saveButton, (updateLoading || updateAddressLoading) && styles.saveButtonDisabled]}
-              onPress={() => setShowConfirmAddressModal(true)}
-              disabled={updateLoading || updateAddressLoading}
-            >
-              {(updateLoading || updateAddressLoading) ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Text style={styles.saveButtonText}>Save Address</Text>
-              )}
-            </TouchableOpacity>
-
-            {isCustomer && (
-              <TouchableOpacity
-                style={styles.addNewButton}
-                onPress={handleAddNewAddress}
-              >
-                <Icon name="plus" size={16} color="#007bff" />
-                <Text style={styles.addNewButtonText}>Add New Address</Text>
-              </TouchableOpacity>
-            )}
-          </View>
         )}
       </View>
     );
   }, [
+    focusedField,
+    renderField,
+    navigation,
     isAddingNewAddress,
     handleCancelAddAddress,
     addressData,
@@ -1077,16 +1084,14 @@ const ProfileEditScreen = ({ navigation, route }) => {
         showNotification={false}
       />
 
-      {false ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#019a34" />
-          <Text style={styles.loadingText}>Loading profile...</Text>
-        </View>
-      ) : profileState.error ? (
+      {profileState.error ? (
         <View style={styles.errorContainer}>
-          <Icon name="exclamation-triangle" size={50} color="#dc3545" />
+          <View style={styles.errorIcon}>
+            <Ionicons name="alert-circle-outline" size={p(34)} color={COLORS.red} />
+          </View>
           <Text style={styles.errorText}>Failed to load profile</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchProfile())}>
+          <TouchableOpacity style={styles.retryButton} onPress={() => dispatch(fetchProfile())} activeOpacity={0.85}>
+            <Ionicons name="refresh" size={p(16)} color={COLORS.white} />
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -1094,13 +1099,13 @@ const ProfileEditScreen = ({ navigation, route }) => {
         <>
           {/* Tab Navigation */}
           <View style={styles.tabContainer}>
-            <TabButton title="Profile" tab="profile" icon="user" />
-            <TabButton title="Address" tab="address" icon="map-marker" />
+            {renderTabButton('Profile', 'profile', 'person')}
+            {renderTabButton('Address', 'address', 'location')}
           </View>
 
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={{ flex: 1 }}
+            style={styles.flex1}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
           >
             <ScrollView
@@ -1113,6 +1118,41 @@ const ProfileEditScreen = ({ navigation, route }) => {
             >
               {activeTab === 'profile' ? ProfileTab : AddressTab}
             </ScrollView>
+
+            {/* Sticky save bar */}
+            <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, p(12)) }]}>
+              {(() => {
+                const isProfile = activeTab === 'profile';
+                const busy = isProfile
+                  ? updateLoading
+                  : isAddingNewAddress
+                    ? addAddressLoading
+                    : updateLoading || updateAddressLoading;
+                const label = isProfile ? 'Save profile' : isAddingNewAddress ? 'Add address' : 'Save address';
+                const onPress = isProfile
+                  ? () => setShowConfirmProfileModal(true)
+                  : isAddingNewAddress
+                    ? () => setShowConfirmAddAddressModal(true)
+                    : () => setShowConfirmAddressModal(true);
+                return (
+                  <TouchableOpacity
+                    style={[styles.saveButton, busy && styles.saveButtonDisabled]}
+                    onPress={onPress}
+                    disabled={busy}
+                    activeOpacity={0.85}
+                  >
+                    {busy ? (
+                      <ActivityIndicator size="small" color={COLORS.white} />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark-circle-outline" size={p(18)} color={COLORS.white} />
+                        <Text style={styles.saveButtonText}>{label}</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                );
+              })()}
+            </View>
           </KeyboardAvoidingView>
         </>
       )}
@@ -1193,13 +1233,15 @@ const styles = StyleSheet.create({
     paddingBottom: p(16),
   },
 
+  flex1: { flex: 1 },
+
   // Tab Navigation
   tabContainer: {
     flexDirection: 'row',
     backgroundColor: COLORS.white,
     marginHorizontal: p(14),
     marginTop: p(14),
-    borderRadius: p(12),
+    borderRadius: p(14),
     padding: p(4),
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -1210,334 +1252,241 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: p(10),
-    paddingHorizontal: p(14),
-    borderRadius: p(9),
+    borderRadius: p(10),
     gap: p(6),
   },
-  activeTabButton: {
-    backgroundColor: COLORS.green,
-  },
-  tabButtonText: {
-    fontSize: fontSizes.xs,
-    color: COLORS.green,
-    fontFamily: 'Poppins-SemiBold',
-  },
-  activeTabButtonText: {
-    color: COLORS.white,
-    fontFamily: 'Poppins-SemiBold',
-  },
+  activeTabButton: { backgroundColor: COLORS.greenLight },
+  tabButtonText: { fontSize: p(13), color: COLORS.textMuted, fontFamily: 'Poppins-SemiBold' },
+  activeTabButtonText: { color: COLORS.green, fontFamily: 'Poppins-SemiBold' },
 
-  // Tab Content
+  // Card
   tabContent: {
     backgroundColor: COLORS.white,
-    borderRadius: p(14),
+    borderRadius: p(16),
     padding: p(16),
     marginTop: p(14),
     borderWidth: 1,
     borderColor: COLORS.border,
-    marginBottom: p(44),
   },
-  sectionTitle: {
-    fontSize: p(17),
-    color: COLORS.text,
-    marginBottom: p(14),
-    textAlign: 'center',
-    fontFamily: 'Poppins-Bold',
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    paddingBottom: p(14),
+    marginBottom: p(16),
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
   },
+  cardHeaderIcon: {
+    width: p(38),
+    height: p(38),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTitle: { fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  sectionSubtitle: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', marginTop: p(1) },
 
-  // Input Groups
-  inputGroup: {
-    marginBottom: p(14),
-  },
-  inputLabel: {
-    fontSize: fontSizes.xs,
-    color: COLORS.textMuted,
-    marginBottom: p(6),
-    fontFamily: 'Poppins-SemiBold',
-  },
-  requiredAsterisk: {
-    color: COLORS.red,
-    fontFamily: 'Poppins-Bold',
-  },
-  textInput: {
-    fontSize: fontSizes.sm,
-    color: COLORS.text,
-    paddingVertical: p(11),
-    paddingHorizontal: p(14),
-    backgroundColor: COLORS.bg,
-    borderRadius: p(10),
-    borderWidth: 1,
+  // Inputs
+  inputGroup: { marginBottom: p(14) },
+  inputLabel: { fontSize: p(12), color: COLORS.text, marginBottom: p(6), fontFamily: 'Poppins-SemiBold' },
+  requiredAsterisk: { color: COLORS.red, fontFamily: 'Poppins-SemiBold' },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    minHeight: p(48),
+    paddingHorizontal: p(12),
+    backgroundColor: '#FAFAFA',
+    borderRadius: p(12),
+    borderWidth: 1.2,
     borderColor: COLORS.border,
+  },
+  inputWrapMultiline: { alignItems: 'flex-start', paddingVertical: p(10) },
+  multilineIcon: { marginTop: p(2) },
+  inputFocused: { borderColor: COLORS.green, backgroundColor: COLORS.white },
+  input: {
+    flex: 1,
+    fontSize: p(14),
+    color: COLORS.text,
+    fontFamily: 'Poppins-Regular',
+    paddingVertical: p(10),
+  },
+  bioInput: { height: p(90), paddingVertical: 0, textAlignVertical: 'top' },
+  counterText: {
+    alignSelf: 'flex-end',
+    marginTop: -p(8),
+    fontSize: p(11),
+    color: COLORS.textLight,
     fontFamily: 'Poppins-Regular',
   },
-  bioInput: {
-    height: p(80), // Adjust height for multiline text input
-    textAlignVertical: 'top',
-  },
-  row: {
-    flexDirection: 'row',
-  },
+  row: { flexDirection: 'row' },
 
-  // Save Button
+  // Sticky save bar
+  bottomBar: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: p(14),
+    paddingTop: p(12),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
   saveButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    height: p(50),
     backgroundColor: COLORS.green,
-    paddingVertical: p(12),
-    paddingHorizontal: p(24),
-    borderRadius: p(10),
-    alignItems: 'center',
-    marginTop: p(14),
+    borderRadius: p(14),
   },
-  saveButtonText: {
-    color: COLORS.white,
-    fontSize: p(14),
-    fontFamily: 'Poppins-Bold',
-  },
-  saveButtonDisabled: {
-    backgroundColor: '#ccc',
-    opacity: 0.7,
-  },
+  saveButtonText: { color: COLORS.white, fontSize: p(15), fontFamily: 'Poppins-SemiBold' },
+  saveButtonDisabled: { opacity: 0.6 },
 
-  // Address Header
-  addressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(20),
-  },
-  addressTitleContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
+  // Address header actions
   seeAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(4),
-    paddingHorizontal: p(8),
-    borderRadius: p(6),
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#e9ecef',
+    gap: p(2),
+    paddingVertical: p(5),
+    paddingHorizontal: p(10),
+    borderRadius: p(20),
+    backgroundColor: COLORS.greenLight,
   },
-  seeAllButtonText: {
-    color: '#007bff',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    marginRight: p(4),
-  },
+  seeAllButtonText: { color: COLORS.green, fontSize: p(12), fontFamily: 'Poppins-SemiBold' },
   cancelButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(6),
+    gap: p(4),
+    paddingVertical: p(5),
     paddingHorizontal: p(10),
-    borderRadius: p(8),
-    backgroundColor: '#fff5f5',
-    borderWidth: 1,
-    borderColor: '#fecaca',
+    borderRadius: p(20),
+    backgroundColor: '#FDECEE',
   },
-  cancelButtonText: {
-    color: '#dc3545',
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(4),
-  },
+  cancelButtonText: { color: COLORS.red, fontSize: p(12), fontFamily: 'Poppins-SemiBold' },
 
-  // Button Container
-  buttonContainer: {
-    marginTop: p(16),
-  },
-
-  // Add Button
-  addButton: {
-    backgroundColor: '#007bff', // A different color for the add button
-    paddingVertical: p(12),
-    paddingHorizontal: p(24),
-    borderRadius: p(8),
-    alignItems: 'center',
-    marginTop: p(16),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  addButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
-  addButtonDisabled: {
-    backgroundColor: '#ccc',
-    opacity: 0.7,
-  },
-
-  // Add New Button
+  // Add new address
   addNewButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(12),
-    paddingHorizontal: p(24),
-    borderRadius: p(8),
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#007bff',
-    marginTop: p(8),
+    gap: p(6),
+    height: p(46),
+    borderRadius: p(12),
+    borderWidth: 1.2,
+    borderStyle: 'dashed',
+    borderColor: COLORS.green,
+    backgroundColor: '#F7FBF8',
+    marginTop: p(4),
   },
-  addNewButtonText: {
-    color: '#007bff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-    marginLeft: p(6),
-  },
+  addNewButtonText: { color: COLORS.green, fontSize: p(14), fontFamily: 'Poppins-SemiBold' },
 
-  // Loading and Error States
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f6fbf7',
-  },
-  loadingText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-SemiBold',
-  },
+  // Error state
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f6fbf7',
-    padding: p(16),
+    padding: p(24),
+  },
+  errorIcon: {
+    width: p(68),
+    height: p(68),
+    borderRadius: p(34),
+    backgroundColor: '#FDECEE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorText: {
-    marginTop: p(16),
-    fontSize: fontSizes.sm,
-    color: '#dc3545',
+    marginTop: p(14),
+    fontSize: p(15),
+    color: COLORS.text,
     fontFamily: 'Poppins-SemiBold',
     textAlign: 'center',
   },
   retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
     marginTop: p(16),
-    backgroundColor: '#019a34',
-    paddingVertical: p(8),
+    backgroundColor: COLORS.green,
+    paddingVertical: p(10),
     paddingHorizontal: p(24),
-    borderRadius: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    borderRadius: p(12),
   },
-  retryButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
-  },
+  retryButtonText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-SemiBold' },
 
-  // Custom Dropdown Styles
+  // Custom Dropdown
   dropdownButton: {
-    fontSize: fontSizes.sm,
-    color: '#333',
-    paddingVertical: p(12),
-    paddingHorizontal: p(16),
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#e9ecef',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    fontFamily: 'Poppins-Regular',
+    gap: p(6),
+    minHeight: p(48),
+    paddingHorizontal: p(12),
+    backgroundColor: '#FAFAFA',
+    borderRadius: p(12),
+    borderWidth: 1.2,
+    borderColor: COLORS.border,
   },
-  dropdownButtonText: {
-    fontSize: fontSizes.sm,
-    color: '#333',
-    fontFamily: 'Poppins-Regular',
-    flex: 1,
-  },
-  dropdownPlaceholderText: {
-    color: '#999',
-  },
-  dropdownButtonDisabled: {
-    backgroundColor: '#f5f5f5',
-    borderColor: '#ddd',
-    opacity: 0.6,
-  },
-  dropdownDisabledText: {
-    color: '#ccc',
-  },
+  dropdownButtonText: { flex: 1, fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-Regular' },
+  dropdownPlaceholderText: { color: COLORS.textLight },
+  dropdownButtonDisabled: { backgroundColor: '#F3F3F3', opacity: 0.7 },
+  dropdownDisabledText: { color: COLORS.textLight },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#fff',
-    borderRadius: p(12),
-    width: '85%',
-    maxHeight: '70%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
+    backgroundColor: COLORS.white,
+    borderRadius: p(18),
+    width: '88%',
+    maxHeight: '72%',
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: p(16),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  modalTitle: {
-    fontSize: fontSizes.md,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#333',
-  },
-  modalCloseButton: {
-    padding: p(4),
-  },
-  searchInput: {
-    margin: p(16),
-    marginBottom: p(8),
-    paddingVertical: p(10),
-    paddingHorizontal: p(12),
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Regular',
-  },
-  optionsList: {
-    maxHeight: p(300),
     paddingHorizontal: p(16),
-  },
-  dropdownItem: {
-    paddingVertical: p(12),
-    paddingHorizontal: p(8),
+    paddingVertical: p(14),
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#F0F0F0',
   },
-  dropdownItemText: {
-    fontSize: fontSizes.sm,
-    color: '#333',
-    fontFamily: 'Poppins-Regular',
-  },
-  emptyContainer: {
+  modalTitle: { fontSize: p(16), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  modalCloseButton: {
+    width: p(32),
+    height: p(32),
+    borderRadius: p(16),
+    backgroundColor: COLORS.bg,
     alignItems: 'center',
-    padding: p(20),
+    justifyContent: 'center',
   },
-  emptyText: {
-    fontSize: fontSizes.sm,
-    color: '#999',
-    fontFamily: 'Poppins-Regular',
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(8),
+    margin: p(14),
+    marginBottom: p(6),
+    paddingHorizontal: p(12),
+    height: p(44),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(12),
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
+  searchInput: { flex: 1, fontSize: p(14), color: COLORS.text, fontFamily: 'Poppins-Regular', paddingVertical: 0 },
+  optionsList: { maxHeight: p(320), paddingHorizontal: p(14) },
+  dropdownItem: {
+    paddingVertical: p(13),
+    paddingHorizontal: p(6),
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F3F3',
+  },
+  dropdownItemText: { fontSize: p(14), color: COLORS.text, fontFamily: 'Poppins-Regular' },
+  emptyContainer: { alignItems: 'center', padding: p(20) },
+  emptyText: { fontSize: p(13), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
 });
 
 export default ProfileEditScreen;
