@@ -153,8 +153,8 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
             </View>
           </View>
           <View style={styles.amountBox}>
-            <Text style={styles.amountLabel}>Total</Text>
-            <Text style={styles.amountValue}>₹{taskData.total_amount}</Text>
+            <Text style={styles.amountLabel}>{paid ? 'Paid' : 'To collect'}</Text>
+            <Text style={styles.amountValue}>₹{taskData.final_amount ?? taskData.total_amount}</Text>
           </View>
         </View>
 

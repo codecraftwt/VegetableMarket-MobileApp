@@ -879,7 +879,10 @@ const OrderDetailsScreen = ({ navigation, route }) => {
         )}
 
         {/* Cancel Order Button - Only show for cancellable orders */}
-        {normalizeStatus(order.delivery_status) !== 'delivered' && !order.is_canceled && (
+        {!order.is_canceled &&
+          !['out for delivery', 'in transit', 'picked up', 'on route', 'delivered', 'cancelled', 'canceled'].includes(
+            normalizeStatus(order.delivery_status),
+          ) && (
           <TouchableOpacity
             style={[styles.cancelOrderButton, cancelOrderLoading && styles.buttonDisabled]}
             onPress={handleCancelOrder}

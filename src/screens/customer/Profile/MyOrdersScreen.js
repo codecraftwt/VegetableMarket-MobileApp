@@ -194,7 +194,9 @@ const MyOrdersScreen = ({ navigation }) => {
     const status = normalizeStatus(order.delivery_status);
     const visual = getStatusVisual(order.delivery_status, order.is_canceled);
     const items = order.items || [];
-    const canCancel = status !== 'delivered' && !order.is_canceled;
+    const canCancel =
+      !order.is_canceled &&
+      !['out for delivery', 'in transit', 'picked up', 'on route', 'delivered', 'cancelled', 'canceled'].includes(status);
     const canReview = status === 'delivered' && !order.is_reviewed;
 
     return (

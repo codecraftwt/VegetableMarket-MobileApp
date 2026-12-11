@@ -5,8 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
-  ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -17,12 +15,13 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
-import { fetchTodaysTasks, fetchTodaysTaskSummary, updateOrderStatus, updatePaymentStatus } from '../../../redux/slices/todaysTaskSlice';
+import { fetchTodaysTasks, fetchTodaysTaskSummary } from '../../../redux/slices/todaysTaskSlice';
 
 const TodaysTaskScreen = ({ navigation }) => {
   const dispatch = useDispatch();
-  const { tasks, summary, loading, summaryLoading, loading: updatePaymentStatusLoading } = useSelector(state => state.todaysTask);
+  const { tasks, summary, loading, summaryLoading } = useSelector(state => state.todaysTask);
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedTasks, setExpandedTasks] = useState({});
   
   useFocusEffect(
     React.useCallback(() => {
@@ -49,62 +48,6 @@ const TodaysTaskScreen = ({ navigation }) => {
   const handleTaskPress = (task) => {
     // Navigate to task details screen
     navigation.navigate('TodaysTaskDetails', { taskData: task });
-  };
-
-  const handleStatusChange = (taskId, newStatus) => {
-    Alert.alert(
-      'Confirm Action',
-      `Are you sure you want to mark this delivery as ${newStatus}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          onPress: async () => {
-            // Map status to API format
-            let apiStatus = newStatus;
-            if (newStatus === 'in_progress') {
-              apiStatus = 'out_for_delivery';
-            }
-
-            try {
-              await dispatch(updateOrderStatus({ orderId: taskId, status: apiStatus })).unwrap();
-              await loadTodaysTasks();
-            } catch (error) {
-              Alert.alert('Error', typeof error === 'string' ? error : error?.message || 'Failed to update status');
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handlePaymentStatusChange = (orderId, paymentStatus) => {
-    Alert.alert(
-      'Confirm Payment',
-      `Are you sure you want to mark payment as ${paymentStatus}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          onPress: () => {
-            dispatch(updatePaymentStatus({ orderId, paymentStatus }));
-          },
-        },
-      ]
-    );
-  };
-
-  const getPriorityColor = (priority) => {
-    switch (priority) {
-      case 'high':
-        return COLORS.red;
-      case 'medium':
-        return '#D9822B';
-      case 'low':
-        return COLORS.green;
-      default:
-        return COLORS.textMuted;
-    }
   };
 
   const normalizeDeliveryStatus = (status) => {
@@ -161,118 +104,168 @@ const TodaysTaskScreen = ({ navigation }) => {
   const prettyText = (value = '') =>
     String(value || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
-  const softBg = (color) =>
-    ({ '#D9822B': '#FFF6E5', [COLORS.green]: COLORS.greenLight, [COLORS.red]: '#FDECEE' }[color] || COLORS.bg);
+  const joinParts = (...parts) => parts.flat().filter(Boolean).join(', ');
 
-  const ActionButton = ({ onPress, disabled, loading, icon, label, loadingLabel, outline }) => (
-    <TouchableOpacity
-      style={[styles.actionButton, outline && styles.actionButtonOutline, disabled && styles.disabledButton]}
-      onPress={onPress}
-      disabled={disabled}
-      activeOpacity={0.85}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={outline ? COLORS.green : COLORS.white} />
-      ) : (
-        <Icon name={icon} size={p(16)} color={outline ? COLORS.green : COLORS.white} />
-      )}
-      <Text style={[styles.actionButtonText, outline && styles.actionButtonTextOutline]}>
-        {loading ? loadingLabel : label}
-      </Text>
-    </TouchableOpacity>
-  );
+  // Farm/pickup address — shown only if the API sends one on the farmer
+  const getFarmAddress = (farmer) => {
+    const src = farmer?.farm || farmer?.address;
+    if (!src) return '';
+    if (typeof src === 'string') return src;
+    return joinParts(src.farm_name || src.name, src.address_line || src.address, src.village, src.taluka, src.district, src.state, src.pincode);
+  };
+
+  const formatDateTime = (value) =>
+    value
+      ? new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : '';
+
+  const toggleItems = (id) => setExpandedTasks(prev => ({ ...prev, [id]: !prev[id] }));
+
+  // Soft tint for a status color (used for pill backgrounds)
+  const tint = (color) =>
+    ({ '#D9822B': '#FFF4E3', [COLORS.green]: COLORS.greenLight, [COLORS.red]: '#FDECEE' }[color] || COLORS.bg);
+
+  const initials = (name = '') =>
+    name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || '?';
 
   const renderTaskCard = (task) => {
-    const normalizedTaskStatus = normalizeDeliveryStatus(task.delivery_status);
     const color = getStatusColor(task.delivery_status);
-    const address = task.delivery_address
-      ? [task.delivery_address.address_line, task.delivery_address.city].filter(Boolean).join(', ')
+    const delivered = normalizeDeliveryStatus(task.delivery_status) === 'delivered';
+    const isPaid = task.payment_status?.toLowerCase() === 'paid';
+    const payColor = isPaid ? COLORS.green : '#D9822B';
+    const addr = task.delivery_address;
+    const address = addr
+      ? `${joinParts(addr.address_line, addr.city, addr.taluka, addr.district, addr.state, addr.country)}${addr.pincode ? ` - ${addr.pincode}` : ''}`
       : 'Address not available';
-    const items = (task.order_items || []).map(item => ({
-      name: item.vegetable?.name || 'Item',
-      qty: item.quantity_kg,
-    }));
-    const name = task.uniqueFarmers && task.uniqueFarmers.length > 0 ? task.uniqueFarmers[0].name : 'Customer';
+    const customer = task.customer || task.user;
+    const items = task.order_items || [];
+    const farmers = task.uniqueFarmers || [];
+    const expanded = !!expandedTasks[task.id];
 
     return (
-      <TouchableOpacity key={task.id} style={styles.taskCard} onPress={() => handleTaskPress(task)} activeOpacity={0.85}>
+      <TouchableOpacity key={task.id} style={styles.taskCard} onPress={() => handleTaskPress(task)} activeOpacity={0.9}>
+        <View style={[styles.accentBar, { backgroundColor: color }]} />
+
+        {/* Header: icon + order + date | total */}
         <View style={styles.cardTop}>
-          <View style={styles.orderIcon}>
-            <Icon name={normalizedTaskStatus === 'delivered' ? 'checkmark' : 'bicycle-outline'} size={p(18)} color={COLORS.green} />
+          <View style={[styles.orderIcon, { backgroundColor: tint(color) }]}>
+            <Icon name={delivered ? 'checkmark-done' : 'bicycle'} size={p(15)} color={color} />
           </View>
           <View style={styles.flex1}>
             <Text style={styles.orderId}>Order #{task.id}</Text>
             <View style={styles.metaRow}>
-              <Icon name="calendar-outline" size={p(12)} color={COLORS.textMuted} />
-              <Text style={styles.metaText}>{new Date(task.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+              <Icon name="time-outline" size={p(11)} color={COLORS.textLight} />
+              <Text style={styles.metaText}>{formatDateTime(task.created_at)}</Text>
             </View>
           </View>
-          <Text style={styles.totalAmount}>₹{task.total_amount}</Text>
-        </View>
-
-        <View style={styles.infoBox}>
-          <View style={styles.infoRow}>
-            <Icon name="person-outline" size={p(14)} color={COLORS.textMuted} />
-            <Text style={styles.infoStrong} numberOfLines={1}>{name}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Icon name="location-outline" size={p(14)} color={COLORS.textMuted} />
-            <Text style={styles.infoText} numberOfLines={2}>{address}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Icon name="card-outline" size={p(14)} color={COLORS.textMuted} />
-            <Text style={styles.infoText}>{prettyText(task.payment_method)} • {prettyText(task.payment_status)}</Text>
+          <View style={styles.amountBlock}>
+            <Text style={styles.amountLabel}>Total</Text>
+            <Text style={styles.amountValue}>₹{task.total_amount}</Text>
           </View>
         </View>
 
-        {items.length > 0 && (
-          <View style={styles.itemsWrap}>
-            {items.map((item, i) => (
-              <View key={i} style={styles.itemChip}>
-                <Icon name="leaf-outline" size={p(11)} color={COLORS.green} />
-                <Text style={styles.itemChipText}>
-                  {item.name}{item.qty ? ` · ${item.qty} kg` : ''}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-
+        {/* Status pills */}
         <View style={styles.pillsRow}>
-          <View style={[styles.statusPill, { backgroundColor: softBg(color) }]}>
-            <View style={[styles.statusDot, { backgroundColor: color }]} />
-            <Text style={[styles.statusText, { color }]}>{getStatusText(task.delivery_status)}</Text>
+          <View style={[styles.pill, { backgroundColor: tint(color) }]}>
+            <View style={[styles.pillDot, { backgroundColor: color }]} />
+            <Text style={[styles.pillText, { color }]}>{getStatusText(task.delivery_status)}</Text>
           </View>
-          <View style={styles.flex1} />
-          <Icon name="chevron-forward" size={p(16)} color={COLORS.textLight} />
+          <View style={[styles.pill, { backgroundColor: tint(payColor) }]}>
+            <Icon name={isPaid ? 'checkmark-circle' : 'time'} size={p(11)} color={payColor} />
+            <Text style={[styles.pillText, { color: payColor }]}>
+              {String(task.payment_method || '').toUpperCase()} · {prettyText(task.payment_status)}
+            </Text>
+          </View>
         </View>
 
-        {normalizedTaskStatus === 'ready_for_delivery' && (
-          <ActionButton onPress={() => handleStatusChange(task.id, 'in_progress')} icon="play-circle-outline" label="Start delivery" />
-        )}
-
-        {normalizedTaskStatus === 'out_for_delivery' && (
-          <ActionButton onPress={() => handleStatusChange(task.id, 'delivered')} icon="checkmark-circle-outline" label="Mark complete" />
-        )}
-
-        {normalizedTaskStatus === 'delivered' && (
-          <View style={styles.completedIndicator}>
-            <Icon name="checkmark-circle" size={p(18)} color={COLORS.green} />
-            <Text style={styles.completedText}>Delivery completed</Text>
+        {/* Customer + address */}
+        <View style={styles.infoBox}>
+          {customer?.name || customer?.phone ? (
+            <View style={styles.infoRow}>
+              <View style={styles.infoIcon}>
+                <Icon name="person" size={p(11)} color={COLORS.green} />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={styles.infoTitle} numberOfLines={1}>{customer?.name || 'Customer'}</Text>
+                {customer?.phone ? <Text style={styles.infoText}>{customer.phone}</Text> : null}
+              </View>
+            </View>
+          ) : null}
+          <View style={styles.infoRow}>
+            <View style={styles.infoIcon}>
+              <Icon name="location" size={p(11)} color={COLORS.green} />
+            </View>
+            <View style={styles.flex1}>
+              {addr?.address_label ? <Text style={styles.infoTitle} numberOfLines={1}>{addr.address_label}</Text> : null}
+              <Text style={styles.infoText}>{address}</Text>
+            </View>
           </View>
-        )}
+        </View>
 
-        {task.payment_status === 'pending' && (
-          <ActionButton
-            outline
-            onPress={() => handlePaymentStatusChange(task.id, 'paid')}
-            disabled={updatePaymentStatusLoading}
-            loading={updatePaymentStatusLoading}
-            icon="cash-outline"
-            label="Mark payment paid"
-            loadingLabel="Updating…"
-          />
-        )}
+        {/* Items (collapsible) */}
+        <View style={styles.itemsBox}>
+          <TouchableOpacity style={styles.itemsHeader} onPress={() => toggleItems(task.id)} activeOpacity={0.7}>
+            <Icon name="basket-outline" size={p(14)} color={COLORS.green} />
+            <Text style={styles.itemsHeaderText}>Items</Text>
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{items.length}</Text>
+            </View>
+            <View style={styles.flex1} />
+            <Text style={styles.itemsToggleText}>{expanded ? 'Hide' : 'View'}</Text>
+            <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={p(14)} color={COLORS.green} />
+          </TouchableOpacity>
+
+          {expanded && (
+            <View style={styles.itemsBody}>
+              {items.map(item => {
+                const unit = item.unit_type || item.vegetable?.unit_type || 'kg';
+                return (
+                  <View key={item.id} style={styles.itemRow}>
+                    <View style={styles.itemIcon}>
+                      <Icon name="leaf" size={p(11)} color={COLORS.green} />
+                    </View>
+                    <View style={styles.flex1}>
+                      <Text style={styles.itemName} numberOfLines={1}>{item.vegetable?.name || 'Item'}</Text>
+                      <Text style={styles.itemMeta}>{item.quantity_kg} {unit} × ₹{item.price_per_kg}</Text>
+                    </View>
+                    <View style={styles.itemRight}>
+                      <Text style={styles.itemSubtotal}>₹{item.subtotal}</Text>
+                      {item.delivery_item_status ? (
+                        <Text style={styles.itemStatus}>{prettyText(item.delivery_item_status)}</Text>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
+
+              {farmers.length > 0 && (
+                <View style={styles.pickupBlock}>
+                  <Text style={styles.pickupTitle}>PICKUP POINTS</Text>
+                  {farmers.map(farmer => {
+                    const farmAddress = getFarmAddress(farmer);
+                    return (
+                      <View key={farmer.id} style={styles.pickupRow}>
+                        <View style={styles.avatar}>
+                          <Text style={styles.avatarText}>{initials(farmer.name)}</Text>
+                        </View>
+                        <View style={styles.flex1}>
+                          <Text style={styles.pickupName} numberOfLines={1}>{farmer.name}</Text>
+                          {farmer.phone ? (
+                            <View style={styles.metaRow}>
+                              <Icon name="call-outline" size={p(11)} color={COLORS.textMuted} />
+                              <Text style={styles.infoText}>{farmer.phone}</Text>
+                            </View>
+                          ) : null}
+                          {farmAddress ? <Text style={styles.infoText}>{farmAddress}</Text> : null}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
       </TouchableOpacity>
     );
   };
@@ -426,78 +419,112 @@ const styles = StyleSheet.create({
   // Task card
   taskCard: {
     backgroundColor: COLORS.white,
-    borderRadius: p(16),
+    borderRadius: p(14),
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: p(14),
-    gap: p(12),
+    padding: p(11),
+    paddingLeft: p(14),
+    gap: p(8),
+    overflow: 'hidden',
+    shadowColor: '#0B4A16',
+    shadowOpacity: 0.06,
+    shadowRadius: p(8),
+    shadowOffset: { width: 0, height: p(2) },
+    elevation: 2,
   },
-  cardTop: { flexDirection: 'row', alignItems: 'center' },
+  accentBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: p(3) },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
   orderIcon: {
-    width: p(40),
-    height: p(40),
-    borderRadius: p(12),
-    backgroundColor: COLORS.greenLight,
+    width: p(32),
+    height: p(32),
+    borderRadius: p(9),
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: p(12),
   },
-  orderId: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  orderId: { fontSize: p(14), lineHeight: p(19), fontFamily: 'Poppins-Bold', color: COLORS.text },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
-  metaText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  totalAmount: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green, marginLeft: p(8) },
-  infoBox: { backgroundColor: COLORS.bg, borderRadius: p(12), padding: p(10), gap: p(6) },
-  infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: p(8) },
-  infoStrong: { flex: 1, fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  infoText: { flex: 1, fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  itemsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6) },
-  itemChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: p(4),
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: p(20),
-    paddingHorizontal: p(9),
-    paddingVertical: p(3),
-  },
-  itemChipText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  pillsRow: { flexDirection: 'row', alignItems: 'center' },
-  statusPill: {
+  metaText: { fontSize: p(11), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  amountBlock: { alignItems: 'flex-end' },
+  amountLabel: { fontSize: p(10), lineHeight: p(14), fontFamily: 'Poppins-Regular', color: COLORS.textLight },
+  amountValue: { fontSize: p(15), lineHeight: p(20), fontFamily: 'Poppins-Bold', color: COLORS.green },
+
+  pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6) },
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(5),
     borderRadius: p(20),
-    paddingHorizontal: p(9),
-    paddingVertical: p(3),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
   },
-  statusDot: { width: p(6), height: p(6), borderRadius: p(3) },
-  statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+  pillDot: { width: p(6), height: p(6), borderRadius: p(3) },
+  pillText: { fontSize: p(10.5), lineHeight: p(14), fontFamily: 'Poppins-SemiBold' },
 
-  // Actions
-  actionButton: {
-    flexDirection: 'row',
+  infoBox: { backgroundColor: '#F7FAF8', borderRadius: p(10), paddingHorizontal: p(9), paddingVertical: p(7), gap: p(6) },
+  infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: p(8) },
+  infoIcon: {
+    width: p(22),
+    height: p(22),
+    borderRadius: p(11),
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: '#DCEFE0',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: p(8),
-    height: p(44),
-    borderRadius: p(12),
-    backgroundColor: COLORS.green,
   },
-  actionButtonOutline: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: '#CDEBD2' },
-  disabledButton: { opacity: 0.6 },
-  actionButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
-  actionButtonTextOutline: { color: COLORS.green },
-  completedIndicator: {
+  infoTitle: { fontSize: p(12.5), lineHeight: p(17), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  infoText: { fontSize: p(11), lineHeight: p(15), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+
+  itemsBox: { borderRadius: p(10), borderWidth: 1, borderColor: '#DCEFE0', overflow: 'hidden' },
+  itemsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: p(6),
-    height: p(40),
-    borderRadius: p(12),
     backgroundColor: COLORS.greenLight,
+    paddingHorizontal: p(10),
+    paddingVertical: p(6),
   },
-  completedText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  itemsHeaderText: { fontSize: p(12), lineHeight: p(16), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  countBadge: {
+    minWidth: p(18),
+    height: p(18),
+    borderRadius: p(9),
+    backgroundColor: COLORS.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: p(5),
+  },
+  countBadgeText: { fontSize: p(10), lineHeight: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  itemsToggleText: { fontSize: p(12), lineHeight: p(16), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  itemsBody: { padding: p(10), gap: p(8) },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  itemIcon: {
+    width: p(26),
+    height: p(26),
+    borderRadius: p(8),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemName: { fontSize: p(13), lineHeight: p(18), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  itemMeta: { fontSize: p(11), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  itemRight: { alignItems: 'flex-end' },
+  itemSubtotal: { fontSize: p(13), lineHeight: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  itemStatus: { fontSize: p(10), lineHeight: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+
+  pickupBlock: { borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: p(8), gap: p(6) },
+  pickupTitle: { fontSize: p(10), letterSpacing: 0.8, fontFamily: 'Poppins-Bold', color: COLORS.textLight },
+  pickupRow: { flexDirection: 'row', alignItems: 'flex-start', gap: p(8) },
+  avatar: {
+    width: p(26),
+    height: p(26),
+    borderRadius: p(13),
+    backgroundColor: '#FFF4E3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: p(11), lineHeight: p(15), fontFamily: 'Poppins-Bold', color: '#D9822B' },
+  pickupName: { fontSize: p(13), lineHeight: p(18), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
 
   // Empty
   emptyContainer: { alignItems: 'center', paddingVertical: p(40) },
