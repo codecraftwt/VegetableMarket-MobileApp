@@ -26,6 +26,8 @@ import { fetchFarmerOrders } from '../../../redux/slices/farmerOrdersSlice';
 
 const HEADER_TOP_COLOR = '#D7F3E0';
 const HEADER_BOTTOM_COLOR = '#EAF8EE';
+// Earnings card background image
+const EARNINGS_BG_IMAGE = require('../../../assets/vegebg.png');
 
 
 const FarmerDashboardScreen = ({ navigation }) => {
@@ -178,13 +180,13 @@ const FarmerDashboardScreen = ({ navigation }) => {
     return (
       <View style={styles.earningsCard}>
         <Image
-          source={require('../../../assets/vegebg.png')}
+          source={EARNINGS_BG_IMAGE}
           style={styles.earningsBgImage}
           resizeMode="cover"
         />
         <LinearGradient
-          colors={['#084212', '#084212', 'rgba(8, 66, 18, 0.78)', 'rgba(8, 66, 18, 0.08)']}
-          locations={[0, 0.34, 0.54, 0.85]}
+          colors={['#0B4A16', '#0B4A16', 'rgba(11, 74, 22, 0.75)', 'rgba(11, 74, 22, 0.25)']}
+          locations={[0, 0.3, 0.5, 1]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={StyleSheet.absoluteFill}
@@ -382,13 +384,15 @@ const FarmerDashboardScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   flex1: { flex: 1 },
-  content: { padding: p(14), paddingBottom: p(28), gap: p(14) },
+  content: { padding: p(14), paddingTop: p(18), paddingBottom: p(28), gap: p(16) },
 
   // Header
   greetingHeader: {
     paddingHorizontal: p(16),
-    paddingTop: p(10),
-    paddingBottom: p(16),
+    paddingTop: p(14),
+    paddingBottom: p(22),
+    borderBottomLeftRadius: p(20),
+    borderBottomRightRadius: p(20),
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(12, 131, 31, 0.08)',
   },
@@ -408,10 +412,10 @@ const styles = StyleSheet.create({
     marginRight: p(8),
   },
   brandBadgeText: { color: COLORS.white, fontSize: p(13), lineHeight: p(17), fontFamily: 'Poppins-Bold' },
-  brandName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  greetingTextBlock: { marginTop: p(12) },
+  brandName: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  greetingTextBlock: { marginTop: p(18) },
   greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  greetingTitle: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(1) },
+  greetingTitle: { fontSize: p(22), lineHeight: p(30), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
   bellButton: {
     width: p(38),
@@ -441,28 +445,28 @@ const styles = StyleSheet.create({
     borderRadius: p(16),
     overflow: 'hidden',
     minHeight: p(150),
-    backgroundColor: '#084212',
+    backgroundColor: '#0B4A16',
   },
   earningsBgImage: {
     position: 'absolute',
     right: 0,
     top: 0,
     bottom: 0,
-    width: '72%',
+    width: '75%',
     height: '100%',
   },
   earningsContent: { padding: p(18), justifyContent: 'space-between' },
   earningsLabel: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: '#D4F5DA' },
   earningsValue: { fontSize: p(28), fontFamily: 'Poppins-Bold', color: COLORS.white, lineHeight: p(36), marginTop: p(2) },
-  earningsActions: { flexDirection: 'row', marginTop: p(16) },
+  earningsActions: { flexDirection: 'row', marginTop: p(18) },
   earningsButtonLight: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: p(6),
-    height: p(34),
-    paddingHorizontal: p(14),
-    borderRadius: p(8),
+    height: p(38),
+    paddingHorizontal: p(18),
+    borderRadius: p(10),
     backgroundColor: COLORS.white,
   },
   earningsButtonLightText: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.green },

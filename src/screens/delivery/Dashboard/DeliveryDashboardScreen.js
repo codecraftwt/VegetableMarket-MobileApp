@@ -222,7 +222,9 @@ const DeliveryDashboardScreen = ({ navigation }) => {
         </View>
 
         <View style={styles.progressRingWrap}>
-          <Svg width={size} height={size}>
+          {/* Rotate the whole SVG via a view transform — Circle's rotation/origin props render
+              differently on iOS, which misplaced the arc's start point */}
+          <Svg width={size} height={size} style={styles.progressRingSvg}>
             <Circle
               cx={size / 2}
               cy={size / 2}
@@ -231,19 +233,19 @@ const DeliveryDashboardScreen = ({ navigation }) => {
               strokeWidth={strokeWidth}
               fill="none"
             />
-            <Circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              stroke="#B7F4C2"
-              strokeWidth={strokeWidth}
-              strokeDasharray={`${circumference} ${circumference}`}
-              strokeDashoffset={strokeDashoffset}
-              strokeLinecap="round"
-              rotation="-90"
-              origin={`${size / 2}, ${size / 2}`}
-              fill="none"
-            />
+            {pct > 0 && (
+              <Circle
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                stroke="#B7F4C2"
+                strokeWidth={strokeWidth}
+                strokeDasharray={`${circumference} ${circumference}`}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+                fill="none"
+              />
+            )}
           </Svg>
           <View style={styles.progressRingTextWrap}>
             <Text style={styles.progressRingText}>{pct}%</Text>
@@ -392,13 +394,15 @@ const DeliveryDashboardScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   flex1: { flex: 1 },
-  content: { padding: p(14), paddingBottom: p(28), gap: p(12) },
+  content: { padding: p(14), paddingTop: p(18), paddingBottom: p(28), gap: p(16) },
 
   // Header
   greetingHeader: {
     paddingHorizontal: p(16),
-    paddingTop: p(10),
-    paddingBottom: p(16),
+    paddingTop: p(14),
+    paddingBottom: p(22),
+    borderBottomLeftRadius: p(20),
+    borderBottomRightRadius: p(20),
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(12, 131, 31, 0.08)',
   },
@@ -418,16 +422,16 @@ const styles = StyleSheet.create({
     marginRight: p(8),
   },
   brandBadgeText: { color: COLORS.white, fontSize: p(13), lineHeight: p(17), fontFamily: 'Poppins-Bold' },
-  brandName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  brandName: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
   greetingBottomRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginTop: p(12),
+    marginTop: p(18),
     gap: p(10),
   },
   greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  greetingTitle: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(1) },
+  greetingTitle: { fontSize: p(22), lineHeight: p(30), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
   onlinePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -472,14 +476,15 @@ const styles = StyleSheet.create({
     borderRadius: p(16),
     padding: p(18),
   },
-  progressHeroLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#CFF5D6' },
-  progressHeroCountRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: p(4) },
+  progressHeroLabel: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-SemiBold', color: '#CFF5D6' },
+  progressHeroCountRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: p(4) },
   progressHeroValue: { fontSize: p(30), fontFamily: 'Poppins-Bold', color: COLORS.white, lineHeight: p(36) },
-  progressHeroTotal: { fontSize: p(16), fontFamily: 'Poppins-SemiBold', color: '#B7F4C2', marginLeft: p(2) },
-  progressHeroSub: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: '#CFF5D6', marginTop: p(2) },
-  progressRingWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
-  progressRingTextWrap: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  progressRingText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  progressHeroTotal: { fontSize: p(16), lineHeight: p(22), fontFamily: 'Poppins-SemiBold', color: '#B7F4C2', marginLeft: p(2), marginBottom: p(4) },
+  progressHeroSub: { fontSize: p(11), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: '#CFF5D6', marginTop: p(2) },
+  progressRingWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center', marginLeft: p(12) },
+  progressRingSvg: { transform: [{ rotate: '-90deg' }] },
+  progressRingTextWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  progressRingText: { fontSize: p(13), lineHeight: p(18), fontFamily: 'Poppins-Bold', color: COLORS.white, textAlign: 'center', includeFontPadding: false },
 
   // Sections
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: p(4) },

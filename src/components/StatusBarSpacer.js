@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, StatusBar, View, SafeAreaView } from 'react-native';
+import { Platform, StatusBar, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS } from '../utils/theme';
@@ -40,10 +40,9 @@ const StatusBarSpacer = ({ backgroundColor = DEFAULT_STATUS_BAR_COLOR }) => {
       StatusBar.setBackgroundColor(color);
     }
   }, [color]);
-  if (Platform.OS === 'ios') {
-    return <SafeAreaView style={{ flex: 0, backgroundColor: color }} />;
-  }
-  const height = insets.top > 0 ? insets.top : (StatusBar.currentHeight ?? 0);
+  // Safe-area insets work on both platforms (RN's SafeAreaView with flex:0 can collapse to 0 on iOS,
+  // letting content slide under the notch / Dynamic Island)
+  const height = insets.top > 0 ? insets.top : (Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0);
   return <View style={{ height, backgroundColor: color }} />;
 };
 

@@ -67,7 +67,7 @@ const App = () => {
       <ErrorBoundary>
         <Provider store={store}>
           {/* <PersistGate loading={<LoadingComponent />} persistor={persistor}> */}
-            <StatusBar backgroundColor="#F8CB46" barStyle="dark-content" />
+            <StatusBar backgroundColor="#DFF6E6" barStyle="dark-content" />
             <ConditionalSafeArea>
               <AppNavigator />
             </ConditionalSafeArea>
