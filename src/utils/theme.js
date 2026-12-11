@@ -1,6 +1,8 @@
 // Blinkit-style design tokens for the customer app
 export const COLORS = {
   yellow: '#F8CB46',
+  customerHeader: '#DFF6E6',
+  customerHeroTop: '#EAF8EE',
   green: '#0C831F',
   greenDark: '#096B19',
   greenLight: '#EAF6EC',

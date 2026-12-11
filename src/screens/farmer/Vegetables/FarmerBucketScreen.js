@@ -8,7 +8,7 @@ import {
   Image,
   TextInput,
 } from 'react-native';
-import CustomerHeader from '../../../components/CustomerHeader';
+import FarmerHeader from '../../../components/FarmerHeader';
 import { SkeletonLoader } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -272,7 +272,7 @@ const FarmerBucketScreen = ({ navigation }) => {
       <Ionicons name="search-outline" size={p(18)} color={COLORS.textMuted} />
       <TextInput
         style={styles.searchInput}
-        placeholder="Search your vegetables"
+        placeholder="Search your produce"
         placeholderTextColor={COLORS.textLight}
         value={searchQuery}
         onChangeText={handleSearchChange}
@@ -312,13 +312,14 @@ const FarmerBucketScreen = ({ navigation }) => {
               onPress={(event) => handleThreeDotsPress(event, vegetable)}
               activeOpacity={0.7}
             >
-              <Ionicons name="ellipsis-vertical" size={p(16)} color={COLORS.text} />
+              <Ionicons name="ellipsis-horizontal" size={p(16)} color={COLORS.text} />
             </TouchableOpacity>
           </View>
           <View style={styles.imageBottomRow}>
-            <View style={[styles.stockBadge, { backgroundColor: stock.bg }]}>
-              <Ionicons name={stock.icon} size={p(12)} color={stock.color} />
-              <Text style={[styles.stockBadgeText, { color: stock.color }]}>{stock.label}</Text>
+            <View style={[styles.stockBadge, { backgroundColor: Number(vegetable.quantity_available) > 0 ? 'rgba(255,255,255,0.95)' : '#FDECEE' }]}>
+              <Text style={[styles.stockBadgeText, { color: Number(vegetable.quantity_available) > 0 ? COLORS.text : COLORS.red }]}>
+                {stock.label}
+              </Text>
             </View>
             {images.length > 1 && (
               <View style={styles.imageCounter}>
@@ -438,22 +439,21 @@ const FarmerBucketScreen = ({ navigation }) => {
       <View style={styles.emptyIconCircle}>
         <Ionicons name="leaf-outline" size={p(44)} color={COLORS.green} />
       </View>
-      <Text style={styles.emptyTitle}>No vegetables yet</Text>
+      <Text style={styles.emptyTitle}>No produce yet</Text>
       <Text style={styles.emptySubtitle}>
-        Add your first vegetable to start selling to customers
+        Add your first produce to start selling to customers
       </Text>
       <TouchableOpacity style={styles.primaryButton} onPress={handleAddVegetable} activeOpacity={0.85}>
         <Ionicons name="add" size={p(18)} color={COLORS.white} />
-        <Text style={styles.primaryButtonText}>Add vegetable</Text>
+        <Text style={styles.primaryButtonText}>Add Produce</Text>
       </TouchableOpacity>
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <CustomerHeader
-        title="My Vegetables"
-        showBackButton={false}
+      <FarmerHeader
+        title="My Produce"
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
@@ -477,20 +477,10 @@ const FarmerBucketScreen = ({ navigation }) => {
                 {filteredVegetables.length} item{filteredVegetables.length === 1 ? '' : 's'}
               </Text>
             </View>
-            <View style={styles.viewToggle}>
-              <TouchableOpacity
-                style={[styles.toggleButton, viewMode === 'cards' && styles.toggleButtonActive]}
-                onPress={() => viewMode !== 'cards' && toggleViewMode()}
-              >
-                <Ionicons name="grid-outline" size={p(15)} color={viewMode === 'cards' ? COLORS.white : COLORS.textMuted} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.toggleButton, viewMode === 'list' && styles.toggleButtonActive]}
-                onPress={() => viewMode !== 'list' && toggleViewMode()}
-              >
-                <Ionicons name="list-outline" size={p(16)} color={viewMode === 'list' ? COLORS.white : COLORS.textMuted} />
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity style={styles.addHeaderButton} onPress={handleAddVegetable} activeOpacity={0.85}>
+              <Ionicons name="add" size={p(16)} color={COLORS.white} />
+              <Text style={styles.addHeaderButtonText}>Add Produce</Text>
+            </TouchableOpacity>
           </View>
 
           {renderSearchBar()}
@@ -508,13 +498,6 @@ const FarmerBucketScreen = ({ navigation }) => {
             !isViewChanging && filteredVegetables.map(viewMode === 'cards' ? renderVegetableCard : renderVegetableListItem)
           )}
         </ScrollView>
-      )}
-
-      {vegetables.length > 0 && (
-        <TouchableOpacity style={styles.fab} onPress={handleAddVegetable} activeOpacity={0.85}>
-          <Ionicons name="add" size={p(22)} color={COLORS.white} />
-          <Text style={styles.fabText}>Add vegetable</Text>
-        </TouchableOpacity>
       )}
 
       {/* Success Modal */}
@@ -609,28 +592,22 @@ const FarmerBucketScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   flex1: { flex: 1 },
-  content: { padding: p(14), paddingBottom: p(90) },
+  content: { padding: p(14), paddingBottom: p(28) },
 
-  // Header + view toggle
+  // Header + add button
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: p(12) },
   headerTitle: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text },
   headerSubtitle: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(2) },
-  viewToggle: {
+  addHeaderButton: {
     flexDirection: 'row',
-    backgroundColor: COLORS.white,
-    borderRadius: p(10),
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: p(3),
-  },
-  toggleButton: {
-    width: p(34),
-    height: p(30),
-    borderRadius: p(8),
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: p(4),
+    backgroundColor: COLORS.green,
+    borderRadius: p(10),
+    paddingHorizontal: p(12),
+    paddingVertical: p(8),
   },
-  toggleButtonActive: { backgroundColor: COLORS.green },
+  addHeaderButtonText: { color: COLORS.white, fontSize: p(12), fontFamily: 'Poppins-Bold' },
 
   // Search
   searchInputContainer: {

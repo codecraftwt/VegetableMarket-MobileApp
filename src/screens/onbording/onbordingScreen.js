@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import LinearGradient from 'react-native-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import StatusBarColor from '../../components/StatusBarColor';
 import { COLORS } from '../../utils/theme';
@@ -18,53 +20,51 @@ import { p } from '../../utils/Responsive';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// Responsive scaling function
-const scale = (size) => (SCREEN_WIDTH / 375) * size;
-
-// Layout: yellow image area on top, white sheet below
+const HEADER_TOP_COLOR = '#D7F3E0';
 const THEME_COLOR = COLORS.green;
 const HEADER_HEIGHT = 64;
 const IMAGE_AREA = SCREEN_HEIGHT * 0.4;
-const IMAGE_CARD = Math.min(SCREEN_WIDTH * 0.68, IMAGE_AREA * 0.86);
+const IMAGE_CARD = Math.min(SCREEN_WIDTH * 0.66, IMAGE_AREA * 0.84);
 const SHEET_TOP = HEADER_HEIGHT + IMAGE_AREA + 8;
 
 const ONBOARDING_DATA = [
     {
         id: 1,
+        eyebrow: 'FARM TO DOOR',
         title: 'Fresh Groceries',
         subtitle: '& Organic Food',
         description: 'Get affordable organic vegetables, fruits, and more directly from local farmers.',
         image: require('../../assets/vegiee1.png'),
-        bgColor: '#F2F9F5',
     },
     {
         id: 2,
+        eyebrow: 'QUICK & EASY',
         title: 'Easy Ordering',
         subtitle: 'In Few Clicks',
         description: 'Browse through a wide variety of fresh items and place your order in seconds.',
         image: require('../../assets/ordering.png'),
-        bgColor: '#FFF8F0',
     },
     {
         id: 3,
+        eyebrow: 'FAST DELIVERY',
         title: 'Fast Delivery',
         subtitle: 'Right to Doorstep',
         description: 'Get your fresh organic groceries delivered safely to your home in record time.',
         image: require('../../assets/delivery.png'),
-        bgColor: '#F0F7FF',
     },
     {
         id: 4,
+        eyebrow: 'LOCAL FARMERS',
         title: 'Support Farmers',
         subtitle: 'Grow Community',
         description: 'Your purchases directly support local farmers and encourage sustainable agriculture.',
         image: require('../../assets/farmers.png'),
-        bgColor: '#FFFCF2',
     },
 ];
 
 const OnboardingScreen = () => {
     const navigation = useNavigation();
+    const insets = useSafeAreaInsets();
     const scrollViewRef = useRef(null);
     const [currentIndex, setCurrentIndex] = useState(0);
     const scrollX = useRef(new Animated.Value(0)).current;
@@ -190,15 +190,17 @@ const OnboardingScreen = () => {
                 <View style={styles.imageContainer}>
                     <Animated.View
                         style={[
-                            styles.imageCard,
+                            styles.imageOuterRing,
                             { transform: [{ scale: imageScale }, { translateY: imageTranslateY }] },
                         ]}
                     >
-                    <Image
-                        source={item.image}
-                        style={styles.image}
-                        resizeMode="contain"
-                    />
+                        <View style={styles.imageCard}>
+                            <Image
+                                source={item.image}
+                                style={styles.image}
+                                resizeMode="contain"
+                            />
+                        </View>
                     </Animated.View>
                 </View>
 
@@ -212,6 +214,9 @@ const OnboardingScreen = () => {
                         }
                     ]}
                 >
+                    <View style={styles.eyebrowPill}>
+                        <Text style={styles.eyebrowText}>{item.eyebrow}</Text>
+                    </View>
                     <Text style={styles.title}>{item.title}</Text>
                     <Text style={styles.subtitle}>{item.subtitle}</Text>
                     <Text style={styles.description}>{item.description}</Text>
@@ -222,22 +227,27 @@ const OnboardingScreen = () => {
 
     return (
         <View style={styles.container}>
-            <StatusBarColor color={COLORS.yellow} barStyle="dark-content" />
+            <StatusBarColor color={HEADER_TOP_COLOR} barStyle="dark-content" />
 
-            {/* Static backgrounds: yellow top + white rounded sheet */}
-            <View style={styles.yellowBg}>
+            {/* Mint-green gradient top + white rounded sheet */}
+            <LinearGradient
+                colors={['#D7F3E0', '#EAF8EE', '#F4FBF6']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.mintBg}
+            >
                 <View style={[styles.blob, styles.blobTop]} />
                 <View style={[styles.blob, styles.blobLeft]} />
-            </View>
+            </LinearGradient>
             <View style={styles.sheetBg} />
 
             {/* Header - Logo & Skip */}
             <View style={styles.header}>
                 <View style={styles.brandRow}>
-                    <View style={styles.brandCard}>
-                        <Image source={require('../../assets/logo_color.png')} style={styles.brandLogo} resizeMode="contain" />
+                    <View style={styles.brandBadge}>
+                        <Text style={styles.brandBadgeText}>K</Text>
                     </View>
-                    <Image source={require('../../assets/name_logo.png')} style={styles.wordmark} resizeMode="contain" />
+                    <Text style={styles.brandName}>Kisan Cart</Text>
                 </View>
                 {currentIndex < ONBOARDING_DATA.length - 1 && (
                     <TouchableOpacity onPress={handleSkip} style={styles.skipButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -263,7 +273,7 @@ const OnboardingScreen = () => {
             </Animated.ScrollView>
 
             {/* Footer - Pagination & Button */}
-            <View style={styles.footer}>
+            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, p(20)) + p(8) }]}>
                 {renderPagination()}
 
                 <Animated.View style={{ transform: [{ scale: buttonScale }], width: '100%' }}>
@@ -284,19 +294,18 @@ const OnboardingScreen = () => {
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: COLORS.yellow },
+    container: { flex: 1, backgroundColor: HEADER_TOP_COLOR },
 
     // Backgrounds
-    yellowBg: {
+    mintBg: {
         position: 'absolute',
         top: 0,
         left: 0,
         right: 0,
         height: SHEET_TOP + 40,
-        backgroundColor: COLORS.yellow,
         overflow: 'hidden',
     },
-    blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.25)' },
+    blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(12, 131, 31, 0.06)' },
     blobTop: { width: 260, height: 260, top: -90, right: -90 },
     blobLeft: { width: 200, height: 200, top: IMAGE_AREA * 0.55, left: -90 },
     sheetBg: {
@@ -320,23 +329,25 @@ const styles = StyleSheet.create({
         zIndex: 10,
     },
     brandRow: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
-    brandCard: {
-        width: p(38),
-        height: p(38),
-        borderRadius: p(12),
-        backgroundColor: COLORS.white,
+    brandBadge: {
+        width: p(28),
+        height: p(28),
+        borderRadius: p(8),
+        backgroundColor: COLORS.green,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    brandLogo: { width: p(28), height: p(28) },
-    wordmark: { width: p(120), height: p(30) },
+    brandBadgeText: { color: COLORS.white, fontSize: p(15), lineHeight: p(19), fontFamily: 'Poppins-Bold' },
+    brandName: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.text },
     skipButton: {
         borderRadius: p(20),
-        paddingHorizontal: p(18),
-        paddingVertical: p(7),
-        backgroundColor: 'rgba(255,255,255,0.85)',
+        paddingHorizontal: p(16),
+        paddingVertical: p(6),
+        backgroundColor: 'rgba(255,255,255,0.88)',
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.06)',
     },
-    skipText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+    skipText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
 
     // Slides
     scrollView: { flex: 1 },
@@ -347,31 +358,49 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
+    imageOuterRing: {
+        padding: 10,
+        borderRadius: 38,
+        backgroundColor: 'rgba(12, 131, 31, 0.08)',
+    },
     imageCard: {
         width: IMAGE_CARD,
         height: IMAGE_CARD,
-        borderRadius: 32,
+        borderRadius: 30,
         backgroundColor: COLORS.white,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
-        shadowColor: '#000',
+        shadowColor: COLORS.greenDark,
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.12,
+        shadowOpacity: 0.14,
         shadowRadius: 18,
         elevation: 8,
     },
-    image: { width: IMAGE_CARD * 0.9, height: IMAGE_CARD * 0.9, borderRadius: 24 },
+    image: { width: IMAGE_CARD * 0.88, height: IMAGE_CARD * 0.88, borderRadius: 22 },
     textContainer: {
-        paddingHorizontal: p(32),
+        paddingHorizontal: p(30),
         alignItems: 'center',
-        marginTop: SHEET_TOP - HEADER_HEIGHT - IMAGE_AREA + p(30),
+        marginTop: SHEET_TOP - HEADER_HEIGHT - IMAGE_AREA + p(24),
     },
-    title: { fontSize: p(26), fontFamily: 'Poppins-Bold', color: COLORS.text, textAlign: 'center' },
-    subtitle: { fontSize: p(16), fontFamily: 'Poppins-SemiBold', color: COLORS.green, textAlign: 'center', marginBottom: p(12) },
+    eyebrowPill: {
+        backgroundColor: COLORS.customerHeader,
+        borderRadius: p(16),
+        paddingHorizontal: p(12),
+        paddingVertical: p(4),
+        marginBottom: p(10),
+    },
+    eyebrowText: {
+        fontSize: p(10),
+        letterSpacing: 1,
+        fontFamily: 'Poppins-Bold',
+        color: COLORS.green,
+    },
+    title: { fontSize: p(25), fontFamily: 'Poppins-Bold', color: COLORS.text, textAlign: 'center' },
+    subtitle: { fontSize: p(15), fontFamily: 'Poppins-SemiBold', color: COLORS.green, textAlign: 'center', marginBottom: p(10) },
     description: {
-        fontSize: p(14),
-        lineHeight: p(22),
+        fontSize: p(13.5),
+        lineHeight: p(21),
         color: COLORS.textMuted,
         textAlign: 'center',
         fontFamily: 'Poppins-Regular',
@@ -380,7 +409,6 @@ const styles = StyleSheet.create({
     // Footer
     footer: {
         paddingHorizontal: p(24),
-        paddingBottom: Platform.OS === 'ios' ? p(36) : p(28),
         paddingTop: p(10),
         alignItems: 'center',
         backgroundColor: COLORS.white,

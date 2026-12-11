@@ -452,6 +452,7 @@ const ProfileScreen = ({ navigation }) => {
         showBackButton={false}
         showNotification={false}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
 
       {!isLoggedIn ? (

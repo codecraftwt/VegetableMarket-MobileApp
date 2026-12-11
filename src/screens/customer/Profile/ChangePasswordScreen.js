@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal } from '../../../components';
 import { p } from '../../../utils/Responsive';
@@ -128,6 +128,7 @@ const ChangePasswordScreen = ({ navigation }) => {
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
+        backgroundColor={COLORS.customerHeader}
       />
       
       <KeyboardAvoidingView 
@@ -159,10 +160,10 @@ const ChangePasswordScreen = ({ navigation }) => {
                   onPress={() => togglePasswordVisibility('currentPassword')}
                   activeOpacity={0.7}
                 >
-                  <Icon
-                    name={showPasswords.currentPassword ? 'eye-slash' : 'eye'}
-                    size={18}
-                    color="#666"
+                  <Ionicons
+                    name={showPasswords.currentPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={p(19)}
+                    color={COLORS.textMuted}
                   />
                 </TouchableOpacity>
               </View>
@@ -184,10 +185,10 @@ const ChangePasswordScreen = ({ navigation }) => {
                   onPress={() => togglePasswordVisibility('newPassword')}
                   activeOpacity={0.7}
                 >
-                  <Icon
-                    name={showPasswords.newPassword ? 'eye-slash' : 'eye'}
-                    size={18}
-                    color="#666"
+                  <Ionicons
+                    name={showPasswords.newPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={p(19)}
+                    color={COLORS.textMuted}
                   />
                 </TouchableOpacity>
               </View>
@@ -209,10 +210,10 @@ const ChangePasswordScreen = ({ navigation }) => {
                   onPress={() => togglePasswordVisibility('confirmPassword')}
                   activeOpacity={0.7}
                 >
-                  <Icon
-                    name={showPasswords.confirmPassword ? 'eye-slash' : 'eye'}
-                    size={18}
-                    color="#666"
+                  <Ionicons
+                    name={showPasswords.confirmPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={p(19)}
+                    color={COLORS.textMuted}
                   />
                 </TouchableOpacity>
               </View>
@@ -318,8 +319,9 @@ const styles = StyleSheet.create({
   eyeIcon: {
     position: 'absolute',
     right: p(14),
-    top: '50%',
-    transform: [{ translateY: -p(9) }], // Center vertically
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
     padding: p(4),
     zIndex: 1,
   },

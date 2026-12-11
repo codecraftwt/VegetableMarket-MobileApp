@@ -297,6 +297,7 @@ const MyOrdersScreen = ({ navigation }) => {
           onBackPress={handleBackPress}
           showNotification={true}
           navigation={navigation}
+          backgroundColor={COLORS.customerHeader}
         />
         <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.headerSection}>
@@ -333,6 +334,7 @@ const MyOrdersScreen = ({ navigation }) => {
         onBackPress={handleBackPress}
         showNotification={true}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
 
       <ScrollView

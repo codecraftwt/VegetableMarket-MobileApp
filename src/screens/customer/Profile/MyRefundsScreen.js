@@ -69,7 +69,7 @@ const MyRefundsScreen = ({ navigation }) => {
       case 'rejected':
         return '#F44336';
       default:
-        return '#666';
+        return '#666666';
     }
   };
 
@@ -101,34 +101,29 @@ const MyRefundsScreen = ({ navigation }) => {
         {/* Refund Header */}
         <View style={styles.refundHeader}>
           <View style={styles.refundInfo}>
-            <Text style={styles.refundId}>REF-{refund.id}</Text>
-            <Text style={styles.orderId}>Order #{refund.order_id}</Text>
+            <Text style={styles.refundId}>
+              REF-{refund.id}
+              <Text style={styles.orderId}>  ·  Order #{refund.order_id}</Text>
+            </Text>
           </View>
-          <View style={styles.refundAmount}>
-            <Text style={styles.amountText}>₹{refund.amount}</Text>
-          </View>
+          <Text style={styles.amountText}>₹{refund.amount}</Text>
         </View>
 
-        {/* Type and Status Section */}
-        <View style={styles.statusSection}>
-          <View style={styles.statusItem}>
-            <View style={[styles.typeBadge, { backgroundColor: getTypeColor(refund.type) }]}>
-              <Text style={styles.typeText}>{refund.type}</Text>
-            </View>
+        {/* Date + type/status badges */}
+        <View style={styles.metaRow}>
+          <View style={styles.dateSection}>
+            <Icon name="calendar" size={11} color={COLORS.textMuted} />
+            <Text style={styles.dateText} numberOfLines={1}>{formatDate(refund.requested_at)}</Text>
           </View>
-          
-          <View style={styles.statusItem}>
-            <Icon name={getStatusIcon(refund.status)} size={14} color={getStatusColor(refund.status)} />
+          <View style={[styles.typeBadge, { backgroundColor: getTypeColor(refund.type) }]}>
+            <Text style={styles.typeText}>{refund.type}</Text>
+          </View>
+          <View style={[styles.statusPill, { backgroundColor: `${getStatusColor(refund.status)}1A` }]}>
+            <Icon name={getStatusIcon(refund.status)} size={10} color={getStatusColor(refund.status)} />
             <Text style={[styles.statusText, { color: getStatusColor(refund.status) }]}>
               {refund.status}
             </Text>
           </View>
-        </View>
-
-        {/* Requested Date */}
-        <View style={styles.dateSection}>
-          <Icon name="calendar" size={14} color="#666" />
-          <Text style={styles.dateText}>Requested: {formatDate(refund.requested_at)}</Text>
         </View>
 
         {/* Rejection Reason - Only show if rejected */}
@@ -153,6 +148,7 @@ const MyRefundsScreen = ({ navigation }) => {
           onBackPress={handleBackPress}
           showNotification={true}
           navigation={navigation}
+          backgroundColor={COLORS.customerHeader}
         />
         <View style={styles.loadingContainer}>
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -208,6 +204,7 @@ const MyRefundsScreen = ({ navigation }) => {
         onBackPress={handleBackPress}
         showNotification={true}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
       
       <ScrollView 
@@ -284,88 +281,75 @@ const styles = StyleSheet.create({
   // Refund Card
   refundCard: {
     backgroundColor: COLORS.white,
-    borderRadius: p(14),
-    padding: p(14),
-    marginBottom: p(12),
+    borderRadius: p(12),
+    paddingHorizontal: p(12),
+    paddingVertical: p(10),
+    marginBottom: p(10),
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  
-  // Refund Header
   refundHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: p(10),
-    paddingBottom: p(10),
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
   },
-  refundInfo: {
-    flex: 1,
-  },
+  refundInfo: { flex: 1, marginRight: p(8) },
   refundId: {
-    fontSize: fontSizes.base,
+    fontSize: fontSizes.sm,
     color: COLORS.text,
     fontFamily: 'Poppins-Bold',
-    marginBottom: p(2),
   },
   orderId: {
     fontSize: fontSizes.xs,
     color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
   },
-  refundAmount: {
-    alignItems: 'flex-end',
-  },
   amountText: {
-    fontSize: fontSizes.lg,
+    fontSize: fontSizes.base,
     color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
-
-  // Status Section
-  statusSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: p(12),
-    paddingBottom: p(12),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  statusItem: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    marginTop: p(6),
   },
-  typeBadge: {
-    paddingHorizontal: p(8),
-    paddingVertical: p(4),
-    borderRadius: p(12),
-  },
-  typeText: {
-    fontSize: fontSizes.xs,
-    color: '#fff',
-    fontFamily: 'Poppins-Bold',
-  },
-  statusText: {
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-SemiBold',
-    marginLeft: p(6),
-  },
-
-  // Date Section
   dateSection: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: p(8),
+    marginRight: p(6),
   },
   dateText: {
-    fontSize: fontSizes.xs,
-    color: '#666',
+    flexShrink: 1,
+    fontSize: p(10.5),
+    color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
-    marginLeft: p(6),
+    marginLeft: p(5),
+  },
+  typeBadge: {
+    paddingHorizontal: p(7),
+    paddingVertical: p(1),
+    borderRadius: p(10),
+    marginRight: p(6),
+  },
+  typeText: {
+    fontSize: p(10),
+    color: '#fff',
+    fontFamily: 'Poppins-SemiBold',
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: p(7),
+    paddingVertical: p(1),
+    borderRadius: p(10),
+  },
+  statusText: {
+    fontSize: p(10),
+    fontFamily: 'Poppins-SemiBold',
+    marginLeft: p(4),
+    textTransform: 'capitalize',
   },
 
   // Rejection Section
@@ -377,6 +361,7 @@ const styles = StyleSheet.create({
     borderRadius: p(6),
     borderLeftWidth: 3,
     borderLeftColor: '#F44336',
+    marginTop: p(8),
   },
   rejectionText: {
     fontSize: fontSizes.xs,

@@ -348,6 +348,7 @@ const FilterScreen = ({ navigation }) => {
         onBackPress={handleBackPress}
         showNotification={false}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
       
       <ScrollView 

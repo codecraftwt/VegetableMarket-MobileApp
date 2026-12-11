@@ -1,23 +1,26 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing, Image, StatusBar, Platform } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, StatusBar, Platform } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDispatch } from 'react-redux';
 import { checkAuthStatus } from '../../redux/slices/authSlice';
 import { COLORS } from '../../utils/theme';
-import { setStatusBarSpacerColor } from '../../components/StatusBarSpacer';
+import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from '../../components/StatusBarSpacer';
+
+const SPLASH_TOP_COLOR = '#D7F3E0';
 
 const SplashScreen = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
 
   useEffect(() => {
-    setStatusBarSpacerColor(COLORS.yellow);
+    setStatusBarSpacerColor(SPLASH_TOP_COLOR);
     StatusBar.setBarStyle('dark-content');
     if (Platform.OS === 'android') {
-      StatusBar.setBackgroundColor(COLORS.yellow);
+      StatusBar.setBackgroundColor(SPLASH_TOP_COLOR);
     }
-    return () => setStatusBarSpacerColor(null);
+    return () => { clearStatusBarSpacerColor(SPLASH_TOP_COLOR); };
   }, []);
 
   // Animation values
@@ -211,6 +214,13 @@ const SplashScreen = () => {
 
   return (
     <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+      <LinearGradient
+        colors={['#D7F3E0', '#EAF8EE', '#F7FCF9']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
       {/* Soft decorative circles */}
       <View style={[styles.blob, styles.blobTop]} />
       <View style={[styles.blob, styles.blobBottom]} />
@@ -225,21 +235,28 @@ const SplashScreen = () => {
             },
           ]}
         >
-          <View style={styles.logoCard}>
-            <Animated.Image
-              source={require('../../assets/logo_color.png')}
-              style={styles.logo1}
-              resizeMode="contain"
-            />
+          <View style={styles.logoOuterRing}>
+            <View style={styles.logoCard}>
+              <Animated.Image
+                source={require('../../assets/logo_color.png')}
+                style={styles.logo1}
+                resizeMode="contain"
+              />
+            </View>
           </View>
-          <Animated.Image
-            source={require('../../assets/name_logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+
+          <View style={styles.brandTitleRow}>
+            <View style={styles.brandBadge}>
+              <Text style={styles.brandBadgeText}>K</Text>
+            </View>
+            <Text style={styles.brandTitle}>Kisan Cart</Text>
+          </View>
         </Animated.View>
 
         <Animated.View style={[styles.textContainer, { opacity: textFadeAnim }]}>
+          <View style={styles.eyebrowPill}>
+            <Text style={styles.eyebrowText}>FRESH. FAST. LOCAL.</Text>
+          </View>
           <Text style={styles.tagline}>Fresh Produce, Delivered Fresh</Text>
         </Animated.View>
 
@@ -276,46 +293,84 @@ const SplashScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.yellow, overflow: 'hidden' },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.25)' },
+  container: { flex: 1, backgroundColor: SPLASH_TOP_COLOR, overflow: 'hidden' },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(12, 131, 31, 0.06)' },
   blobTop: { width: 280, height: 280, top: -90, right: -90 },
   blobBottom: { width: 340, height: 340, bottom: -140, left: -120 },
   contentContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  logoContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 28, zIndex: 10 },
+  logoContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 16, zIndex: 10 },
+  logoOuterRing: {
+    padding: 10,
+    borderRadius: 42,
+    backgroundColor: 'rgba(12, 131, 31, 0.08)',
+  },
   logoCard: {
-    width: 140,
-    height: 140,
-    borderRadius: 36,
+    width: 128,
+    height: 128,
+    borderRadius: 34,
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
+    shadowColor: COLORS.greenDark,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
     elevation: 8,
   },
-  logo1: { width: 104, height: 104 },
-  logo: { width: 240, height: 64, marginTop: 18 },
-  textContainer: { alignItems: 'center', marginBottom: 36, zIndex: 10, marginTop: -8 },
+  logo1: { width: 92, height: 92 },
+  brandTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 22,
+  },
+  brandBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: COLORS.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 9,
+  },
+  brandBadgeText: { color: COLORS.white, fontSize: 16, lineHeight: 20, fontFamily: 'Poppins-Bold' },
+  brandTitle: {
+    fontSize: 28,
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
+    letterSpacing: 0.3,
+  },
+  textContainer: { alignItems: 'center', marginBottom: 34, zIndex: 10 },
+  eyebrowPill: {
+    backgroundColor: 'rgba(12, 131, 31, 0.1)',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginBottom: 8,
+  },
+  eyebrowText: {
+    fontSize: 10,
+    letterSpacing: 1.2,
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.green,
+  },
   tagline: {
     fontSize: 15,
     fontFamily: 'Poppins-SemiBold',
-    color: COLORS.text,
+    color: COLORS.textMuted,
     textAlign: 'center',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   loadingContainer: { alignItems: 'center', justifyContent: 'center', zIndex: 10 },
   dotsContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   loadingDot: {
-    width: 10,
-    height: 10,
+    width: 9,
+    height: 9,
     borderRadius: 5,
     backgroundColor: COLORS.green,
     marginHorizontal: 5,
   },
-  footer: { position: 'absolute', bottom: 36, left: 0, right: 0, alignItems: 'center' },
-  footerText: { fontSize: 12, fontFamily: 'Poppins-Regular', color: '#5A4A10' },
+  footer: { position: 'absolute', bottom: 40, left: 0, right: 0, alignItems: 'center' },
+  footerText: { fontSize: 12, fontFamily: 'Poppins-SemiBold', color: COLORS.greenDark },
 });
 
 export default SplashScreen;

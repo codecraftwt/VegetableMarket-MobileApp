@@ -9,6 +9,7 @@ import {
 import SkeletonLoader from '../../../components/SkeletonLoader';
 import BlinkitHeader from '../../../components/BlinkitHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
@@ -151,17 +152,16 @@ const BucketScreen = ({ navigation, route }) => {
     if (categoriesLoading) {
       return (
         <View style={styles.categoriesContainer}>
-          <Text style={styles.sectionTitle}>Categories</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Categories</Text>
+          </View>
           <ScrollView 
             horizontal 
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoriesScrollContent}
           >
             {[1, 2, 3, 4, 5].map((item) => (
-              <View key={item} style={styles.skeletonCategoryWrapper}>
-                <SkeletonLoader type="category" width={p(60)} height={p(60)} />
-                <SkeletonLoader type="text" width={p(50)} height={p(12)} style={styles.skeletonText} />
-              </View>
+              <SkeletonLoader key={item} type="card" width={p(96)} height={p(42)} style={styles.skeletonChip} />
             ))}
           </ScrollView>
         </View>
@@ -170,7 +170,18 @@ const BucketScreen = ({ navigation, route }) => {
 
     return (
       <View style={styles.categoriesContainer}>
-        <Text style={styles.sectionTitle}>Categories</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Categories</Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('App', { screen: 'CategoriesTab', params: { from: 'BucketTab' } })}
+            style={styles.allCategoriesButton}
+            hitSlop={8}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.allCategoriesText}>All categories</Text>
+            <Ionicons name="chevron-forward" size={p(13)} color={COLORS.green} />
+          </TouchableOpacity>
+        </View>
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false}
@@ -180,7 +191,6 @@ const BucketScreen = ({ navigation, route }) => {
             category={{ id: 'all', name: 'All' }}
             isSelected={selectedCategory === 'all'}
             onPress={() => setSelectedCategory('all')}
-            size="medium"
           />
           {categories.map(category => (
             <CategoryItem
@@ -188,7 +198,6 @@ const BucketScreen = ({ navigation, route }) => {
               category={category}
               isSelected={selectedCategory === category.id}
               onPress={() => handleCategoryPress(category)}
-              size="medium"
             />
           ))}
         </ScrollView>
@@ -351,7 +360,7 @@ const styles = StyleSheet.create({
     marginTop: p(14),
   },
   categoriesScrollContent: {
-    paddingLeft: p(2),
+    gap: p(10),
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -365,6 +374,21 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins-Bold',
     flex: 1,
   },
+  allCategoriesButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(2),
+    paddingVertical: p(5),
+    paddingLeft: p(12),
+    paddingRight: p(8),
+    borderRadius: p(16),
+    backgroundColor: COLORS.greenLight,
+  },
+  allCategoriesText: {
+    fontSize: p(12),
+    color: COLORS.green,
+    fontFamily: 'Poppins-SemiBold',
+  },
   filterButton: {
     padding: p(8),
     backgroundColor: COLORS.greenLight,
@@ -374,12 +398,8 @@ const styles = StyleSheet.create({
     marginLeft: p(12),
   },
   // Skeleton Loader Styles
-  skeletonCategoryWrapper: {
-    alignItems: 'center',
-    marginRight: p(16),
-  },
-  skeletonText: {
-    marginTop: p(8),
+  skeletonChip: {
+    borderRadius: p(21),
   },
   skeletonCard: {
     backgroundColor: COLORS.white,

@@ -5,17 +5,18 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useSelector } from 'react-redux';
 import { p } from '../utils/Responsive';
 import { COLORS, IMAGE_BASE_URL } from '../utils/theme';
-import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from './StatusBarSpacer';
+import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from './StatusBarSpacer';
 
 // How many screens using this header are currently focused (tab switches can fire
 // the new focus before the old blur)
 let focusedHeaders = 0;
 const applyStatusBar = () => {
-  const yellow = focusedHeaders > 0;
-  setStatusBarSpacerColor(yellow ? COLORS.yellow : null);
-  StatusBar.setBarStyle('dark-content');
-  if (Platform.OS === 'android') {
-    StatusBar.setBackgroundColor(yellow ? COLORS.yellow : DEFAULT_STATUS_BAR_COLOR);
+  if (focusedHeaders > 0) {
+    setStatusBarSpacerColor(COLORS.customerHeader);
+    StatusBar.setBarStyle('dark-content');
+    if (Platform.OS === 'android') StatusBar.setBackgroundColor(COLORS.customerHeader);
+  } else {
+    clearStatusBarSpacerColor(COLORS.customerHeader);
   }
 };
 
@@ -30,8 +31,12 @@ const BlinkitHeader = ({ navigation, showSearch = true }) => {
     useCallback(() => {
       focusedHeaders += 1;
       applyStatusBar();
+      const rafId = requestAnimationFrame(applyStatusBar);
+      const timerId = setTimeout(applyStatusBar, 50);
       return () => {
         focusedHeaders = Math.max(0, focusedHeaders - 1);
+        cancelAnimationFrame(rafId);
+        clearTimeout(timerId);
         applyStatusBar();
       };
     }, []),
@@ -76,7 +81,7 @@ const BlinkitHeader = ({ navigation, showSearch = true }) => {
           {isLoggedIn && profile?.profile_picture ? (
             <Image source={{ uri: `${IMAGE_BASE_URL}${profile.profile_picture}` }} style={styles.avatarImage} />
           ) : (
-            <Icon name="person-outline" size={p(20)} color={COLORS.white} />
+            <Icon name="person-outline" size={p(20)} color={COLORS.text} />
           )}
         </TouchableOpacity>
       </View>
@@ -103,7 +108,7 @@ const BlinkitHeader = ({ navigation, showSearch = true }) => {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.customerHeader,
     paddingHorizontal: p(14),
     paddingBottom: p(12),
   },
@@ -137,7 +142,7 @@ const styles = StyleSheet.create({
     width: p(38),
     height: p(38),
     borderRadius: p(19),
-    backgroundColor: COLORS.text,
+    backgroundColor: 'rgba(255,255,255,0.7)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

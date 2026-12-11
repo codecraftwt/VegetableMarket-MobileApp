@@ -251,6 +251,7 @@ const GenerateTicketScreen = ({ navigation }) => {
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>

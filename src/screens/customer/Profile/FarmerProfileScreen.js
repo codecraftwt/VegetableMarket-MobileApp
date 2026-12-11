@@ -175,6 +175,7 @@ const FarmerProfileScreen = ({ navigation, route }) => {
           showNotification={true}
           onNotificationPress={handleNotificationPress}
           navigation={navigation}
+          backgroundColor={COLORS.customerHeader}
         />
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
           {/* Skeleton Profile Header */}
@@ -271,6 +272,7 @@ const FarmerProfileScreen = ({ navigation, route }) => {
           showNotification={true}
           onNotificationPress={handleNotificationPress}
           navigation={navigation}
+          backgroundColor={COLORS.customerHeader}
         />
         <View style={styles.errorContainer}>
           <Icon name="user-times" size={80} color={COLORS.textLight} />
@@ -292,6 +294,7 @@ const FarmerProfileScreen = ({ navigation, route }) => {
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
       
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>

@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   TextInput,
 } from 'react-native';
-import CustomerHeader from '../../../components/CustomerHeader';
+import FarmerHeader from '../../../components/FarmerHeader';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
@@ -182,7 +182,7 @@ const FarmerOrdersScreen = ({ navigation }) => {
     <TouchableOpacity key={order.id} style={styles.orderCard} activeOpacity={0.85} onPress={() => openOrder(order)}>
       <View style={styles.orderTop}>
         <View style={styles.orderIconWrap}>
-          <Ionicons name="receipt-outline" size={p(18)} color={COLORS.green} />
+          <Ionicons name="bag-outline" size={p(18)} color={COLORS.green} />
         </View>
         <View style={styles.flex1}>
           <Text style={styles.orderId}>Order #{order.id}</Text>
@@ -269,9 +269,8 @@ const FarmerOrdersScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <CustomerHeader
+      <FarmerHeader
         title="Orders"
-        showBackButton={false}
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
@@ -422,53 +421,53 @@ const styles = StyleSheet.create({
   // Card
   orderCard: {
     backgroundColor: COLORS.white,
-    borderRadius: p(16),
+    borderRadius: p(14),
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: p(14),
-    marginBottom: p(12),
+    padding: p(11),
+    marginBottom: p(10),
   },
   orderTop: { flexDirection: 'row', alignItems: 'center' },
   orderIconWrap: {
-    width: p(40),
-    height: p(40),
-    borderRadius: p(12),
-    backgroundColor: COLORS.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: p(12),
-  },
-  orderId: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
-  orderDate: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  amountText: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.green },
-  customerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: p(12),
-    padding: p(10),
-    backgroundColor: COLORS.bg,
-    borderRadius: p(12),
-  },
-  avatar: {
     width: p(34),
     height: p(34),
-    borderRadius: p(17),
-    backgroundColor: COLORS.yellow,
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: p(10),
   },
-  avatarText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
-  customerName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  orderId: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text, lineHeight: p(19) },
+  orderDate: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  amountText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  customerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: p(8),
+    padding: p(8),
+    backgroundColor: COLORS.bg,
+    borderRadius: p(10),
+  },
+  avatar: {
+    width: p(30),
+    height: p(30),
+    borderRadius: p(15),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(8),
+  },
+  avatarText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  customerName: { fontSize: p(12.5), fontFamily: 'Poppins-SemiBold', color: COLORS.text, lineHeight: p(17) },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
   metaText: { flexShrink: 1, fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  deliveryRow: { marginTop: p(8), paddingHorizontal: p(2) },
+  deliveryRow: { marginTop: p(6), paddingHorizontal: p(2) },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: p(12),
-    paddingTop: p(12),
+    marginTop: p(8),
+    paddingTop: p(8),
     borderTopWidth: 1,
     borderTopColor: '#F0F0F0',
   },
@@ -478,10 +477,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: p(4),
     borderRadius: p(20),
-    paddingHorizontal: p(10),
-    paddingVertical: p(4),
+    paddingHorizontal: p(8),
+    paddingVertical: p(3),
   },
-  pillText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
+  pillText: { fontSize: p(10.5), fontFamily: 'Poppins-SemiBold' },
 
   // Compact list
   listContainer: {

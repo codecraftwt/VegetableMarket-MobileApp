@@ -5,7 +5,7 @@ import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../utils/Responsive';
 import { COLORS } from '../utils/theme';
 import { handleBackNavigation, getFallbackRoute } from '../utils/navigationUtils';
-import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from './StatusBarSpacer';
+import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from './StatusBarSpacer';
 
 let focusedCustomerHeaders = 0;
 
@@ -20,37 +20,34 @@ const CustomerHeader = ({
   onEditPress,
   onRightPress,
   navigation,
+  backgroundColor = COLORS.customerHeader,
 }) => {
   useFocusEffect(
     useCallback(() => {
       focusedCustomerHeaders += 1;
-      const applyYellow = () => {
+      const applyHeaderColor = () => {
         if (focusedCustomerHeaders > 0) {
-          setStatusBarSpacerColor(COLORS.yellow);
+          setStatusBarSpacerColor(backgroundColor);
           StatusBar.setBarStyle('dark-content');
           if (Platform.OS === 'android') {
-            StatusBar.setBackgroundColor(COLORS.yellow);
+            StatusBar.setBackgroundColor(backgroundColor);
           }
         }
       };
 
-      applyYellow();
-      const rafId = requestAnimationFrame(applyYellow);
-      const timerId = setTimeout(applyYellow, 50);
+      applyHeaderColor();
+      const rafId = requestAnimationFrame(applyHeaderColor);
+      const timerId = setTimeout(applyHeaderColor, 50);
 
       return () => {
         focusedCustomerHeaders = Math.max(0, focusedCustomerHeaders - 1);
         cancelAnimationFrame(rafId);
         clearTimeout(timerId);
         if (focusedCustomerHeaders === 0) {
-          setStatusBarSpacerColor(null);
-          StatusBar.setBarStyle('dark-content');
-          if (Platform.OS === 'android') {
-            StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
-          }
+          clearStatusBarSpacerColor(backgroundColor);
         }
       };
-    }, []),
+    }, [backgroundColor]),
   );
 
   const handleBackPress = () => {
@@ -63,7 +60,7 @@ const CustomerHeader = ({
   };
 
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { backgroundColor }]}>
       {showBackButton ? (
         <TouchableOpacity style={styles.iconButton} onPress={handleBackPress} activeOpacity={0.7}>
           <Icon name="chevron-left" size={p(16)} color={COLORS.text} />
@@ -112,7 +109,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.customerHeader,
     paddingHorizontal: p(14),
     paddingVertical: p(10),
     borderBottomWidth: 1,

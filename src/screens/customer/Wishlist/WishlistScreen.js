@@ -214,6 +214,7 @@ const WishlistScreen = ({ navigation }) => {
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
+        backgroundColor={COLORS.customerHeader}
       />
       
       {loading ? (

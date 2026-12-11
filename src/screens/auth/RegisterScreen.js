@@ -52,8 +52,11 @@ const RegisterScreen = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const hasNavigated = useRef(false);
 
-  // Get roles from the auth slice
-  const roles = Object.values(ROLES).map(role => role.name);
+  // Get roles from the auth slice in display order: Customer, Farmer, Delivery Boy
+  const ROLE_ORDER = ['Customer', 'Farmer', 'Delivery Boy'];
+  const roles = Object.values(ROLES)
+    .map(role => role.name)
+    .sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b));
 
   // After registration, send verification email and navigate to email verification screen
   useEffect(() => {
@@ -257,7 +260,7 @@ const RegisterScreen = () => {
 
   return (
     <>
-      <StatusBarColor color={COLORS.yellow} barStyle="dark-content" />
+      <StatusBarColor color={COLORS.customerHeader} barStyle="dark-content" />
       <View style={styles.container}>
         <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
@@ -266,23 +269,39 @@ const RegisterScreen = () => {
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
-            {/* Yellow brand area */}
+            {/* Mint-green brand area (matches LoginScreen) */}
             <View style={styles.hero}>
               <View style={[styles.blob, styles.blobTop]} />
               <View style={[styles.blob, styles.blobLeft]} />
-              <View style={styles.heroRow}>
+
+              <View style={styles.topBar}>
+                <View style={styles.brandRow}>
+                  <View style={styles.topBadge}>
+                    <Text style={styles.topBadgeText}>K</Text>
+                  </View>
+                  <Text style={styles.brandName}>Kisan Cart</Text>
+                </View>
+                <TouchableOpacity style={styles.signInPill} onPress={() => navigation.navigate('Login')} activeOpacity={0.8}>
+                  <Text style={styles.signInPillText}>Sign in</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.heroBannerRow}>
                 <View style={styles.logoCard}>
                   <Image source={require('../../assets/logo_color.png')} style={styles.logoImage} resizeMode="contain" />
                 </View>
-                <View style={styles.heroTextWrap}>
-                  <Image source={require('../../assets/name_logo.png')} style={styles.wordmark} resizeMode="contain" />
-                  <Text style={styles.heroTagline}>Farm-fresh groceries, delivered fast</Text>
+                <View style={styles.heroTextCol}>
+                  <Text style={styles.heroEyebrow}>FRESH. FAST. LOCAL.</Text>
+                  <Text style={styles.heroHeadline}>Farm-fresh groceries, delivered fast</Text>
                 </View>
               </View>
             </View>
 
             {/* Form sheet */}
             <View style={styles.sheet}>
+              <View style={styles.welcomeBadge}>
+                <Text style={styles.welcomeBadgeText}>CREATE ACCOUNT</Text>
+              </View>
               <Text style={styles.title}>Create your account</Text>
               <Text style={styles.subtitle}>It only takes a minute</Text>
 
@@ -430,33 +449,64 @@ const RegisterScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.yellow },
+  container: { flex: 1, backgroundColor: COLORS.customerHeader },
   flex1: { flex: 1 },
   scrollContent: { flexGrow: 1 },
 
-  // Hero
-  hero: { paddingHorizontal: p(22), paddingTop: p(20), paddingBottom: p(26), overflow: 'hidden' },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.25)' },
-  blobTop: { width: p(200), height: p(200), top: -p(90), right: -p(60) },
-  blobLeft: { width: p(140), height: p(140), bottom: -p(70), left: -p(50) },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: p(14) },
+  // Hero (matches LoginScreen)
+  hero: {
+    paddingHorizontal: p(20),
+    paddingTop: p(16),
+    paddingBottom: p(26),
+    overflow: 'hidden',
+  },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.35)' },
+  blobTop: { width: p(220), height: p(220), top: -p(80), right: -p(70) },
+  blobLeft: { width: p(160), height: p(160), bottom: -p(40), left: -p(60) },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: p(20),
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center' },
+  topBadge: {
+    width: p(26),
+    height: p(26),
+    borderRadius: p(7),
+    backgroundColor: COLORS.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(8),
+  },
+  topBadgeText: { color: COLORS.white, fontSize: p(14), lineHeight: p(18), fontFamily: 'Poppins-Bold' },
+  brandName: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  signInPill: {
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    paddingHorizontal: p(16),
+    paddingVertical: p(6),
+    borderRadius: p(18),
+  },
+  signInPillText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  heroBannerRow: { flexDirection: 'row', alignItems: 'center' },
   logoCard: {
-    width: p(68),
-    height: p(68),
-    borderRadius: p(20),
+    width: p(64),
+    height: p(64),
+    borderRadius: p(18),
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: p(14),
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
     shadowRadius: 10,
-    elevation: 5,
+    elevation: 4,
   },
-  logoImage: { width: p(50), height: p(50) },
-  heroTextWrap: { flex: 1 },
-  wordmark: { width: p(150), height: p(38) },
-  heroTagline: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#5A4A10' },
+  logoImage: { width: p(46), height: p(46) },
+  heroTextCol: { flex: 1 },
+  heroEyebrow: { fontSize: p(10), letterSpacing: 1, fontFamily: 'Poppins-Bold', color: COLORS.green },
+  heroHeadline: { fontSize: p(18), lineHeight: p(24), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
 
   // Sheet
   sheet: {
@@ -466,9 +516,18 @@ const styles = StyleSheet.create({
     borderTopRightRadius: p(28),
     paddingHorizontal: p(22),
     paddingTop: p(24),
-    paddingBottom: p(28),
+    paddingBottom: p(36),
   },
-  title: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  welcomeBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.customerHeader,
+    borderRadius: p(6),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
+    marginBottom: p(10),
+  },
+  welcomeBadgeText: { fontSize: p(10), letterSpacing: 0.8, fontFamily: 'Poppins-Bold', color: COLORS.green },
+  title: { fontSize: p(24), fontFamily: 'Poppins-Bold', color: COLORS.text },
   subtitle: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginBottom: p(18) },
   fieldBlock: { marginBottom: p(14) },
   inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },

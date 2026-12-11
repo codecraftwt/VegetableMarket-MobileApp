@@ -10,7 +10,7 @@ import {
   Alert
 } from 'react-native';
 import { SkeletonLoader } from '../../../components';
-import CustomerHeader from '../../../components/CustomerHeader';
+import FarmerHeader from '../../../components/FarmerHeader';
 import ProfileView from '../../../components/ProfileView';
 import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -48,7 +48,7 @@ const DeliveryProfileScreen = ({ navigation }) => {
   }, [dispatch]);
 
   const handleNotificationPress = () => {
-    console.log('Profile notification pressed');
+    navigation.navigate('Notification');
   };
 
   const handleHelpCenterPress = () => {
@@ -324,10 +324,11 @@ const DeliveryProfileScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <CustomerHeader
+      <FarmerHeader
+        subtitle="DELIVERY PARTNER"
         title="Profile"
-        showBackButton={false}
-        showNotification={false}
+        showNotification={true}
+        onNotificationPress={handleNotificationPress}
         navigation={navigation}
       />
 

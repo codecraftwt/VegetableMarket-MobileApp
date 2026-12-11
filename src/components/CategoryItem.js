@@ -1,110 +1,30 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import Icon1 from 'react-native-vector-icons/FontAwesome5';
-
-
+import React, { memo } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { p } from '../utils/Responsive';
-import { fontSizes } from '../utils/fonts';
+import { COLORS, getCategoryVisual } from '../utils/theme';
 
-const CategoryItem = ({
-  category,
-  isSelected = false,
-  onPress,
-  size = 'medium', // 'small', 'medium', 'large'
-}) => {
-  // Helper function to get icon and color based on category name
-  const getCategoryConfig = (categoryName) => {
-    const name = categoryName?.toLowerCase();
-    switch (name) {
-      case 'veggies':
-      case 'vegetables':
-        return { icon: 'leaf', color: '#4CAF50' };
-      case 'fruits':
-        return { icon: 'apple-alt', color: '#FF9800', useIcon1: true };
-      case 'meat':
-        return { icon: 'cutlery', color: '#F44336' };
-      case 'dairy':
-        return { icon: 'cheese', color: '#2196F3', useIcon1: true };
-      case 'all':
-        return { icon: 'th-large', color: '#019a34' };
-      default:
-        return { icon: 'leaf', color: '#019a34' };
-    }
-  };
-
-  const getSizeStyles = () => {
-    switch (size) {
-      case 'small':
-        return {
-          iconSize: p(40),
-          iconFontSize: 18,
-          textFontSize: fontSizes.xs,
-          marginRight: p(15),
-        };
-      case 'large':
-        return {
-          iconSize: p(80),
-          iconFontSize: 32,
-          textFontSize: fontSizes.base,
-          marginRight: p(25),
-
-        };
-      default: // medium
-        return {
-          iconSize: p(55),
-          iconFontSize: 24,
-          textFontSize: fontSizes.sm,
-          marginRight: p(25),
-        };
-    }
-  };
-
-  const sizeStyles = getSizeStyles();
-  const categoryConfig = getCategoryConfig(category?.name);
+// Category filter chip: tinted icon + name, filled green when selected
+const CategoryItem = ({ category, isSelected = false, onPress }) => {
+  const visual = getCategoryVisual(category);
+  const icon = category?.id === 'all' ? 'view-grid' : visual.icon;
 
   return (
     <TouchableOpacity
-      style={[
-        styles.categoryItem,
-        { marginRight: sizeStyles.marginRight },
-        isSelected && styles.selectedCategory,
-      ]}
+      style={[styles.chip, isSelected && styles.chipSelected]}
       onPress={() => onPress(category)}
       activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
     >
-      <View
-        style={[
-          styles.categoryIcon,
-          {
-            width: sizeStyles.iconSize,
-            height: sizeStyles.iconSize,
-            borderRadius: sizeStyles.iconSize / 2,
-            backgroundColor: categoryConfig.color,
-          },
-        ]}
-      >
-        {categoryConfig.useIcon1 ? (
-          <Icon1
-            name={categoryConfig.icon}
-            size={sizeStyles.iconFontSize}
-            color="#fff"
-          />
+      <View style={[styles.iconCircle, { backgroundColor: isSelected ? 'rgba(255,255,255,0.2)' : visual.bg }]}>
+        {visual.image ? (
+          <Image source={visual.image} style={styles.image} />
         ) : (
-          <Icon
-            name={categoryConfig.icon}
-            size={sizeStyles.iconFontSize}
-            color="#fff"
-          />
+          <MaterialCommunityIcons name={icon} size={p(17)} color={isSelected ? COLORS.white : visual.color} />
         )}
       </View>
-      <Text
-        style={[
-          styles.categoryName,
-          { fontSize: sizeStyles.textFontSize },
-          isSelected && styles.selectedCategoryName,
-        ]}
-      >
+      <Text style={[styles.name, isSelected && styles.nameSelected]} numberOfLines={1}>
         {category?.name || 'Unknown'}
       </Text>
     </TouchableOpacity>
@@ -112,32 +32,30 @@ const CategoryItem = ({
 };
 
 const styles = StyleSheet.create({
-  categoryItem: {
+  chip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(5),
+    gap: p(8),
+    height: p(42),
+    paddingLeft: p(6),
+    paddingRight: p(14),
+    borderRadius: p(21),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
   },
-  selectedCategory: {
-    transform: [{ scale: 1.1 }],
-  },
-  categoryIcon: {
+  chipSelected: { backgroundColor: COLORS.green, borderColor: COLORS.green },
+  iconCircle: {
+    width: p(30),
+    height: p(30),
+    borderRadius: p(15),
+    overflow: 'hidden',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: p(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
   },
-  categoryName: {
-    color: '#1a1a1a',
-    textAlign: 'center',
-    fontFamily: 'Poppins-SemiBold',
-  },
-  selectedCategoryName: {
-    color: '#019a34',
-    fontFamily: 'Poppins-Bold',
-  },
+  image: { width: '100%', height: '100%', resizeMode: 'cover' },
+  name: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
+  nameSelected: { color: COLORS.white },
 });
 
-export default CategoryItem;
+export default memo(CategoryItem);

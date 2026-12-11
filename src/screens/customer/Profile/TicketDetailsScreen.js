@@ -210,6 +210,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
           showNotification={true}
           onNotificationPress={handleNotificationPress}
           navigation={navigation}
+          backgroundColor={COLORS.customerHeader}
         />
         <SkeletonLoader />
       </View>
@@ -226,6 +227,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
           showNotification={true}
           onNotificationPress={handleNotificationPress}
           navigation={navigation}
+          backgroundColor={COLORS.customerHeader}
         />
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>Ticket not found</Text>
@@ -247,6 +249,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
 
       <KeyboardAvoidingView 

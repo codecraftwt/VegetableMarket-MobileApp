@@ -31,7 +31,7 @@ const ALERT_TITLES = {
 };
 const CARD_SIZES = {
   small: { width: 130, imageHeight: 100 },
-  medium: { width: 162, imageHeight: 124 },
+  medium: { width: 162, imageHeight: 110 },
   large: { width: 200, imageHeight: 160 },
 };
 
@@ -250,7 +250,7 @@ const ProductCard = ({
 
         {/* Name */}
         <View style={styles.productNameContainer}>
-          <Text style={styles.productName} numberOfLines={2}>
+          <Text style={styles.productName} numberOfLines={1}>
             {item?.name || 'Unknown Product'}
           </Text>
           {showDeleteButton && (
@@ -382,8 +382,7 @@ const styles = StyleSheet.create({
   productNameContainer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginTop: p(8),
-    minHeight: p(36),
+    marginTop: p(6),
   },
   productName: {
     flex: 1,
@@ -398,13 +397,12 @@ const styles = StyleSheet.create({
     fontSize: p(11),
     color: COLORS.textMuted,
     fontFamily: 'Poppins-Regular',
-    marginTop: p(2),
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: p(8),
+    marginTop: p(6),
   },
   priceBlock: { flexShrink: 1, marginRight: p(4) },
   productPrice: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-Bold' },
@@ -415,8 +413,8 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   addButton: {
-    minWidth: p(60),
-    height: p(32),
+    minWidth: p(56),
+    height: p(28),
     borderRadius: p(8),
     borderWidth: 1,
     borderColor: COLORS.green,
@@ -426,7 +424,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: p(10),
   },
   addButtonDisabled: { borderColor: '#CFCFCF', backgroundColor: '#F5F5F5' },
-  addButtonText: { color: COLORS.green, fontSize: p(13), fontFamily: 'Poppins-Bold' },
+  addButtonText: { color: COLORS.green, fontSize: p(12), fontFamily: 'Poppins-Bold' },
   addButtonTextDisabled: { color: '#A0A0A0' },
 });
 

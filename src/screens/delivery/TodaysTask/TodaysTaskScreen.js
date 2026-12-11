@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
-import CustomerHeader from '../../../components/CustomerHeader';
+import FarmerHeader from '../../../components/FarmerHeader';
 import { SkeletonLoader } from '../../../components';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
@@ -198,7 +198,7 @@ const TodaysTaskScreen = ({ navigation }) => {
       <TouchableOpacity key={task.id} style={styles.taskCard} onPress={() => handleTaskPress(task)} activeOpacity={0.85}>
         <View style={styles.cardTop}>
           <View style={styles.orderIcon}>
-            <Icon name="receipt-outline" size={p(18)} color={COLORS.green} />
+            <Icon name={normalizedTaskStatus === 'delivered' ? 'checkmark' : 'bicycle-outline'} size={p(18)} color={COLORS.green} />
           </View>
           <View style={styles.flex1}>
             <Text style={styles.orderId}>Order #{task.id}</Text>
@@ -306,9 +306,9 @@ const TodaysTaskScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <CustomerHeader
+      <FarmerHeader
+        subtitle="DELIVERY PARTNER"
         title="Today's Tasks"
-        showBackButton={false}
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
@@ -327,9 +327,12 @@ const TodaysTaskScreen = ({ navigation }) => {
           <View style={styles.progressCard}>
             <View style={styles.progressHeader}>
               <View style={styles.progressIcon}>
-                <Icon name="today-outline" size={p(17)} color={COLORS.green} />
+                <Icon name="calendar-outline" size={p(17)} color={COLORS.green} />
               </View>
-              <Text style={styles.progressTitle}>Today's progress</Text>
+              <View style={styles.flex1}>
+                <Text style={styles.progressTitle}>Today's progress</Text>
+                <Text style={styles.progressSub}>{completedTasksFromAPI} of {totalTasks} complete</Text>
+              </View>
               <Text style={styles.progressPercentage}>{Math.round(completionPercentage)}%</Text>
             </View>
             <View style={styles.progressBar}>
@@ -352,7 +355,7 @@ const TodaysTaskScreen = ({ navigation }) => {
           {/* Tasks */}
           <View style={styles.sectionRow}>
             <Text style={styles.sectionTitle}>Today's deliveries</Text>
-            {tasks?.length > 0 && <Text style={styles.countBadge}>{tasks.length}</Text>}
+            {tasks?.length > 0 && <Text style={styles.countBadge}>{tasks.length} orders</Text>}
           </View>
           {tasks && tasks.length > 0 ? (
             tasks.map(renderTaskCard)
@@ -394,28 +397,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: p(10),
   },
-  progressTitle: { flex: 1, fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
-  progressPercentage: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.green },
-  progressBar: { height: p(8), borderRadius: p(4), backgroundColor: COLORS.bg, marginTop: p(14), overflow: 'hidden' },
+  progressTitle: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  progressSub: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  progressPercentage: { fontSize: p(18), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  progressBar: { height: p(7), borderRadius: p(4), backgroundColor: COLORS.bg, marginTop: p(12), overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: p(4), backgroundColor: COLORS.green },
-  progressStats: { flexDirection: 'row', gap: p(8), marginTop: p(14) },
+  progressStats: { flexDirection: 'row', gap: p(8), marginTop: p(12) },
   statItem: { flex: 1, alignItems: 'center', backgroundColor: COLORS.bg, borderRadius: p(12), paddingVertical: p(10) },
   statValue: { fontSize: p(18), fontFamily: 'Poppins-Bold' },
   statLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
 
   // Section
-  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: p(8), marginTop: p(4) },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: p(4) },
   sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
   countBadge: {
     fontSize: p(11),
-    fontFamily: 'Poppins-Bold',
+    fontFamily: 'Poppins-SemiBold',
     color: COLORS.textMuted,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: p(10),
-    paddingHorizontal: p(8),
-    paddingVertical: p(1),
+    borderRadius: p(12),
+    paddingHorizontal: p(10),
+    paddingVertical: p(2),
     overflow: 'hidden',
   },
 

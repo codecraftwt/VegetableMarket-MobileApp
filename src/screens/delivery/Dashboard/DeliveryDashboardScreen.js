@@ -11,13 +11,18 @@ import {
   RefreshControl,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import LinearGradient from 'react-native-linear-gradient';
+import Svg, { Circle } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { SkeletonLoader } from '../../../components';
-import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from '../../../components/StatusBarSpacer';
+import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from '../../../components/StatusBarSpacer';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fetchDeliveryDashboard } from '../../../redux/slices/deliveryDashboardSlice';
+
+const HEADER_TOP_COLOR = '#D7F3E0';
+const HEADER_BOTTOM_COLOR = '#EAF8EE';
 
 // Soft status tones: [text, background]
 const STATUS_TONES = {
@@ -55,23 +60,19 @@ const DeliveryDashboardScreen = ({ navigation }) => {
     useCallback(() => {
       loadDashboardData();
 
-      const applyYellow = () => {
-        setStatusBarSpacerColor(COLORS.yellow);
+      const applyHeader = () => {
+        setStatusBarSpacerColor(HEADER_TOP_COLOR);
         StatusBar.setBarStyle('dark-content');
         if (Platform.OS === 'android') {
-          StatusBar.setBackgroundColor(COLORS.yellow);
+          StatusBar.setBackgroundColor(HEADER_TOP_COLOR);
         }
       };
-      applyYellow();
-      const timerId = setTimeout(applyYellow, 50);
+      applyHeader();
+      const timerId = setTimeout(applyHeader, 50);
 
       return () => {
         clearTimeout(timerId);
-        setStatusBarSpacerColor(null);
-        StatusBar.setBarStyle('dark-content');
-        if (Platform.OS === 'android') {
-          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
-        }
+        clearStatusBarSpacerColor(HEADER_TOP_COLOR);
       };
     }, [loadDashboardData]),
   );
@@ -152,32 +153,105 @@ const DeliveryDashboardScreen = ({ navigation }) => {
   };
 
   const renderHeader = () => (
-    <View style={styles.greetingHeader}>
-      <View style={styles.greetingLeft}>
+    <LinearGradient
+      colors={[HEADER_TOP_COLOR, HEADER_BOTTOM_COLOR]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.greetingHeader}
+    >
+      <View style={styles.headerTopRow}>
         <View style={styles.brandRow}>
           <View style={styles.brandBadge}>
             <Text style={styles.brandBadgeText}>K</Text>
           </View>
-          <Text style={styles.greetingSmall}>{getGreeting()}</Text>
+          <Text style={styles.brandName}>Kisan Partner</Text>
         </View>
-        <Text style={styles.greetingTitle} numberOfLines={1}>
-          {user?.name || 'Delivery Partner'}
-        </Text>
+        <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.bellButton} onPress={handleNotificationPress} activeOpacity={0.75}>
+            <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.headerAvatar} onPress={() => handleQuickAction('profile')} activeOpacity={0.75}>
+            {user?.profile_image ? (
+              <Image source={{ uri: `https://kisancart.in/storage/${user.profile_image}` }} style={styles.headerAvatarImage} />
+            ) : (
+              <Ionicons name="person-outline" size={p(19)} color={COLORS.text} />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
-      <View style={styles.headerActions}>
-        <TouchableOpacity style={styles.bellButton} onPress={handleNotificationPress} activeOpacity={0.75}>
-          <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.headerAvatar} onPress={() => handleQuickAction('profile')} activeOpacity={0.75}>
-          {user?.profile_image ? (
-            <Image source={{ uri: `https://kisancart.in/storage/${user.profile_image}` }} style={styles.headerAvatarImage} />
-          ) : (
-            <Ionicons name="person-outline" size={p(20)} color={COLORS.white} />
-          )}
-        </TouchableOpacity>
+
+      <View style={styles.greetingBottomRow}>
+        <View style={styles.flex1}>
+          <Text style={styles.greetingSmall}>{getGreeting()},</Text>
+          <Text style={styles.greetingTitle} numberOfLines={1}>
+            {user?.name || 'Delivery Partner'}
+          </Text>
+        </View>
+        <View style={styles.onlinePill}>
+          <View style={styles.onlineDot} />
+          <Text style={styles.onlineText}>You're online</Text>
+        </View>
       </View>
-    </View>
+    </LinearGradient>
   );
+
+  const renderProgressHero = () => {
+    const total = Number(dashboardData?.total_deliveries) || 0;
+    const completed = Number(dashboardData?.completed_deliveries) || 0;
+    const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+    const size = p(64);
+    const strokeWidth = p(6);
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (pct / 100) * circumference;
+
+    return (
+      <LinearGradient
+        colors={['#0A6B1B', COLORS.green]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.progressHeroCard}
+      >
+        <View style={styles.flex1}>
+          <Text style={styles.progressHeroLabel}>Today's progress</Text>
+          <View style={styles.progressHeroCountRow}>
+            <Text style={styles.progressHeroValue}>{completed}</Text>
+            <Text style={styles.progressHeroTotal}>/{total}</Text>
+          </View>
+          <Text style={styles.progressHeroSub}>deliveries completed</Text>
+        </View>
+
+        <View style={styles.progressRingWrap}>
+          <Svg width={size} height={size}>
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke="rgba(255,255,255,0.22)"
+              strokeWidth={strokeWidth}
+              fill="none"
+            />
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke="#B7F4C2"
+              strokeWidth={strokeWidth}
+              strokeDasharray={`${circumference} ${circumference}`}
+              strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round"
+              rotation="-90"
+              origin={`${size / 2}, ${size / 2}`}
+              fill="none"
+            />
+          </Svg>
+          <View style={styles.progressRingTextWrap}>
+            <Text style={styles.progressRingText}>{pct}%</Text>
+          </View>
+        </View>
+      </LinearGradient>
+    );
+  };
 
   const renderStatsCard = (title, value, icon, color, bg, onPress) => (
     <TouchableOpacity style={styles.statCard} onPress={onPress} activeOpacity={0.8}>
@@ -234,17 +308,22 @@ const DeliveryDashboardScreen = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.green]} />}
         >
+          {renderProgressHero()}
+
           {/* Overview */}
-          <Text style={styles.sectionTitle}>Overview</Text>
-          <View style={styles.statsGrid}>
-            {renderStatsCard('Total deliveries', dashboardData?.total_deliveries || '0', 'cube-outline',
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Overview</Text>
+            <View style={styles.todayPill}>
+              <Text style={styles.todayPillText}>Today</Text>
+            </View>
+          </View>
+          <View style={styles.statsRow}>
+            {renderStatsCard('Total deliveries', dashboardData?.total_deliveries || '0', 'bicycle-outline',
               COLORS.green, COLORS.greenLight, () => handleQuickAction('deliveries'))}
             {renderStatsCard('Pending', dashboardData?.pending_deliveries || '0', 'time-outline',
-              '#B7791F', '#FFF6E5', () => handleQuickAction('deliveries'))}
-            {renderStatsCard('Completed', dashboardData?.completed_deliveries || '0', 'checkmark-circle-outline',
-              COLORS.green, COLORS.greenLight, () => handleQuickAction('todaysTask'))}
-            {renderStatsCard('Today', dashboardData?.todays_deliveries_count || '0', 'calendar-outline',
-              '#1565C0', '#E3F2FD', () => handleQuickAction('todaysTask'))}
+              '#D97706', '#FEF3C7', () => handleQuickAction('deliveries'))}
+            {renderStatsCard('Completed', dashboardData?.completed_deliveries || '0', 'checkmark',
+              '#256FEF', '#E8F0FE', () => handleQuickAction('todaysTask'))}
           </View>
 
           {/* Quick actions */}
@@ -317,34 +396,59 @@ const styles = StyleSheet.create({
 
   // Header
   greetingHeader: {
+    paddingHorizontal: p(16),
+    paddingTop: p(10),
+    paddingBottom: p(16),
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(12, 131, 31, 0.08)',
+  },
+  headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.yellow,
-    paddingHorizontal: p(14),
-    paddingTop: p(8),
-    paddingBottom: p(14),
   },
-  greetingLeft: { flex: 1, marginRight: p(12) },
   brandRow: { flexDirection: 'row', alignItems: 'center' },
   brandBadge: {
-    width: p(20),
-    height: p(20),
-    borderRadius: p(5),
+    width: p(24),
+    height: p(24),
+    borderRadius: p(6),
     backgroundColor: COLORS.green,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: p(6),
+    marginRight: p(8),
   },
-  brandBadgeText: { color: COLORS.white, fontSize: p(12), lineHeight: p(16), fontFamily: 'Poppins-Bold' },
-  greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#5A4A10' },
-  greetingTitle: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
+  brandBadgeText: { color: COLORS.white, fontSize: p(13), lineHeight: p(17), fontFamily: 'Poppins-Bold' },
+  brandName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  greetingBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: p(12),
+    gap: p(10),
+  },
+  greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  greetingTitle: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(1) },
+  onlinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
+    backgroundColor: COLORS.white,
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(5),
+    borderWidth: 1,
+    borderColor: 'rgba(12, 131, 31, 0.14)',
+  },
+  onlineDot: { width: p(7), height: p(7), borderRadius: p(4), backgroundColor: COLORS.green },
+  onlineText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
   bellButton: {
     width: p(38),
     height: p(38),
     borderRadius: p(19),
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -352,15 +456,43 @@ const styles = StyleSheet.create({
     width: p(38),
     height: p(38),
     borderRadius: p(19),
-    backgroundColor: COLORS.text,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   headerAvatarImage: { width: '100%', height: '100%' },
 
+  // Progress hero
+  progressHeroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: p(16),
+    padding: p(18),
+  },
+  progressHeroLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#CFF5D6' },
+  progressHeroCountRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: p(4) },
+  progressHeroValue: { fontSize: p(30), fontFamily: 'Poppins-Bold', color: COLORS.white, lineHeight: p(36) },
+  progressHeroTotal: { fontSize: p(16), fontFamily: 'Poppins-SemiBold', color: '#B7F4C2', marginLeft: p(2) },
+  progressHeroSub: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: '#CFF5D6', marginTop: p(2) },
+  progressRingWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
+  progressRingTextWrap: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  progressRingText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.white },
+
   // Sections
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: p(4) },
   sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(4) },
+  todayPill: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    paddingHorizontal: p(10),
+    paddingVertical: p(3),
+  },
+  todayPillText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: p(8), marginTop: p(4) },
   countBadge: {
     fontSize: p(11),
@@ -377,9 +509,10 @@ const styles = StyleSheet.create({
   },
 
   // Stats
+  statsRow: { flexDirection: 'row', gap: p(10) },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: p(10) },
   statCard: {
-    width: '48.5%',
+    flex: 1,
     backgroundColor: COLORS.white,
     borderRadius: p(14),
     borderWidth: 1,
@@ -388,15 +521,15 @@ const styles = StyleSheet.create({
     gap: p(4),
   },
   statIcon: {
-    width: p(34),
-    height: p(34),
-    borderRadius: p(17),
+    width: p(32),
+    height: p(32),
+    borderRadius: p(10),
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: p(4),
   },
-  statValue: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, lineHeight: p(28) },
-  statLabel: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  statValue: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text, lineHeight: p(26) },
+  statLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
 
   // Quick actions
   quickActionCard: {

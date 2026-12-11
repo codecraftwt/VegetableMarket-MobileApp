@@ -10,9 +10,10 @@ import {
   Alert
 } from 'react-native';
 import { SkeletonLoader } from '../../../components';
-import CustomerHeader from '../../../components/CustomerHeader';
+import FarmerHeader from '../../../components/FarmerHeader';
 import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
@@ -330,7 +331,7 @@ const FarmerProfileScreen = ({ navigation }) => {
               style={styles.profileImage}
             />
           ) : (
-            <Icon name="user" size={40} color="#019a34" />
+            <Ionicons name="leaf-outline" size={p(36)} color={COLORS.green} />
           )}
         </TouchableOpacity>
         <TouchableOpacity
@@ -339,9 +340,9 @@ const FarmerProfileScreen = ({ navigation }) => {
           disabled={isProcessingImage}
         >
           {isProcessingImage ? (
-            <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
+            <SkeletonLoader type="category" width={14} height={14} borderRadius={7} />
           ) : (
-            <Icon name="camera" size={16} color="#fff" />
+            <Ionicons name="camera" size={p(14)} color="#fff" />
           )}
         </TouchableOpacity>
       </View>
@@ -383,11 +384,7 @@ const FarmerProfileScreen = ({ navigation }) => {
           title="My farms"
           subtitle="Manage your farm locations"
           onPress={() => navigation.navigate('MyFarms')}
-          last
         />
-      </View>
-
-      <View style={styles.menuCard}>
         <MenuRow
           icon="life-ring"
           title="Help & support"
@@ -403,13 +400,13 @@ const FarmerProfileScreen = ({ navigation }) => {
         />
       </View>
 
-      <View style={styles.menuCard}>
+      <View style={styles.dangerCard}>
         <TouchableOpacity
           style={[styles.centerRow, styles.menuRowBorder]}
           onPress={handleLogout}
           activeOpacity={0.7}
         >
-          <Icon name="sign-out" size={p(16)} color={COLORS.red} />
+          <Ionicons name="log-out-outline" size={p(18)} color={COLORS.red} />
           <Text style={styles.centerRowText}>Log out</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -421,7 +418,7 @@ const FarmerProfileScreen = ({ navigation }) => {
           {deleteProfileLoading ? (
             <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
           ) : (
-            <Icon name="trash" size={p(16)} color={COLORS.red} />
+            <Ionicons name="trash-outline" size={p(17)} color={COLORS.red} />
           )}
           <Text style={styles.centerRowText}>
             {deleteProfileLoading ? 'Deleting account…' : 'Delete account'}
@@ -435,10 +432,10 @@ const FarmerProfileScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <CustomerHeader
+      <FarmerHeader
         title="Profile"
-        showBackButton={false}
-        showNotification={false}
+        showNotification={true}
+        onNotificationPress={handleNotificationPress}
         navigation={navigation}
       />
 
@@ -553,12 +550,12 @@ const styles = StyleSheet.create({
     marginBottom: p(12),
   },
   avatar: {
-    width: p(80),
-    height: p(80),
-    borderRadius: p(40),
-    borderWidth: 3,
-    borderColor: '#019a34',
-    backgroundColor: '#f0f8f0',
+    width: p(84),
+    height: p(84),
+    borderRadius: p(42),
+    borderWidth: 2,
+    borderColor: COLORS.green,
+    backgroundColor: COLORS.greenLight,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -566,16 +563,16 @@ const styles = StyleSheet.create({
   profileImage: {
     width: '100%',
     height: '100%',
-    borderRadius: p(40),
+    borderRadius: p(42),
   },
   cameraIconOverlay: {
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: '#019a34',
-    borderRadius: p(16),
-    width: p(32),
-    height: p(32),
+    backgroundColor: COLORS.green,
+    borderRadius: p(14),
+    width: p(28),
+    height: p(28),
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
@@ -604,9 +601,9 @@ const styles = StyleSheet.create({
   },
   menuRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
   menuIcon: {
-    width: p(36),
-    height: p(36),
-    borderRadius: p(18),
+    width: p(38),
+    height: p(38),
+    borderRadius: p(11),
     backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
@@ -616,6 +613,14 @@ const styles = StyleSheet.create({
   menuContent: { flex: 1 },
   menuTitle: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
   menuTitleDanger: { color: COLORS.red },
+  dangerCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: '#F5C2C7',
+    marginBottom: p(14),
+    overflow: 'hidden',
+  },
   // Centered Log out / Delete account rows
   centerRow: {
     flexDirection: 'row',

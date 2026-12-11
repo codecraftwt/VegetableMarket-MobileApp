@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
-import CustomerHeader from '../../../components/CustomerHeader';
+import FarmerHeader from '../../../components/FarmerHeader';
 import { SkeletonLoader } from '../../../components';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
@@ -242,6 +242,14 @@ const DeliveriesScreen = ({ navigation }) => {
   const prettyText = (value = '') =>
     String(value).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
+  // "2026-12-10" -> "10 Dec 2026" (other formats are shown as they are)
+  const formatDate = (value) => {
+    const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(value || '');
+    if (!match) return value || '';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${Number(match[3])} ${months[Number(match[2]) - 1]} ${match[1]}`;
+  };
+
   // Soft pill background for each status color
   const softBg = (color) =>
     ({ '#D9822B': '#FFF6E5', [COLORS.green]: COLORS.greenLight, '#1565C0': '#E3F2FD', [COLORS.red]: '#FDECEE' }[color] || COLORS.bg);
@@ -303,7 +311,7 @@ const DeliveriesScreen = ({ navigation }) => {
       disabled={disabled}
       activeOpacity={0.85}
     >
-      {loading ? <ActivityIndicator size="small" color={COLORS.white} /> : <Icon name={icon} size={p(16)} color={COLORS.white} />}
+      {loading ? <ActivityIndicator size="small" color={COLORS.white} /> : <Icon name={icon} size={p(15)} color={COLORS.white} />}
       <Text style={styles.actionButtonText}>{loading ? loadingLabel : label}</Text>
     </TouchableOpacity>
   );
@@ -313,6 +321,11 @@ const DeliveriesScreen = ({ navigation }) => {
     const status = getDeliveryStatus(delivery);
     const color = getStatusColor(delivery);
     const starting = !!startingDeliveries[delivery.id];
+    const details = [
+      formatDate(delivery.ordered_date),
+      delivery.payment_method && prettyText(delivery.payment_method),
+      delivery.payment_method && prettyText(delivery.payment_status),
+    ].filter(Boolean);
 
     return (
       <TouchableOpacity
@@ -322,88 +335,71 @@ const DeliveriesScreen = ({ navigation }) => {
         activeOpacity={0.85}
       >
         <View style={styles.cardTop}>
-          <View style={styles.orderIcon}>
-            <Icon name="receipt-outline" size={p(18)} color={COLORS.green} />
+          <View style={[styles.orderIcon, { backgroundColor: softBg(color) }]}>
+            <Icon name={status === 'completed' ? 'checkmark-done' : 'bicycle'} size={p(20)} color={color} />
           </View>
           <View style={styles.flex1}>
-            <Text style={styles.orderId}>Order #{delivery.id}</Text>
-            <View style={styles.metaRow}>
-              <Icon name="calendar-outline" size={p(12)} color={COLORS.textMuted} />
-              <Text style={styles.metaText}>{delivery.ordered_date}</Text>
-            </View>
+            <Text style={styles.orderId} numberOfLines={1}>Order #{delivery.id}</Text>
+            <Text style={styles.metaText} numberOfLines={1}>
+              <Text style={styles.customerName}>{delivery.customer_name || 'Customer'}</Text>
+              {details.map(detail => `  •  ${detail}`).join('')}
+            </Text>
           </View>
           <Text style={styles.totalAmount}>{delivery.total_amount}</Text>
+          <Icon name="chevron-forward" size={p(15)} color={COLORS.textLight} />
         </View>
 
-        <View style={styles.customerRow}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{(delivery.customer_name || '?').charAt(0).toUpperCase()}</Text>
-          </View>
-          <View style={styles.flex1}>
-            <Text style={styles.customerName} numberOfLines={1}>{delivery.customer_name || 'Customer'}</Text>
-            {delivery.payment_method ? (
-              <View style={styles.metaRow}>
-                <Icon name="card-outline" size={p(12)} color={COLORS.textMuted} />
-                <Text style={styles.metaText} numberOfLines={1}>
-                  {prettyText(delivery.payment_method)} • {prettyText(delivery.payment_status)}
-                </Text>
+        <View style={styles.cardBottom}>
+          <View style={styles.pillsRow}>
+            <View style={[styles.statusPill, { backgroundColor: softBg(color) }]}>
+              <View style={[styles.statusDot, { backgroundColor: color }]} />
+              <Text style={[styles.statusText, { color }]}>{getStatusText(delivery)}</Text>
+            </View>
+            {delivery.assignment_status ? (
+              <View style={styles.neutralPill}>
+                <Text style={styles.neutralPillText}>{prettyText(delivery.assignment_status)}</Text>
               </View>
             ) : null}
           </View>
+
+          {activeTab === 'available' && (
+            <ActionButton
+              onPress={() => handleStatusChange(delivery.id, 'assign')}
+              disabled={isThisDeliveryAssigning}
+              loading={isThisDeliveryAssigning}
+              icon="add-circle-outline"
+              label="Assign to me"
+              loadingLabel="Assigning…"
+            />
+          )}
+
+          {activeTab === 'assigned' && status === 'pending' && (
+            <ActionButton
+              onPress={() => handleStatusChange(delivery.id, 'in_progress')}
+              disabled={starting}
+              loading={starting}
+              icon="play-circle-outline"
+              label="Start"
+              loadingLabel="Starting…"
+            />
+          )}
+
+          {activeTab === 'assigned' && status === 'in_progress' && delivery.payment_status === 'pending' && (
+            <ActionButton
+              onPress={() => handleUpdatePaymentStatus(delivery.id, 'paid')}
+              icon="cash-outline"
+              label="Mark paid"
+            />
+          )}
+
+          {activeTab === 'assigned' && status === 'in_progress' && delivery.payment_status === 'paid' && (
+            <ActionButton
+              onPress={() => handleStatusChange(delivery.id, 'delivered')}
+              icon="checkmark-circle-outline"
+              label="Complete"
+            />
+          )}
         </View>
-
-        <View style={styles.pillsRow}>
-          <View style={[styles.statusPill, { backgroundColor: softBg(color) }]}>
-            <View style={[styles.statusDot, { backgroundColor: color }]} />
-            <Text style={[styles.statusText, { color }]}>{getStatusText(delivery)}</Text>
-          </View>
-          {delivery.assignment_status ? (
-            <View style={styles.neutralPill}>
-              <Icon name="people-outline" size={p(11)} color={COLORS.textMuted} />
-              <Text style={styles.neutralPillText}>{prettyText(delivery.assignment_status)}</Text>
-            </View>
-          ) : null}
-          <View style={styles.flex1} />
-          <Icon name="chevron-forward" size={p(16)} color={COLORS.textLight} />
-        </View>
-
-        {activeTab === 'available' && (
-          <ActionButton
-            onPress={() => handleStatusChange(delivery.id, 'assign')}
-            disabled={isThisDeliveryAssigning}
-            loading={isThisDeliveryAssigning}
-            icon="add-circle-outline"
-            label="Assign to me"
-            loadingLabel="Assigning…"
-          />
-        )}
-
-        {activeTab === 'assigned' && status === 'pending' && (
-          <ActionButton
-            onPress={() => handleStatusChange(delivery.id, 'in_progress')}
-            disabled={starting}
-            loading={starting}
-            icon="play-circle-outline"
-            label="Start delivery"
-            loadingLabel="Starting…"
-          />
-        )}
-
-        {activeTab === 'assigned' && status === 'in_progress' && delivery.payment_status === 'pending' && (
-          <ActionButton
-            onPress={() => handleUpdatePaymentStatus(delivery.id, 'paid')}
-            icon="cash-outline"
-            label="Mark payment paid"
-          />
-        )}
-
-        {activeTab === 'assigned' && status === 'in_progress' && delivery.payment_status === 'paid' && (
-          <ActionButton
-            onPress={() => handleStatusChange(delivery.id, 'delivered')}
-            icon="checkmark-circle-outline"
-            label="Mark complete"
-          />
-        )}
       </TouchableOpacity>
     );
   };
@@ -441,7 +437,7 @@ const DeliveriesScreen = ({ navigation }) => {
 
   const renderLoadingState = () => (
     <View style={styles.listContent}>
-      {[1, 2, 3].map(i => (
+      {[1, 2, 3, 4].map(i => (
         <View key={i} style={styles.deliveryCard}>
           <View style={styles.skeletonRow}>
             <SkeletonLoader width={p(40)} height={p(40)} borderRadius={p(12)} />
@@ -450,8 +446,10 @@ const DeliveriesScreen = ({ navigation }) => {
               <SkeletonLoader width="35%" height={p(11)} borderRadius={p(4)} />
             </View>
           </View>
-          <SkeletonLoader width="100%" height={p(52)} borderRadius={p(12)} />
-          <SkeletonLoader width="100%" height={p(42)} borderRadius={p(12)} />
+          <View style={styles.cardBottom}>
+            <SkeletonLoader width={p(90)} height={p(22)} borderRadius={p(11)} />
+            <SkeletonLoader width={p(110)} height={p(34)} borderRadius={p(17)} />
+          </View>
         </View>
       ))}
     </View>
@@ -459,9 +457,9 @@ const DeliveriesScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <CustomerHeader
+      <FarmerHeader
+        subtitle="DELIVERY PARTNER"
         title="Deliveries"
-        showBackButton={false}
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
@@ -501,15 +499,13 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   flex1: { flex: 1 },
   topArea: { paddingHorizontal: p(14), paddingTop: p(14), gap: p(10) },
-  listContent: { padding: p(14), paddingBottom: p(28), gap: p(12) },
+  listContent: { padding: p(14), paddingBottom: p(28), gap: p(10) },
 
   // Tabs
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: COLORS.white,
+    backgroundColor: '#EAECEE',
     borderRadius: p(12),
-    borderWidth: 1,
-    borderColor: COLORS.border,
     padding: p(4),
   },
   tabButton: {
@@ -521,21 +517,28 @@ const styles = StyleSheet.create({
     paddingVertical: p(9),
     borderRadius: p(9),
   },
-  activeTabButton: { backgroundColor: COLORS.green },
+  activeTabButton: {
+    backgroundColor: COLORS.white,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 1,
+  },
   tabButtonText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
-  activeTabButtonText: { color: COLORS.white },
+  activeTabButtonText: { color: COLORS.green, fontFamily: 'Poppins-Bold' },
   tabCount: {
     minWidth: p(22),
     height: p(20),
     borderRadius: p(10),
     paddingHorizontal: p(6),
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'rgba(0,0,0,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabCountActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
+  tabCountActive: { backgroundColor: COLORS.greenLight },
   tabCountText: { fontSize: p(11), fontFamily: 'Poppins-Bold', color: COLORS.textMuted },
-  tabCountTextActive: { color: COLORS.white },
+  tabCountTextActive: { color: COLORS.green },
 
   // Search
   searchInputContainer: {
@@ -554,45 +557,35 @@ const styles = StyleSheet.create({
   // Card
   deliveryCard: {
     backgroundColor: COLORS.white,
-    borderRadius: p(16),
+    borderRadius: p(14),
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: p(14),
-    gap: p(12),
+    padding: p(12),
+    gap: p(10),
   },
   cardTop: { flexDirection: 'row', alignItems: 'center' },
   orderIcon: {
     width: p(40),
     height: p(40),
     borderRadius: p(12),
-    backgroundColor: COLORS.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: p(12),
-  },
-  orderId: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
-  metaText: { flexShrink: 1, fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  totalAmount: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green, marginLeft: p(8) },
-  customerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.bg,
-    borderRadius: p(12),
-    padding: p(10),
-  },
-  avatar: {
-    width: p(34),
-    height: p(34),
-    borderRadius: p(17),
-    backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: p(10),
   },
-  avatarText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.green },
-  customerName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  pillsRow: { flexDirection: 'row', alignItems: 'center', gap: p(6) },
+  orderId: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  metaText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  customerName: { fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  totalAmount: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text, marginLeft: p(8), marginRight: p(4) },
+  cardBottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: p(8),
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: p(10),
+  },
+  pillsRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: p(6) },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -620,13 +613,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: p(8),
-    height: p(44),
-    borderRadius: p(12),
+    gap: p(5),
+    height: p(36),
+    paddingHorizontal: p(14),
+    borderRadius: p(18),
     backgroundColor: COLORS.green,
   },
   disabledButton: { backgroundColor: '#8BC49A' },
-  actionButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  actionButtonText: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.white },
 
   // Empty
   emptyContainer: { alignItems: 'center', paddingVertical: p(48), paddingHorizontal: p(24) },

@@ -25,7 +25,7 @@ import notificationReducer from './slices/notificationSlice';
 import otpReducer from './slices/otpSlice';
 
 // Create root reducer
-const rootReducer = combineReducers({
+const appReducer = combineReducers({
   auth: authReducer,
   profile: profileReducer,
   addresses: addressesReducer,
@@ -48,6 +48,26 @@ const rootReducer = combineReducers({
   notification: notificationReducer,
   otp: otpReducer,
 });
+
+// On logout, reset every slice so the next user never sees the previous user's data.
+// Kept: auth (clears itself), vegetables (public catalogue) and this device's push setup.
+const rootReducer = (state, action) => {
+  const isSignOut =
+    action.type === 'auth/logout' ||
+    // clearAuth also runs for guests leaving email verification: keep their guest cart
+    (action.type === 'auth/clearAuth' && state?.auth?.isLoggedIn);
+
+  if (!state || !isSignOut) {
+    return appReducer(state, action);
+  }
+
+  const { fcmToken, isInitialized, permissionGranted } = state.notification;
+  const nextState = appReducer({ auth: state.auth, vegetables: state.vegetables }, action);
+  return {
+    ...nextState,
+    notification: { ...nextState.notification, fcmToken, isInitialized, permissionGranted },
+  };
+};
 
 // Middleware to save guest cart and wishlist to AsyncStorage
 const guestStorageMiddleware = (store) => (next) => (action) => {

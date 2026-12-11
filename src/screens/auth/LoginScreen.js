@@ -79,13 +79,14 @@ const LoginScreen = () => {
       dispatch(syncGuestCartToServer());
       dispatch(syncGuestWishlistToServer());
 
-      // Check user role and navigate accordingly
+      // Check user role and navigate accordingly. Farmer and delivery reset the stack so
+      // back can't return to the guest customer screens left underneath
       if (user.role_id === 2) {
         // Farmer role
-        navigation.replace('FarmerApp');
+        navigation.reset({ index: 0, routes: [{ name: 'FarmerApp' }] });
       } else if (user.role_id === 4) {
         // Delivery agent role
-        navigation.replace('DeliveryApp');
+        navigation.reset({ index: 0, routes: [{ name: 'DeliveryApp' }] });
       } else {
         // Customer or other roles (role_id === 3)
         // Check if there's a redirect parameter
@@ -181,7 +182,7 @@ const LoginScreen = () => {
 
   return (
     <>
-      <StatusBarColor color={COLORS.yellow} barStyle="dark-content" />
+      <StatusBarColor color={COLORS.customerHeader} barStyle="dark-content" />
       <View style={styles.container}>
         <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
@@ -190,21 +191,38 @@ const LoginScreen = () => {
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
-            {/* Yellow brand area */}
+            {/* Mint-green brand area */}
             <View style={styles.hero}>
               <View style={[styles.blob, styles.blobTop]} />
               <View style={[styles.blob, styles.blobLeft]} />
-              <View style={styles.logoCard}>
-                <Image source={require('../../assets/logo_color.png')} style={styles.logoImage} resizeMode="contain" />
+
+              <View style={styles.topBar}>
+                <View style={styles.brandRow}>
+                  <View style={styles.topBadge}>
+                    <Text style={styles.topBadgeText}>K</Text>
+                  </View>
+                  <Text style={styles.brandName}>Kisan Cart</Text>
+                </View>
               </View>
-              <Image source={require('../../assets/name_logo.png')} style={styles.wordmark} resizeMode="contain" />
-              <Text style={styles.heroTagline}>Fresh from farm, at your door</Text>
+
+              <View style={styles.heroBannerRow}>
+                <View style={styles.logoCard}>
+                  <Image source={require('../../assets/logo_color.png')} style={styles.logoImage} resizeMode="contain" />
+                </View>
+                <View style={styles.heroTextCol}>
+                  <Text style={styles.heroEyebrow}>FRESH. FAST. LOCAL.</Text>
+                  <Text style={styles.heroHeadline}>Groceries made simple.</Text>
+                </View>
+              </View>
             </View>
 
             {/* Form sheet */}
             <View style={styles.sheet}>
+              <View style={styles.welcomeBadge}>
+                <Text style={styles.welcomeBadgeText}>WELCOME BACK</Text>
+              </View>
               <Text style={styles.title}>Welcome back!</Text>
-              <Text style={styles.subtitle}>Sign in to continue shopping fresh</Text>
+              <Text style={styles.subtitle}>Enter your details to continue shopping</Text>
 
               <Text style={styles.inputLabel}>Email address</Text>
               <View
@@ -316,36 +334,63 @@ const LoginScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.yellow },
+  container: { flex: 1, backgroundColor: COLORS.customerHeader },
   flex1: { flex: 1 },
   scrollContent: { flexGrow: 1 },
 
   // Hero
   hero: {
-    alignItems: 'center',
-    paddingTop: p(28),
-    paddingBottom: p(34),
+    paddingHorizontal: p(20),
+    paddingTop: p(16),
+    paddingBottom: p(26),
     overflow: 'hidden',
   },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.25)' },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.35)' },
   blobTop: { width: p(220), height: p(220), top: -p(80), right: -p(70) },
   blobLeft: { width: p(160), height: p(160), bottom: -p(40), left: -p(60) },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: p(22),
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  topBadge: {
+    width: p(26),
+    height: p(26),
+    borderRadius: p(7),
+    backgroundColor: COLORS.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(8),
+  },
+  topBadgeText: { color: COLORS.white, fontSize: p(14), lineHeight: p(18), fontFamily: 'Poppins-Bold' },
+  brandName: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  heroBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   logoCard: {
-    width: p(96),
-    height: p(96),
-    borderRadius: p(26),
+    width: p(64),
+    height: p(64),
+    borderRadius: p(18),
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: p(14),
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  logoImage: { width: p(70), height: p(70) },
-  wordmark: { width: p(180), height: p(46), marginTop: p(12) },
-  heroTagline: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: '#5A4A10', marginTop: p(2) },
+  logoImage: { width: p(46), height: p(46) },
+  heroTextCol: { flex: 1 },
+  heroEyebrow: { fontSize: p(10), letterSpacing: 1, fontFamily: 'Poppins-Bold', color: COLORS.green },
+  heroHeadline: { fontSize: p(19), lineHeight: p(25), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
 
   // Sheet
   sheet: {
@@ -354,9 +399,18 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: p(28),
     borderTopRightRadius: p(28),
     paddingHorizontal: p(22),
-    paddingTop: p(26),
+    paddingTop: p(24),
     paddingBottom: p(28),
   },
+  welcomeBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.customerHeader,
+    borderRadius: p(6),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
+    marginBottom: p(10),
+  },
+  welcomeBadgeText: { fontSize: p(10), letterSpacing: 0.8, fontFamily: 'Poppins-Bold', color: COLORS.green },
   title: { fontSize: p(24), fontFamily: 'Poppins-Bold', color: COLORS.text },
   subtitle: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginBottom: p(22) },
   inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },

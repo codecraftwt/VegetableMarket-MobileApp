@@ -263,6 +263,7 @@ const AllAddressesScreen = ({ navigation, route }) => {
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
+        backgroundColor={COLORS.customerHeader}
       />
 
       {loading && addresses.length === 0 ? (

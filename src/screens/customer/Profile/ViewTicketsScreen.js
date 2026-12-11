@@ -197,6 +197,7 @@ const ViewTicketsScreen = ({ navigation }) => {
         showNotification={true}
         onNotificationPress={handleNotificationPress}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
 
       {/* Fixed Header Section */}

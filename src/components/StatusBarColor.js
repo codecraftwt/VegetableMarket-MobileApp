@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { Platform, StatusBar } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from './StatusBarSpacer';
+import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from './StatusBarSpacer';
 
 /**
  * Colors the status bar area while the screen is focused, and restores the
@@ -23,11 +23,8 @@ const StatusBarColor = ({ color, barStyle = 'light-content' }) => {
 
       return () => {
         clearTimeout(timerId);
-        setStatusBarSpacerColor(null);
-        StatusBar.setBarStyle('dark-content');
-        if (Platform.OS === 'android') {
-          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
-        }
+        // Only reset if the next screen hasn't already applied its own color
+        if (clearStatusBarSpacerColor(color)) StatusBar.setBarStyle('dark-content');
       };
     }, [color, barStyle]),
   );

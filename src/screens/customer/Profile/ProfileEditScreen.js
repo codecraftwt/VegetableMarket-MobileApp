@@ -1082,6 +1082,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         showBackButton={true}
         onBackPress={handleBackPress}
         showNotification={false}
+        backgroundColor={COLORS.customerHeader}
       />
 
       {profileState.error ? (

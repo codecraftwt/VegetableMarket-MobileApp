@@ -21,7 +21,7 @@ const Tab = createBottomTabNavigator();
 // [active, inactive] icon per tab
 const TAB_ICONS = {
   HomeTab: ['home', 'home-outline'],
-  CategoriesTab: ['grid', 'grid-outline'],
+  BucketTab: ['grid', 'grid-outline'],
   CartTab: ['cart', 'cart-outline'],
   ProfileTab: ['person', 'person-outline'],
 };
@@ -85,19 +85,20 @@ const BottomTabNavigator = () => {
           tabBarLabel: 'Home',
         }}
       />
-      <Tab.Screen
-        name="CategoriesTab"
-        component={CategoriesScreen}
-        options={{
-          tabBarLabel: 'Categories',
-        }}
-      />
-      {/* All-products / search results: reachable via navigate, hidden from the tab bar */}
+      {/* Categories tab opens all products first; also used for search results */}
       <Tab.Screen
         name="BucketTab"
         component={BucketScreen}
         options={{
-          tabBarLabel: 'Products',
+          tabBarLabel: 'Categories',
+        }}
+      />
+      {/* All-categories list: reachable via navigate, hidden from the tab bar */}
+      <Tab.Screen
+        name="CategoriesTab"
+        component={CategoriesScreen}
+        options={{
+          tabBarLabel: 'All categories',
           tabBarButton: () => null,
           tabBarItemStyle: { display: 'none' },
         }}

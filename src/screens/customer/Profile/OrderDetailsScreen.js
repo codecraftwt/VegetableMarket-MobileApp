@@ -560,6 +560,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
         onBackPress={handleBackPress}
         showNotification={true}
         navigation={navigation}
+        backgroundColor={COLORS.customerHeader}
       />
       {/* OTP Section */}
       {renderOTPSection()}

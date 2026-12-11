@@ -13,7 +13,7 @@ const Tab = createBottomTabNavigator();
 const TAB_ICONS = {
   Dashboard: ['home', 'home-outline'],
   Vegetables: ['leaf', 'leaf-outline'],
-  Orders: ['receipt', 'receipt-outline'],
+  Orders: ['bag', 'bag-outline'],
   Profile: ['person', 'person-outline'],
 };
 
@@ -35,7 +35,7 @@ const insets = useSafeAreaInsets();
         name="Vegetables" 
         component={FarmerBucketScreen}
         options={{
-          tabBarLabel: 'Vegetables',
+          tabBarLabel: 'Produce',
         }}
       />
       <Tab.Screen 

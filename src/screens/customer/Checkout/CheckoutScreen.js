@@ -727,6 +727,7 @@ const CheckoutScreen = ({ navigation }) => {
       onBackPress={handleBackPress}
       showNotification={true}
       navigation={navigation}
+      backgroundColor={COLORS.customerHeader}
     />
   );
 
@@ -1055,7 +1056,8 @@ const CheckoutScreen = ({ navigation }) => {
         onClose={() => { }} // Prevent closing on outside click
         title="Order Confirmed!"
         message={successMessage}
-        buttonText="Continue"
+        buttonText="Continue shopping"
+        buttonStyle={{ flex: 1.4 }}
         onButtonPress={handleSuccessModalClose}
         showSecondaryButton={true}
         secondaryButtonText="View Orders"

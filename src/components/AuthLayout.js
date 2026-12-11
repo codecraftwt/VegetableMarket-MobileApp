@@ -20,7 +20,7 @@ import { COLORS } from '../utils/theme';
  */
 const AuthLayout = ({ onBack, children }) => (
   <>
-    <StatusBarColor color={COLORS.yellow} barStyle="dark-content" />
+    <StatusBarColor color={COLORS.customerHeader} barStyle="dark-content" />
     <View style={authStyles.container}>
       <KeyboardAvoidingView style={authStyles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -32,15 +32,20 @@ const AuthLayout = ({ onBack, children }) => (
           <View style={authStyles.hero}>
             <View style={[authStyles.blob, authStyles.blobTop]} />
             <View style={[authStyles.blob, authStyles.blobLeft]} />
-            {onBack ? (
-              <TouchableOpacity style={authStyles.backButton} onPress={onBack} activeOpacity={0.7}>
-                <Ionicons name="chevron-back" size={p(20)} color={COLORS.text} />
-              </TouchableOpacity>
-            ) : null}
-            <View style={authStyles.logoCard}>
-              <Image source={require('../assets/logo_color.png')} style={authStyles.logoImage} resizeMode="contain" />
+
+            <View style={authStyles.topBar}>
+              <View style={authStyles.brandRow}>
+                {onBack ? (
+                  <TouchableOpacity style={authStyles.backButton} onPress={onBack} activeOpacity={0.7}>
+                    <Ionicons name="chevron-back" size={p(20)} color={COLORS.text} />
+                  </TouchableOpacity>
+                ) : null}
+                <View style={authStyles.topBadge}>
+                  <Text style={authStyles.topBadgeText}>K</Text>
+                </View>
+                <Text style={authStyles.brandName}>Kisan Cart</Text>
+              </View>
             </View>
-            <Image source={require('../assets/name_logo.png')} style={authStyles.wordmark} resizeMode="contain" />
           </View>
 
           <View style={authStyles.sheet}>{children}</View>
@@ -52,41 +57,64 @@ const AuthLayout = ({ onBack, children }) => (
 
 // Shared styles for auth forms (fields, buttons, links)
 export const authStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.yellow },
+  container: { flex: 1, backgroundColor: COLORS.customerHeader },
   flex1: { flex: 1 },
   scrollContent: { flexGrow: 1 },
 
-  hero: { alignItems: 'center', paddingTop: p(24), paddingBottom: p(30), overflow: 'hidden' },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.25)' },
+  hero: {
+    paddingHorizontal: p(20),
+    paddingTop: p(14),
+    paddingBottom: p(18),
+    overflow: 'hidden',
+  },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.35)' },
   blobTop: { width: p(220), height: p(220), top: -p(80), right: -p(70) },
   blobLeft: { width: p(160), height: p(160), bottom: -p(40), left: -p(60) },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center' },
   backButton: {
-    position: 'absolute',
-    top: p(14),
-    left: p(14),
-    width: p(38),
-    height: p(38),
-    borderRadius: p(19),
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    width: p(36),
+    height: p(36),
+    borderRadius: p(18),
+    backgroundColor: 'rgba(255,255,255,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 2,
+    marginRight: p(10),
   },
+  topBadge: {
+    width: p(26),
+    height: p(26),
+    borderRadius: p(7),
+    backgroundColor: COLORS.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(8),
+  },
+  topBadgeText: { color: COLORS.white, fontSize: p(14), lineHeight: p(18), fontFamily: 'Poppins-Bold' },
+  brandName: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  heroBannerRow: { flexDirection: 'row', alignItems: 'center' },
   logoCard: {
-    width: p(84),
-    height: p(84),
-    borderRadius: p(24),
+    width: p(64),
+    height: p(64),
+    borderRadius: p(18),
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: p(14),
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  logoImage: { width: p(62), height: p(62) },
-  wordmark: { width: p(170), height: p(42), marginTop: p(10) },
+  logoImage: { width: p(46), height: p(46) },
+  heroTextCol: { flex: 1 },
+  heroEyebrow: { fontSize: p(10), letterSpacing: 1, fontFamily: 'Poppins-Bold', color: COLORS.green },
+  heroHeadline: { fontSize: p(19), lineHeight: p(25), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
 
   sheet: {
     flex: 1,
@@ -95,7 +123,7 @@ export const authStyles = StyleSheet.create({
     borderTopRightRadius: p(28),
     paddingHorizontal: p(22),
     paddingTop: p(26),
-    paddingBottom: p(28),
+    paddingBottom: p(36),
   },
   iconBadge: {
     width: p(52),

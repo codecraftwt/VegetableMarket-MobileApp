@@ -14,7 +14,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
-import { setStatusBarSpacerColor, DEFAULT_STATUS_BAR_COLOR } from '../../../components/StatusBarSpacer';
+import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from '../../../components/StatusBarSpacer';
 import { fontSizes } from '../../../utils/fonts';
 import { SkeletonLoader } from '../../../components';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -22,6 +22,10 @@ import LinearGradient from 'react-native-linear-gradient';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchFarmerDashboard } from '../../../redux/slices/salesReportSlice';
 import { fetchProfile } from '../../../redux/slices/profileSlice';
+import { fetchFarmerOrders } from '../../../redux/slices/farmerOrdersSlice';
+
+const HEADER_TOP_COLOR = '#D7F3E0';
+const HEADER_BOTTOM_COLOR = '#EAF8EE';
 
 
 const FarmerDashboardScreen = ({ navigation }) => {
@@ -29,6 +33,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
   const { dashboardData, dashboardLoading } = useSelector(state => state.salesReport);
   const { user } = useSelector(state => state.auth);
   const { profile } = useSelector(state => state.profile);
+  const { orders } = useSelector(state => state.farmerOrders);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -44,26 +49,22 @@ const FarmerDashboardScreen = ({ navigation }) => {
 
   useFocusEffect(
     useCallback(() => {
-      const applyYellow = () => {
-        setStatusBarSpacerColor(COLORS.yellow);
+      const applyHeader = () => {
+        setStatusBarSpacerColor(HEADER_TOP_COLOR);
         StatusBar.setBarStyle('dark-content');
         if (Platform.OS === 'android') {
-          StatusBar.setBackgroundColor(COLORS.yellow);
+          StatusBar.setBackgroundColor(HEADER_TOP_COLOR);
         }
       };
 
-      applyYellow();
-      const rafId = requestAnimationFrame(applyYellow);
-      const timerId = setTimeout(applyYellow, 50);
+      applyHeader();
+      const rafId = requestAnimationFrame(applyHeader);
+      const timerId = setTimeout(applyHeader, 50);
 
       return () => {
         cancelAnimationFrame(rafId);
         clearTimeout(timerId);
-        setStatusBarSpacerColor(null);
-        StatusBar.setBarStyle('dark-content');
-        if (Platform.OS === 'android') {
-          StatusBar.setBackgroundColor(DEFAULT_STATUS_BAR_COLOR);
-        }
+        clearStatusBarSpacerColor(HEADER_TOP_COLOR);
       };
     }, []),
   );
@@ -72,7 +73,8 @@ const FarmerDashboardScreen = ({ navigation }) => {
     try {
       await Promise.all([
         dispatch(fetchFarmerDashboard()),
-        dispatch(fetchProfile())
+        dispatch(fetchProfile()),
+        dispatch(fetchFarmerOrders()),
       ]);
     } catch (error) {
       console.log('Error loading dashboard data:', error);
@@ -131,75 +133,77 @@ const FarmerDashboardScreen = ({ navigation }) => {
   };
 
   const renderGreetingHeader = () => (
-    <View style={styles.greetingHeader}>
-      <View style={styles.greetingLeft}>
+    <LinearGradient
+      colors={[HEADER_TOP_COLOR, HEADER_BOTTOM_COLOR]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.greetingHeader}
+    >
+      <View style={styles.headerTopRow}>
         <View style={styles.brandRow}>
           <View style={styles.brandBadge}>
             <Text style={styles.brandBadgeText}>K</Text>
           </View>
-          <Text style={styles.greetingSmall}>{getGreeting()}</Text>
+          <Text style={styles.brandName}>Kisan Grower</Text>
         </View>
+
+        <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.bellButton} onPress={handleNotificationPress} activeOpacity={0.75}>
+            <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.headerAvatar} onPress={() => navigation.navigate('Profile')} activeOpacity={0.75}>
+            {profile?.profile_picture ? (
+              <Image
+                source={{ uri: `https://kisancart.in/storage/${profile.profile_picture}` }}
+                style={styles.headerAvatarImage}
+              />
+            ) : (
+              <Ionicons name="person-outline" size={p(19)} color={COLORS.text} />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={styles.greetingTextBlock}>
+        <Text style={styles.greetingSmall}>{getGreeting()},</Text>
         <Text style={styles.greetingTitle} numberOfLines={1}>
           {user?.name || 'Farmer'}
         </Text>
       </View>
-
-      <View style={styles.headerActions}>
-        <TouchableOpacity style={styles.bellButton} onPress={handleNotificationPress} activeOpacity={0.75}>
-          <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.headerAvatar} onPress={() => navigation.navigate('Profile')} activeOpacity={0.75}>
-          {profile?.profile_picture ? (
-            <Image
-              source={{ uri: `https://kisancart.in/storage/${profile.profile_picture}` }}
-              style={styles.headerAvatarImage}
-            />
-          ) : (
-            <Ionicons name="person-outline" size={p(20)} color={COLORS.white} />
-          )}
-        </TouchableOpacity>
-      </View>
-    </View>
+    </LinearGradient>
   );
 
   const renderEarningsCard = () => {
     const data = dashboardData?.data || {};
     return (
       <View style={styles.earningsCard}>
+        <Image
+          source={require('../../../assets/vegebg.png')}
+          style={styles.earningsBgImage}
+          resizeMode="cover"
+        />
         <LinearGradient
-          colors={['#10A32D', COLORS.greenDark]}
+          colors={['#084212', '#084212', 'rgba(8, 66, 18, 0.78)', 'rgba(8, 66, 18, 0.08)']}
+          locations={[0, 0.34, 0.54, 0.85]}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          end={{ x: 1, y: 0 }}
           style={StyleSheet.absoluteFill}
         />
-        <View style={styles.earningsTop}>
-          <View style={styles.flex1}>
-            <Text style={styles.earningsLabel}>Total earnings</Text>
-            <Text style={styles.earningsValue} numberOfLines={1} adjustsFontSizeToFit>
-              ₹{formatAmount(data.total_earnings)}
-            </Text>
+        <View style={styles.earningsContent}>
+          <Text style={styles.earningsLabel}>Total earnings</Text>
+          <Text style={styles.earningsValue} numberOfLines={1} adjustsFontSizeToFit>
+            ₹{formatAmount(data.total_earnings)}
+          </Text>
+          <View style={styles.earningsActions}>
+            <TouchableOpacity
+              style={styles.earningsButtonLight}
+              onPress={() => handleQuickAction('withdrawalRequest')}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="wallet-outline" size={p(15)} color={COLORS.green} />
+              <Text style={styles.earningsButtonLightText}>Withdraw</Text>
+            </TouchableOpacity>
           </View>
-          <View style={styles.earningsIcon}>
-            <Ionicons name="wallet-outline" size={p(22)} color={COLORS.white} />
-          </View>
-        </View>
-        <View style={styles.earningsActions}>
-          <TouchableOpacity
-            style={styles.earningsButtonLight}
-            onPress={() => handleQuickAction('withdrawalRequest')}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="arrow-down-circle-outline" size={p(16)} color={COLORS.green} />
-            <Text style={styles.earningsButtonLightText}>Withdraw</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.earningsButtonGhost}
-            onPress={() => handleQuickAction('salesReport')}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="bar-chart-outline" size={p(16)} color={COLORS.white} />
-            <Text style={styles.earningsButtonGhostText}>Sales report</Text>
-          </TouchableOpacity>
         </View>
       </View>
     );
@@ -208,9 +212,9 @@ const FarmerDashboardScreen = ({ navigation }) => {
   const renderStatsCards = () => {
     const data = dashboardData?.data || {};
     const stats = [
-      { label: 'Vegetables', value: data.total_vegetables || 0, icon: 'leaf-outline', color: COLORS.green, bg: COLORS.greenLight, action: 'myVegetables' },
-      { label: 'Active', value: data.active_vegetables || 0, icon: 'flash-outline', color: '#1565C0', bg: '#E3F2FD', action: 'myVegetables' },
-      { label: 'Orders', value: data.orders_received || 0, icon: 'receipt-outline', color: '#B7791F', bg: '#FFF6E5', action: 'viewOrders' },
+      { label: 'Produce', value: data.total_vegetables || 0, icon: 'leaf-outline', color: COLORS.green, bg: COLORS.greenLight, action: 'myVegetables' },
+      { label: 'Active', value: data.active_vegetables || 0, icon: 'checkmark', color: '#1565C0', bg: '#E3F2FD', action: 'myVegetables' },
+      { label: 'Orders', value: data.orders_received || 0, icon: 'bag-outline', color: '#D97706', bg: '#FEF3C7', action: 'viewOrders' },
     ];
     return (
       <View style={styles.statsRow}>
@@ -234,33 +238,88 @@ const FarmerDashboardScreen = ({ navigation }) => {
 
   // Same actions as the previous dashboard
   const QUICK_ACTIONS = [
-    { key: 'addFarm', label: 'Add farm', icon: 'location-outline', color: '#BF360C', bg: '#FBE9E7' },
-    { key: 'addVegetable', label: 'Add vegetable', icon: 'leaf-outline', color: COLORS.green, bg: COLORS.greenLight },
-    { key: 'salesReport', label: 'Sales report', icon: 'bar-chart-outline', color: '#1565C0', bg: '#E3F2FD' },
-    { key: 'withdrawalRequest', label: 'Request withdrawal', icon: 'cash-outline', color: '#00838F', bg: '#E0F7FA' },
-    { key: 'advertisementManagement', label: 'Advertisement', icon: 'megaphone-outline', color: '#6A1B9A', bg: '#F3E5F5' },
+    { key: 'addFarm', label: 'Add farm', icon: 'location-outline', color: COLORS.green, bg: COLORS.greenLight },
+    { key: 'addVegetable', label: 'Add Produce', icon: 'leaf-outline', color: COLORS.green, bg: COLORS.greenLight },
+    { key: 'salesReport', label: 'Sales report', icon: 'bar-chart-outline', color: '#256FEF', bg: '#E8F0FE' },
+    { key: 'withdrawalRequest', label: 'Withdraw', icon: 'wallet-outline', color: '#7C3AED', bg: '#F3E8FF' },
+    { key: 'advertisementManagement', label: 'Advertisement', icon: 'megaphone-outline', color: '#D97706', bg: '#FEF3C7' },
   ];
 
   const renderQuickActions = () => (
-    <View style={styles.section}>
+    <View style={styles.sectionWrap}>
       <Text style={styles.sectionTitle}>Quick actions</Text>
-      <View style={styles.actionsGrid}>
-        {QUICK_ACTIONS.map(action => (
-          <TouchableOpacity
-            key={action.key}
-            style={styles.actionTile}
-            onPress={() => handleQuickAction(action.key)}
-            activeOpacity={0.75}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: action.bg }]}>
-              <Ionicons name={action.icon} size={p(22)} color={action.color} />
-            </View>
-            <Text style={styles.actionText} numberOfLines={2}>{action.label}</Text>
-          </TouchableOpacity>
-        ))}
+      <View style={styles.sectionCard}>
+        <View style={styles.actionsGrid}>
+          {QUICK_ACTIONS.map(action => (
+            <TouchableOpacity
+              key={action.key}
+              style={styles.actionTile}
+              onPress={() => handleQuickAction(action.key)}
+              activeOpacity={0.75}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: action.bg }]}>
+                <Ionicons name={action.icon} size={p(20)} color={action.color} />
+              </View>
+              <Text style={styles.actionText} numberOfLines={2}>{action.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
     </View>
   );
+
+  const renderRecentOrders = () => {
+    const recentOrder = orders?.[0];
+    if (!recentOrder) return null;
+    const orderDate = recentOrder.created_at
+      ? new Date(recentOrder.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+      : '';
+    const prettyStatus = (s = '') => s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+    return (
+      <View style={styles.sectionWrap}>
+        <View style={styles.recentHeader}>
+          <Text style={styles.sectionTitleNoMargin}>Recent orders</Text>
+          <TouchableOpacity onPress={() => handleQuickAction('viewOrders')} activeOpacity={0.7}>
+            <Text style={styles.viewAllText}>View all</Text>
+          </TouchableOpacity>
+        </View>
+        <TouchableOpacity
+          style={styles.recentOrderCard}
+          onPress={() => navigation.navigate('FarmerOrderDetails', { orderId: recentOrder.id })}
+          activeOpacity={0.85}
+        >
+          <View style={styles.recentOrderTop}>
+            <View style={styles.recentOrderIcon}>
+              <Ionicons name="bag-outline" size={p(18)} color={COLORS.green} />
+            </View>
+            <View style={styles.flex1}>
+              <Text style={styles.recentOrderId}>Order #{recentOrder.id}</Text>
+              <Text style={styles.recentOrderDate}>{orderDate}</Text>
+            </View>
+            <Text style={styles.recentOrderAmount}>₹{parseFloat(recentOrder.total_amount) || 0}</Text>
+          </View>
+          <View style={styles.recentOrderFooter}>
+            <View style={styles.recentPills}>
+              {recentOrder.delivery_status ? (
+                <View style={styles.recentPill}>
+                  <Text style={styles.recentPillText}>{prettyStatus(recentOrder.delivery_status)}</Text>
+                </View>
+              ) : null}
+              {recentOrder.payment_status ? (
+                <View style={[styles.recentPill, styles.recentPillAmber]}>
+                  <Text style={[styles.recentPillText, styles.recentPillAmberText]}>
+                    {prettyStatus(recentOrder.payment_status)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Ionicons name="chevron-forward" size={p(16)} color={COLORS.textLight} />
+          </View>
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   const renderTipCard = () => (
     <TouchableOpacity style={styles.tipCard} onPress={() => handleQuickAction('addVegetable')} activeOpacity={0.85}>
@@ -313,6 +372,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
           {renderStatsCards()}
           {renderQuickActions()}
           {renderTipCard()}
+          {renderRecentOrders()}
         </ScrollView>
       )}
     </View>
@@ -326,34 +386,40 @@ const styles = StyleSheet.create({
 
   // Header
   greetingHeader: {
+    paddingHorizontal: p(16),
+    paddingTop: p(10),
+    paddingBottom: p(16),
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(12, 131, 31, 0.08)',
+  },
+  headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.yellow,
-    paddingHorizontal: p(14),
-    paddingTop: p(8),
-    paddingBottom: p(14),
   },
-  greetingLeft: { flex: 1, marginRight: p(12) },
   brandRow: { flexDirection: 'row', alignItems: 'center' },
   brandBadge: {
-    width: p(20),
-    height: p(20),
-    borderRadius: p(5),
+    width: p(24),
+    height: p(24),
+    borderRadius: p(6),
     backgroundColor: COLORS.green,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: p(6),
+    marginRight: p(8),
   },
-  brandBadgeText: { color: COLORS.white, fontSize: p(12), lineHeight: p(16), fontFamily: 'Poppins-Bold' },
-  greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#5A4A10' },
-  greetingTitle: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
+  brandBadgeText: { color: COLORS.white, fontSize: p(13), lineHeight: p(17), fontFamily: 'Poppins-Bold' },
+  brandName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  greetingTextBlock: { marginTop: p(12) },
+  greetingSmall: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  greetingTitle: { fontSize: p(22), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(1) },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
   bellButton: {
     width: p(38),
     height: p(38),
     borderRadius: p(19),
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -361,7 +427,9 @@ const styles = StyleSheet.create({
     width: p(38),
     height: p(38),
     borderRadius: p(19),
-    backgroundColor: COLORS.text,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -369,42 +437,35 @@ const styles = StyleSheet.create({
   headerAvatarImage: { width: '100%', height: '100%' },
 
   // Earnings
-  earningsCard: { borderRadius: p(18), padding: p(18), overflow: 'hidden' },
-  earningsTop: { flexDirection: 'row', alignItems: 'center' },
-  earningsLabel: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#CFF5D6' },
-  earningsValue: { fontSize: p(30), fontFamily: 'Poppins-Bold', color: COLORS.white, lineHeight: p(38) },
-  earningsIcon: {
-    width: p(46),
-    height: p(46),
-    borderRadius: p(23),
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  earningsCard: {
+    borderRadius: p(16),
+    overflow: 'hidden',
+    minHeight: p(150),
+    backgroundColor: '#084212',
   },
-  earningsActions: { flexDirection: 'row', gap: p(10), marginTop: p(16) },
+  earningsBgImage: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: '72%',
+    height: '100%',
+  },
+  earningsContent: { padding: p(18), justifyContent: 'space-between' },
+  earningsLabel: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: '#D4F5DA' },
+  earningsValue: { fontSize: p(28), fontFamily: 'Poppins-Bold', color: COLORS.white, lineHeight: p(36), marginTop: p(2) },
+  earningsActions: { flexDirection: 'row', marginTop: p(16) },
   earningsButtonLight: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: p(6),
-    height: p(42),
-    borderRadius: p(10),
+    height: p(34),
+    paddingHorizontal: p(14),
+    borderRadius: p(8),
     backgroundColor: COLORS.white,
   },
-  earningsButtonLightText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.green },
-  earningsButtonGhost: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: p(6),
-    height: p(42),
-    borderRadius: p(10),
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.5)',
-  },
-  earningsButtonGhostText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  earningsButtonLightText: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.green },
 
   // Stats
   statsRow: { flexDirection: 'row', gap: p(10) },
@@ -417,32 +478,35 @@ const styles = StyleSheet.create({
     padding: p(12),
   },
   statIcon: {
-    width: p(30),
-    height: p(30),
-    borderRadius: p(15),
+    width: p(32),
+    height: p(32),
+    borderRadius: p(10),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: p(8),
+    marginBottom: p(10),
   },
   statValue: { fontSize: p(20), fontFamily: 'Poppins-Bold', color: COLORS.text, lineHeight: p(26) },
   statLabel: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
 
   // Quick actions
-  section: {
+  sectionWrap: { gap: p(10) },
+  sectionCard: {
     backgroundColor: COLORS.white,
     borderRadius: p(16),
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: p(14),
+    paddingVertical: p(14),
+    paddingHorizontal: p(8),
   },
-  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text, marginBottom: p(12) },
+  sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  sectionTitleNoMargin: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
   // 3 per row; the last row (2 tiles) is centered
-  actionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: p(16) },
+  actionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: p(14) },
   actionTile: { width: '33.333%', alignItems: 'center', paddingHorizontal: p(4) },
   actionIcon: {
-    width: p(50),
-    height: p(50),
-    borderRadius: p(14),
+    width: p(46),
+    height: p(46),
+    borderRadius: p(13),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -460,22 +524,65 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(12),
-    backgroundColor: '#FFF6E5',
+    backgroundColor: '#FFF9EE',
     borderRadius: p(16),
     borderWidth: 1,
-    borderColor: '#F7DFAE',
+    borderColor: '#F3E3C3',
     padding: p(14),
   },
   tipIcon: {
-    width: p(44),
-    height: p(44),
-    borderRadius: p(22),
+    width: p(42),
+    height: p(42),
+    borderRadius: p(12),
     backgroundColor: '#FCE9C2',
     alignItems: 'center',
     justifyContent: 'center',
   },
   tipTitle: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: '#5A3A00' },
   tipText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: '#8A5A00' },
+
+  // Recent orders
+  recentHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  viewAllText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  recentOrderCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(16),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(14),
+  },
+  recentOrderTop: { flexDirection: 'row', alignItems: 'center' },
+  recentOrderIcon: {
+    width: p(40),
+    height: p(40),
+    borderRadius: p(12),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: p(12),
+  },
+  recentOrderId: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  recentOrderDate: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  recentOrderAmount: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  recentOrderFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: p(12),
+    paddingTop: p(10),
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
+  },
+  recentPills: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6) },
+  recentPill: {
+    backgroundColor: COLORS.bg,
+    borderRadius: p(20),
+    paddingHorizontal: p(10),
+    paddingVertical: p(4),
+  },
+  recentPillText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  recentPillAmber: { backgroundColor: '#FFF6E5' },
+  recentPillAmberText: { color: '#B7791F' },
 
   // Skeleton
   skeletonStats: { flexDirection: 'row', gap: p(10) },
