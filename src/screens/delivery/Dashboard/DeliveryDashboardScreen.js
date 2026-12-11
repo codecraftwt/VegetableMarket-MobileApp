@@ -11,7 +11,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import LinearGradient from 'react-native-linear-gradient';
+import GradientBox from '../../../components/GradientBox';
 import Svg, { Circle } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -153,7 +153,7 @@ const DeliveryDashboardScreen = ({ navigation }) => {
   };
 
   const renderHeader = () => (
-    <LinearGradient
+    <GradientBox
       colors={[HEADER_TOP_COLOR, HEADER_BOTTOM_COLOR]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
@@ -192,7 +192,7 @@ const DeliveryDashboardScreen = ({ navigation }) => {
           <Text style={styles.onlineText}>You're online</Text>
         </View>
       </View>
-    </LinearGradient>
+    </GradientBox>
   );
 
   const renderProgressHero = () => {
@@ -206,7 +206,7 @@ const DeliveryDashboardScreen = ({ navigation }) => {
     const strokeDashoffset = circumference - (pct / 100) * circumference;
 
     return (
-      <LinearGradient
+      <GradientBox
         colors={['#0A6B1B', COLORS.green]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -251,7 +251,7 @@ const DeliveryDashboardScreen = ({ navigation }) => {
             <Text style={styles.progressRingText}>{pct}%</Text>
           </View>
         </View>
-      </LinearGradient>
+      </GradientBox>
     );
   };
 

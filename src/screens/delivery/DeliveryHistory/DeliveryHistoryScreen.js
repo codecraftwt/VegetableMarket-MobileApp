@@ -194,12 +194,12 @@ const DeliveryHistoryScreen = ({ navigation }) => {
       >
         <View style={styles.cardTop}>
           <View style={styles.orderIcon}>
-            <Icon name="receipt-outline" size={p(18)} color={COLORS.green} />
+            <Icon name="receipt-outline" size={p(16)} color={COLORS.green} />
           </View>
           <View style={styles.flex1}>
             <Text style={styles.orderId}>Order #{delivery.id}</Text>
             <View style={styles.metaRow}>
-              <Icon name="calendar-outline" size={p(12)} color={COLORS.textMuted} />
+              <Icon name="calendar-outline" size={p(11)} color={COLORS.textMuted} />
               <Text style={styles.metaText}>{deliveryDate}{deliveryTime ? ` • ${deliveryTime}` : ''}</Text>
             </View>
           </View>
@@ -214,40 +214,35 @@ const DeliveryHistoryScreen = ({ navigation }) => {
             <View style={styles.flex1}>
               <Text style={styles.customerName} numberOfLines={1}>{customerName}</Text>
               <View style={styles.metaRow}>
-                <Icon name="call-outline" size={p(12)} color={COLORS.textMuted} />
+                <Icon name="call-outline" size={p(11)} color={COLORS.textMuted} />
                 <Text style={styles.metaText}>{customerPhone}</Text>
               </View>
             </View>
-          </View>
-          <View style={styles.metaRow}>
-            <Icon name="card-outline" size={p(13)} color={COLORS.textMuted} />
-            <Text style={styles.metaText}>
-              {prettyText(delivery.payment_method)} • {prettyText(delivery.payment_status)}
-            </Text>
+            <View style={styles.paymentRow}>
+              <Icon name="card-outline" size={p(12)} color={COLORS.textMuted} />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {prettyText(delivery.payment_method)} • {prettyText(delivery.payment_status)}
+              </Text>
+            </View>
           </View>
         </View>
-
-        {quantities.length > 0 && (
-          <View style={styles.itemsWrap}>
-            {quantities.map((q, i) => (
-              <View key={i} style={styles.itemChip}>
-                <Icon name="cube-outline" size={p(11)} color={COLORS.textMuted} />
-                <Text style={styles.itemChipText}>{q}</Text>
-              </View>
-            ))}
-          </View>
-        )}
 
         <View style={styles.pillsRow}>
           <View style={[styles.statusPill, { backgroundColor: softBg(color) }]}>
             <View style={[styles.statusDot, { backgroundColor: color }]} />
             <Text style={[styles.statusText, { color }]}>{getStatusText(delivery.delivery_status)}</Text>
           </View>
+          {quantities.map((q, i) => (
+            <View key={i} style={styles.itemChip}>
+              <Icon name="cube-outline" size={p(11)} color={COLORS.textMuted} />
+              <Text style={styles.itemChipText}>{q}</Text>
+            </View>
+          ))}
         </View>
 
         {delivery.delivery_status === 'delivered' && (
           <View style={styles.deliveredBar}>
-            <Icon name="checkmark-circle" size={p(16)} color={COLORS.green} />
+            <Icon name="checkmark-circle" size={p(14)} color={COLORS.green} />
             <Text style={styles.deliveredText} numberOfLines={1}>
               Successfully delivered
               {deliveryAssignment && deliveryAssignment.delivered_time
@@ -384,40 +379,39 @@ const styles = StyleSheet.create({
   // Card
   deliveryCard: {
     backgroundColor: COLORS.white,
-    borderRadius: p(16),
+    borderRadius: p(14),
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: p(14),
-    gap: p(12),
+    padding: p(11),
+    gap: p(8),
   },
   cardTop: { flexDirection: 'row', alignItems: 'center' },
   orderIcon: {
-    width: p(40),
-    height: p(40),
-    borderRadius: p(12),
-    backgroundColor: COLORS.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: p(12),
-  },
-  orderId: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(5) },
-  metaText: { flexShrink: 1, fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
-  totalAmount: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green, marginLeft: p(8) },
-  infoBox: { backgroundColor: COLORS.bg, borderRadius: p(12), padding: p(10), gap: p(8) },
-  customerRow: { flexDirection: 'row', alignItems: 'center' },
-  avatar: {
     width: p(34),
     height: p(34),
-    borderRadius: p(17),
+    borderRadius: p(10),
     backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: p(10),
   },
-  avatarText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  orderId: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: p(4) },
+  metaText: { flexShrink: 1, fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  totalAmount: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.green, marginLeft: p(8) },
+  infoBox: { backgroundColor: COLORS.bg, borderRadius: p(10), padding: p(8) },
+  customerRow: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  avatar: {
+    width: p(28),
+    height: p(28),
+    borderRadius: p(14),
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.green },
   customerName: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  itemsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: p(6) },
+  paymentRow: { flexDirection: 'row', alignItems: 'center', gap: p(4), flexShrink: 1 },
   itemChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -425,18 +419,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: p(20),
-    paddingHorizontal: p(9),
-    paddingVertical: p(3),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
   },
   itemChipText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  pillsRow: { flexDirection: 'row', alignItems: 'center' },
+  pillsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: p(6) },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(5),
     borderRadius: p(20),
-    paddingHorizontal: p(9),
-    paddingVertical: p(3),
+    paddingHorizontal: p(8),
+    paddingVertical: p(2),
   },
   statusDot: { width: p(6), height: p(6), borderRadius: p(3) },
   statusText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold' },
@@ -445,11 +439,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: p(6),
     backgroundColor: COLORS.greenLight,
-    borderRadius: p(10),
-    paddingHorizontal: p(10),
-    paddingVertical: p(8),
+    borderRadius: p(8),
+    paddingHorizontal: p(8),
+    paddingVertical: p(5),
   },
-  deliveredText: { flex: 1, fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  deliveredText: { flex: 1, fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
 
   // Empty
   emptyContainer: { alignItems: 'center', paddingVertical: p(40) },

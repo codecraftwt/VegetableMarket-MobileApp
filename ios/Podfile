@@ -39,23 +39,27 @@ target 'VegetableMarket' do
       # :ccache_enabled => true
     )
     
-    # Set minimum deployment target for all pods
+    # Set minimum deployment target and allow arm64 simulator builds for all pods
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |config|
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
-        
-        # Fix architecture issues for simulator builds
-        # Exclude arm64 for simulator to avoid architecture conflicts
-        # This is needed when building for x86_64 simulator on Intel Macs
-        config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'arm64'
-        config.build_settings['ONLY_ACTIVE_ARCH'] = 'NO'
+        config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = ''
       end
     end
     
-    # Also update the main project's build settings
+    # Also update the main project's build settings and aggregate xcconfigs
+    # (overrides legacy EXCLUDED_ARCHS from pods like razorpay-core-pod)
     installer.pods_project.build_configurations.each do |config|
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
-      config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'arm64'
+      config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = ''
+    end
+
+    installer.aggregate_targets.each do |aggregate_target|
+      aggregate_target.xcconfigs.each do |config_name, config_file|
+        config_file.attributes['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = ''
+        xcconfig_path = aggregate_target.xcconfig_path(config_name)
+        config_file.save_as(xcconfig_path)
+      end
     end
   end
 end

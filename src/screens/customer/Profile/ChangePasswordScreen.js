@@ -142,8 +142,6 @@ const ChangePasswordScreen = ({ navigation }) => {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.formContainer}>
-            <Text style={styles.title}>Change Password</Text>
-            
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Current Password *</Text>
               <View style={styles.passwordInputWrapper}>
@@ -278,14 +276,6 @@ const styles = StyleSheet.create({
     marginTop: p(16),
     borderWidth: 1,
     borderColor: COLORS.border,
-  },
-  
-  title: {
-    fontSize: p(18),
-    color: COLORS.text,
-    marginBottom: p(20),
-    textAlign: 'center',
-    fontFamily: 'Poppins-Bold',
   },
   
   inputGroup: {

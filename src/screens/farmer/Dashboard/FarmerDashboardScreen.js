@@ -19,6 +19,7 @@ import { fontSizes } from '../../../utils/fonts';
 import { SkeletonLoader } from '../../../components';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import LinearGradient from 'react-native-linear-gradient';
+import GradientBox from '../../../components/GradientBox';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchFarmerDashboard } from '../../../redux/slices/salesReportSlice';
 import { fetchProfile } from '../../../redux/slices/profileSlice';
@@ -135,7 +136,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
   };
 
   const renderGreetingHeader = () => (
-    <LinearGradient
+    <GradientBox
       colors={[HEADER_TOP_COLOR, HEADER_BOTTOM_COLOR]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
@@ -172,7 +173,7 @@ const FarmerDashboardScreen = ({ navigation }) => {
           {user?.name || 'Farmer'}
         </Text>
       </View>
-    </LinearGradient>
+    </GradientBox>
   );
 
   const renderEarningsCard = () => {

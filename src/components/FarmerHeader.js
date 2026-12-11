@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import LinearGradient from 'react-native-linear-gradient';
+import GradientBox from './GradientBox';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../utils/Responsive';
 import { COLORS } from '../utils/theme';
@@ -48,7 +48,7 @@ const FarmerHeader = ({
   };
 
   return (
-    <LinearGradient
+    <GradientBox
       colors={[HEADER_TOP_COLOR, HEADER_BOTTOM_COLOR]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
@@ -68,7 +68,7 @@ const FarmerHeader = ({
           <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
         </TouchableOpacity>
       ) : null}
-    </LinearGradient>
+    </GradientBox>
   );
 };
 
