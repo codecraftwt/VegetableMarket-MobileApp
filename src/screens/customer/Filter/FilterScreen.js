@@ -23,6 +23,7 @@ import { addToCart, addItemToCart, clearCartErrors } from '../../../redux/slices
 import SkeletonLoader from '../../../components/SkeletonLoader';
 import ProductCard from '../../../components/ProductCard';
 import { SuccessModal, ErrorModal } from '../../../components';
+import { getUnitInfo } from '../../../utils/unitPricing';
 
 const FilterScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -296,14 +297,14 @@ const FilterScreen = ({ navigation }) => {
                       // Update cart state immediately for badge
                       dispatch(addItemToCart({
                         vegetable_id: item.id,
-                        quantity: 1,
+                        quantity: getUnitInfo(item).min,
                         vegetable: item
                       }));
 
                       // Make API call in background
                       dispatch(addToCart({ 
                         vegetable_id: item.id, 
-                        quantity: 1 
+                        quantity: getUnitInfo(item).min 
                       })).unwrap().then(() => {
                         setSuccessMessage(`${item.name} added to cart!`);
                         setShowSuccessModal(true);

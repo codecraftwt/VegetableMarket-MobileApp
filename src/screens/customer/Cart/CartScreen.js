@@ -20,6 +20,15 @@ import { fetchCart, updateCartQuantity, clearCartErrors, removeFromCart, removeI
 import SuccessModal from '../../../components/SuccessModal';
 import ErrorModal from '../../../components/ErrorModal';
 import ConfirmationModal from '../../../components/ConfirmationModal';
+import { IMAGE_BASE_URL } from '../../../utils/theme';
+import { getUnitInfo, formatQuantity, formatMoney, clampQuantity } from '../../../utils/unitPricing';
+
+// Cart items may carry the product fields directly or under `vegetable`
+const productOf = item => ({ ...(item.vegetable || {}), ...item });
+const qtyOf = item => Number(item.quantity_kg ?? item.quantity ?? 0) || 0;
+// Selling price per unit (discount_price when lower than price_per_kg) × quantity
+const lineTotalOf = (item, qty = qtyOf(item)) => getUnitInfo(productOf(item)).price * qty;
+const sumItems = items => items.reduce((sum, item) => sum + lineTotalOf(item), 0);
 
 const CartScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -27,7 +36,16 @@ const CartScreen = ({ navigation }) => {
     cartItems: reduxCartItems,
     totalAmount: reduxTotalAmount,
     loading,
+    bill,
+    savings,
+    freeDelivery,
   } = useSelector(state => state.cart);
+  const isLoggedIn = useSelector(state => state.auth.isLoggedIn);
+  // True after a local (optimistic) change until GET /cart returns a fresh bill
+  const [billStale, setBillStale] = useState(false);
+  useEffect(() => { setBillStale(false); }, [bill]);
+  // Re-read the cart (bill, savings, fees) from the server without the loading skeleton
+  const refreshBill = () => { if (isLoggedIn) dispatch(fetchCart({ silent: true })); };
 
   // Local state for immediate updates
   const [localCartItems, setLocalCartItems] = useState([]);
@@ -109,26 +127,16 @@ const CartScreen = ({ navigation }) => {
     navigation.goBack();
   };
 
-  const handleQuantityChange = async (itemId, change) => {
+  // direction: +1 / -1 → one sell step (e.g. ½ dozen), within [unit.min, quantity_available]
+  const handleQuantityChange = async (itemId, direction) => {
     const currentItem = localCartItems.find(item => item.id === itemId);
     if (!currentItem) return;
 
-    const currentQuantity = currentItem.quantity_kg || currentItem.quantity || 0;
-    const newQuantity = Math.max(1, currentQuantity + change);
-
-    // Don't allow quantity less than 1
-    if (newQuantity < 1) {
-      setErrorMessage('Quantity cannot be less than 1');
-      setShowErrorModal(true);
-      return;
-    }
-
-    // Don't allow quantity more than 99 (reasonable limit)
-    if (newQuantity > 99) {
-      setErrorMessage('Quantity cannot be more than 99');
-      setShowErrorModal(true);
-      return;
-    }
+    const info = getUnitInfo(productOf(currentItem));
+    const currentQuantity = qtyOf(currentItem);
+    const newQuantity = clampQuantity(currentQuantity + direction * info.step, info);
+    if (newQuantity === currentQuantity) return;
+    setBillStale(true);
 
     // Store previous quantity and state for rollback in case of error
     const previousQuantity = currentQuantity;
@@ -146,9 +154,7 @@ const CartScreen = ({ navigation }) => {
     );
 
     // Calculate new total amount
-    const newLocalTotalAmount = updatedLocalCartItems.reduce((sum, item) =>
-      sum + (parseFloat(item.price_per_kg) * (item.quantity_kg || item.quantity || 0)), 0
-    );
+    const newLocalTotalAmount = sumItems(updatedLocalCartItems);
 
     // Update local state immediately - this will trigger re-render
     setLocalCartItems([...updatedLocalCartItems]); // Create new array reference
@@ -160,6 +166,7 @@ const CartScreen = ({ navigation }) => {
 
     try {
       await dispatch(updateCartQuantity({ id: itemId, quantity: newQuantity })).unwrap();
+      refreshBill();
     } catch (error) {
       console.error('CartScreen: Quantity update error:', error);
 
@@ -171,8 +178,8 @@ const CartScreen = ({ navigation }) => {
       setLocalTotalAmount(previousLocalTotalAmount);
       setForceUpdate(prev => prev + 1);
       // Show specific error message from API
-      // const errorMsg = error.message || error.error || 'Failed to update quantity. Please try again.';
-      const errorMsg = 'This product is temporarily out of stock. Please check back later..'
+      setBillStale(false);
+      const errorMsg = (typeof error === 'string' ? error : error?.message) || 'Failed to update quantity. Please try again.';
       setErrorMessage(errorMsg);
       setShowErrorModal(true);
     }
@@ -193,9 +200,8 @@ const CartScreen = ({ navigation }) => {
 
     // Update local state immediately for instant feedback (optimistic update)
     const updatedLocalCartItems = localCartItems.filter(item => item.id !== itemToRemove.id);
-    const newLocalTotalAmount = updatedLocalCartItems.reduce((sum, item) =>
-      sum + (parseFloat(item.price_per_kg) * (item.quantity_kg || item.quantity || 0)), 0
-    );
+    const newLocalTotalAmount = sumItems(updatedLocalCartItems);
+    setBillStale(true);
     // Update local state immediately
     setLocalCartItems([...updatedLocalCartItems]);
     setLocalTotalAmount(newLocalTotalAmount);
@@ -212,6 +218,7 @@ const CartScreen = ({ navigation }) => {
     try {
       // Make API call in background
       await dispatch(removeFromCart(itemToRemove.id)).unwrap();
+      refreshBill();
     } catch (error) {
       console.error('CartScreen: Remove from cart API error:', error);
     } finally {
@@ -235,33 +242,20 @@ const CartScreen = ({ navigation }) => {
 
   // Cart Item Component
   const CartItem = ({ item }) => {
+    const product = productOf(item);
+    const info = getUnitInfo(product);
+    const qty = qtyOf(item);
+    const canDecrease = qty > info.min;
+    const canIncrease = !(info.available > 0) || qty + info.step <= info.available + 1e-9;
+
     const getProductImage = () => {
-      // First try images array with image_path structure (API format)
-      if (item.images && Array.isArray(item.images) && item.images.length > 0) {
-        const firstImage = item.images[0];
-        if (firstImage?.image_path) {
-          return { uri: `https://kisancart.in/storage/${firstImage.image_path}` };
-        } else if (typeof firstImage === 'string') {
-          // If it's already a string URL
-          return { uri: firstImage.startsWith('http') ? firstImage : `https://kisancart.in/storage/${firstImage}` };
-        }
-      }
-      
-      // Fallback to veg_images array (legacy format)
-      if (item.veg_images && Array.isArray(item.veg_images) && item.veg_images.length > 0 && item.veg_images[0]) {
-        const firstVegImage = item.veg_images[0];
-        if (typeof firstVegImage === 'string') {
-          if (firstVegImage.startsWith('http')) {
-            return { uri: firstVegImage };
-          } else {
-            // Assume it's a path
-            return { uri: `https://kisancart.in/storage/${firstVegImage}` };
-          }
-        } else if (firstVegImage?.image_path) {
-          return { uri: `https://kisancart.in/storage/${firstVegImage.image_path}` };
-        }
-      }
-      // Fallback to local image if no valid image URL
+      const images = Array.isArray(product.images) ? product.images : [];
+      const main = images.find(img => img?.is_main) || images[0];
+      if (main?.image_path) return { uri: encodeURI(`${IMAGE_BASE_URL}${main.image_path}`) };
+      if (typeof main === 'string') return { uri: main.startsWith('http') ? main : encodeURI(`${IMAGE_BASE_URL}${main}`) };
+      const veg = Array.isArray(product.veg_images) ? product.veg_images[0] : null;
+      if (typeof veg === 'string') return { uri: veg.startsWith('http') ? veg : encodeURI(`${IMAGE_BASE_URL}${veg}`) };
+      if (veg?.image_path) return { uri: encodeURI(`${IMAGE_BASE_URL}${veg.image_path}`) };
       return require('../../../assets/vegebg.png');
     };
 
@@ -269,57 +263,77 @@ const CartScreen = ({ navigation }) => {
 
     return (
       <View style={styles.cartItemCard}>
-        <View style={styles.itemLeft}>
-          <Image
-            source={getProductImage()}
-            style={styles.itemImage}
-          />
-          <View style={styles.itemInfo}>
-            <Text style={styles.itemName}>{item.name}</Text>
-            <Text style={styles.itemCategory}>{item.unit_type}</Text>
-            <Text style={styles.itemPrice}>₹{parseFloat(item.price_per_kg).toFixed(2)}/{item.unit_type}</Text>
-          </View>
+        <Image source={getProductImage()} style={styles.itemImage} />
+
+        {/* Name · price per unit (MRP struck) · Remove */}
+        <View style={styles.itemInfo}>
+          <Text style={styles.itemName} numberOfLines={1}>{product.name}</Text>
+          <Text style={styles.itemPrice}>
+            {formatMoney(info.price)} / {info.label}
+            {info.mrp ? <Text style={styles.itemMrp}> {formatMoney(info.mrp)}</Text> : null}
+          </Text>
+          <TouchableOpacity onPress={() => handleRemoveItem(item)} disabled={isItemRemoving} hitSlop={8} activeOpacity={0.7}>
+            <Text style={[styles.removeText, isItemRemoving && styles.removeTextDisabled]}>
+              {isItemRemoving ? 'Removing…' : 'Remove'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
+        {/* Stepper · line total */}
         <View style={styles.itemRight}>
           <View style={styles.quantitySelector}>
-            <TouchableOpacity
-              style={styles.quantityButton}
-              onPress={() => handleQuantityChange(item.id, -1)}
-              disabled={(item.quantity_kg || item.quantity || 0) <= 1}
-            >
-              <Icon name="minus" size={16} color={(item.quantity_kg || item.quantity || 0) <= 1 ? "#ccc" : "#666"} />
+            <TouchableOpacity style={styles.quantityButton} onPress={() => handleQuantityChange(item.id, -1)} disabled={!canDecrease} hitSlop={6}>
+              <Icon name="minus" size={12} color={canDecrease ? COLORS.greenDark : '#ccc'} />
             </TouchableOpacity>
-            <Text style={[
-              styles.quantityText,
-              ((item.quantity_kg || item.quantity || 0) <= 1 || (item.quantity_kg || item.quantity || 0) >= 99) && styles.quantityTextLimit
-            ]}>
-              {item.quantity_kg || item.quantity || 0} {item.unit_type || 'kg'}
-            </Text>
-            <TouchableOpacity
-              style={styles.quantityButton}
-              onPress={() => handleQuantityChange(item.id, 1)}
-              disabled={(item.quantity_kg || item.quantity || 0) >= 99}
-            >
-              <Icon name="plus" size={16} color={(item.quantity_kg || item.quantity || 0) >= 99 ? "#ccc" : "#0C831F"} />
+            <Text style={styles.quantityText} numberOfLines={1}>{formatQuantity(qty, info)}</Text>
+            <TouchableOpacity style={styles.quantityButton} onPress={() => handleQuantityChange(item.id, 1)} disabled={!canIncrease} hitSlop={6}>
+              <Icon name="plus" size={12} color={canIncrease ? COLORS.greenDark : '#ccc'} />
             </TouchableOpacity>
           </View>
-
-          <TouchableOpacity
-            style={styles.removeButton}
-            onPress={() => handleRemoveItem(item)}
-            disabled={isItemRemoving}
-          >
-            {isItemRemoving ? (
-              <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-            ) : (
-              <Icon name="trash" size={16} color="#F44336" />
-            )}
-          </TouchableOpacity>
+          <Text style={styles.itemLineTotal}>
+            {formatMoney(item.subtotal != null && !billStale ? item.subtotal : lineTotalOf(item, qty))}
+          </Text>
         </View>
       </View>
     );
   };
+
+  // Bill: from GET /cart → data.bill (server labels), or computed locally for a guest cart /
+  // while a change is waiting for the server
+  const useServerBill = !!bill && !billStale;
+  const num = v => Number(v) || 0;
+  const localItemsTotal = sumItems(localCartItems);
+  const localItemsMrp = localCartItems.reduce((sum, item) => {
+    const info = getUnitInfo(productOf(item));
+    return sum + (info.mrp || info.price) * qtyOf(item);
+  }, 0);
+  const billView = useServerBill
+    ? {
+        itemsTotal: bill.items_total_label || formatMoney(bill.items_total),
+        itemsOriginal: num(bill.items_original_total) > num(bill.items_total)
+          ? bill.items_original_total_label || formatMoney(bill.items_original_total)
+          : null,
+        itemsSaved: num(bill.items_saved) > 0 ? bill.items_saved_label || `Saved ${formatMoney(bill.items_saved)}` : null,
+        discount: num(bill.discount) > 0 ? bill.discount_label || `−${formatMoney(bill.discount)}` : null,
+        deliveryFee: bill.delivery_fee_label || (num(bill.delivery_fee) > 0 ? formatMoney(bill.delivery_fee) : 'Free'),
+        deliveryFree: num(bill.delivery_fee) === 0,
+        deliveryWaived: bill.delivery_fee_waived,
+        handlingFee: num(bill.handling_fee) > 0 ? bill.handling_fee_label || formatMoney(bill.handling_fee) : null,
+        smallCartFee: num(bill.small_cart_fee) > 0 ? bill.small_cart_fee_label || formatMoney(bill.small_cart_fee) : null,
+        total: bill.total_label || formatMoney(bill.total),
+        savings: num(savings),
+      }
+    : {
+        itemsTotal: formatMoney(localItemsTotal),
+        itemsOriginal: localItemsMrp > localItemsTotal ? formatMoney(localItemsMrp) : null,
+        itemsSaved: localItemsMrp > localItemsTotal ? `Saved ${formatMoney(localItemsMrp - localItemsTotal)}` : null,
+        discount: null,
+        deliveryFee: null, // fees are added by the server
+        handlingFee: null,
+        smallCartFee: null,
+        total: formatMoney(localItemsTotal),
+        savings: localItemsMrp - localItemsTotal,
+      };
 
   // Empty Cart View
   const EmptyCart = () => (
@@ -346,25 +360,64 @@ const CartScreen = ({ navigation }) => {
         ))}
       </View>
 
-      {/* Price Breakdown */}
+      {/* Bill details */}
       <View style={styles.priceBreakdownSection}>
-        <Text style={styles.sectionTitle}>Price Details</Text>
+        <Text style={styles.sectionTitle}>Bill details</Text>
         <View style={styles.priceRow}>
-          <Text style={styles.priceLabel}>Sub Total</Text>
-          <Text style={styles.priceValue}>₹{localTotalAmount.toFixed(2)}</Text>
+          <View style={styles.billLabelRow}>
+            <Text style={styles.priceLabel}>Items total</Text>
+            {billView.itemsSaved ? (
+              <View style={styles.savedPill}>
+                <Text style={styles.savedPillText}>{billView.itemsSaved}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.priceValue}>
+            {billView.itemsOriginal ? <Text style={styles.strikeValue}>{billView.itemsOriginal}  </Text> : null}
+            {billView.itemsTotal}
+          </Text>
         </View>
-        <View style={styles.priceRow}>
-          <Text style={styles.priceLabel}>Delivery Charges</Text>
-          <Text style={styles.priceValue}>₹0.00</Text>
-        </View>
-        <View style={styles.priceRow}>
-          <Text style={styles.priceLabel}>Discount</Text>
-          <Text style={styles.priceValue}>₹0.00</Text>
-        </View>
+        {billView.discount ? (
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Coupon discount</Text>
+            <Text style={[styles.priceValue, styles.greenValue]}>{billView.discount}</Text>
+          </View>
+        ) : null}
+        {billView.deliveryFee ? (
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Delivery fee</Text>
+            <Text style={[styles.priceValue, billView.deliveryFree && styles.greenValue]}>{billView.deliveryFee}</Text>
+          </View>
+        ) : null}
+        {billView.handlingFee ? (
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Handling fee</Text>
+            <Text style={styles.priceValue}>{billView.handlingFee}</Text>
+          </View>
+        ) : null}
+        {billView.smallCartFee ? (
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Small cart fee</Text>
+            <Text style={styles.priceValue}>{billView.smallCartFee}</Text>
+          </View>
+        ) : null}
         <View style={[styles.priceRow, styles.finalTotalRow]}>
-          <Text style={styles.finalTotalLabel}>Final Total</Text>
-          <Text style={styles.finalTotalValue}>₹{localTotalAmount.toFixed(2)}</Text>
+          <Text style={styles.finalTotalLabel}>To pay</Text>
+          <Text style={styles.finalTotalValue}>{billView.total}</Text>
         </View>
+        {useServerBill && freeDelivery?.text ? (
+          <Text style={styles.billHint}>{freeDelivery.text}</Text>
+        ) : null}
+        {!useServerBill && isLoggedIn ? (
+          <Text style={styles.billHint}>Updating bill…</Text>
+        ) : !isLoggedIn ? (
+          <Text style={styles.billHint}>Delivery and other fees are added at checkout.</Text>
+        ) : null}
+        {billView.savings > 0 ? (
+          <View style={styles.youSave}>
+            <Text style={styles.youSaveText}>You save {formatMoney(billView.savings)} on this order</Text>
+          </View>
+        ) : null}
       </View>
     </>
   );
@@ -445,7 +498,7 @@ const CartScreen = ({ navigation }) => {
         <View style={styles.bottomBar}>
           <View style={styles.totalSection}>
             <Text style={styles.totalLabel}>Total Price</Text>
-            <Text style={styles.totalPrice}>₹{localTotalAmount.toFixed(2)}</Text>
+            <Text style={styles.totalPrice}>{billView.total}</Text>
           </View>
           <TouchableOpacity style={styles.checkoutButton} onPress={handleCheckout}>
             <Text style={styles.checkoutButtonText}>Checkout</Text>
@@ -566,11 +619,12 @@ const styles = StyleSheet.create({
   // Cart Item Card
   cartItemCard: {
     backgroundColor: '#fff',
-    borderRadius: p(8),
+    borderRadius: p(12),
     padding: p(12),
     marginBottom: p(12),
     flexDirection: 'row',
     alignItems: 'center',
+    gap: p(10),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
@@ -585,14 +639,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   itemImage: {
-    width: p(48),
-    height: p(48),
-    borderRadius: p(24),
-    marginRight: p(12),
+    width: p(56),
+    height: p(56),
+    borderRadius: p(10),
+    backgroundColor: '#F7F7F7',
   },
   itemInfo: {
     flex: 1,
+    minWidth: 0,
   },
+  removeText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, textDecorationLine: 'underline', marginTop: p(4) },
+  removeTextDisabled: { color: COLORS.textLight },
   itemName: {
     fontSize: fontSizes.sm,
     color: '#1a1a1a',
@@ -606,38 +663,34 @@ const styles = StyleSheet.create({
     marginBottom: p(2),
   },
   itemPrice: {
-    fontSize: fontSizes.sm,
-    color: '#0C831F',
-    fontFamily: 'Poppins-Bold',
+    fontSize: p(12),
+    color: COLORS.textMuted,
+    fontFamily: 'Poppins-Regular',
   },
   itemRight: {
-    alignItems: 'center',
+    alignItems: 'flex-end',
   },
   quantitySelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    paddingHorizontal: p(4),
+    borderWidth: 1.5,
+    borderColor: COLORS.greenDark,
+    borderRadius: p(10),
+    paddingHorizontal: p(2),
+    paddingVertical: p(2),
     marginBottom: p(8),
   },
   quantityButton: {
-    width: p(28),
-    height: p(28),
-    borderRadius: p(14),
+    width: p(26),
+    height: p(26),
+    borderRadius: p(13),
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
   },
   quantityText: {
-    fontSize: fontSizes.xs,
-    color: '#1a1a1a',
-    marginHorizontal: p(10),
+    fontSize: p(11.5),
+    color: COLORS.text,
+    marginHorizontal: p(4),
     fontFamily: 'Poppins-SemiBold',
   },
   quantityTextLimit: {
@@ -846,6 +899,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: p(10),
   },
+  itemMrp: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textLight, textDecorationLine: 'line-through' },
+  itemLineTotal: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  billLabelRow: { flexDirection: 'row', alignItems: 'center', gap: p(6), flexShrink: 1 },
+  savedPill: { backgroundColor: COLORS.greenLight, borderRadius: p(8), paddingHorizontal: p(7), paddingVertical: p(1) },
+  savedPillText: { fontSize: p(10.5), lineHeight: p(15), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  strikeValue: { fontFamily: 'Poppins-Regular', color: COLORS.textLight, textDecorationLine: 'line-through' },
+  greenValue: { color: COLORS.green, fontFamily: 'Poppins-SemiBold' },
+  billHint: { fontSize: p(11), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(8) },
+  youSave: { backgroundColor: COLORS.greenLight, borderRadius: p(10), paddingVertical: p(8), alignItems: 'center', marginTop: p(10) },
+  youSaveText: { fontSize: p(12.5), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
 });
 
 export default CartScreen;

@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../api/axiosInstance';
+import { getApiErrorMessage } from './authSlice';
 
 // Async thunk for fetching profile data
 export const fetchProfile = createAsyncThunk(
@@ -31,6 +32,13 @@ export const updateProfile = createAsyncThunk(
       }
       if (profileData.bio) {
         formData.append('bio', profileData.bio);
+      }
+      // Optional contact fields: sent when provided (an empty string clears them)
+      if (profileData.email !== undefined) {
+        formData.append('email', profileData.email);
+      }
+      if (profileData.alternative_phone !== undefined) {
+        formData.append('alternative_phone', profileData.alternative_phone);
       }
       
       // Add address fields
@@ -198,14 +206,17 @@ export const changePassword = createAsyncThunk(
   'profile/changePassword',
   async (passwordData, { rejectWithValue }) => {
     try {
+      // current_password is only needed when the account already has one
+      // (accounts created with an SMS code have none and set their first password here)
       const response = await api.post('/change-password', {
-        current_password: passwordData.currentPassword,
+        ...(passwordData.currentPassword ? { current_password: passwordData.currentPassword } : {}),
         new_password: passwordData.newPassword,
         new_password_confirmation: passwordData.confirmPassword,
       });
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to change password');
+      // { message } so screens can show error.message ("Current password is incorrect", field errors…)
+      return rejectWithValue({ message: getApiErrorMessage(error, 'Failed to change password') });
     }
   }
 );

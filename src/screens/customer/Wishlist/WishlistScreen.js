@@ -12,6 +12,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { fetchWishlist, removeWishlistItem } from '../../../redux/slices/wishlistSlice';
 import { addToCart, addItemToCart, clearCartErrors, fetchCart } from '../../../redux/slices/cartSlice';
 import { fetchVegetables } from '../../../redux/slices/vegetablesSlice';
+import { getUnitInfo } from '../../../utils/unitPricing';
 
 const WishlistScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -145,13 +146,13 @@ const WishlistScreen = ({ navigation }) => {
       // Add item to cart with default quantity of 1
       const cartData = {
         vegetable_id: item.id,
-        quantity: 1
+        quantity: getUnitInfo(item).min
       };
 
       // First add to local state for immediate UI update
       dispatch(addItemToCart({
         vegetable_id: item.id,
-        quantity: 1,
+        quantity: getUnitInfo(item).min,
         vegetable: item
       }));
 

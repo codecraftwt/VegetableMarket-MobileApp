@@ -59,8 +59,10 @@ const ChangePasswordScreen = ({ navigation }) => {
 
   const handleChangePassword = async () => {
     // Validate passwords
-    if (!passwords.currentPassword || !passwords.newPassword || !passwords.confirmPassword) {
-      setErrorMessage('Please fill in all fields');
+    // Current password is optional: accounts created with an SMS code have none yet
+    // and set their first password here (the API asks for it only when one exists)
+    if (!passwords.newPassword || !passwords.confirmPassword) {
+      setErrorMessage('Please enter and confirm your new password');
       setShowErrorModal(true);
       return;
     }
@@ -71,14 +73,14 @@ const ChangePasswordScreen = ({ navigation }) => {
       return;
     }
 
-    if (passwords.newPassword.length < 6) {
-      setErrorMessage('New password must be at least 6 characters long');
+    if (passwords.newPassword.length < 8) {
+      setErrorMessage('New password must be at least 8 characters long');
       setShowErrorModal(true);
       return;
     }
 
     // Additional password validation
-    if (passwords.newPassword === passwords.currentPassword) {
+    if (passwords.currentPassword && passwords.newPassword === passwords.currentPassword) {
       setErrorMessage('New password must be different from current password');
       setShowErrorModal(true);
       return;
@@ -143,7 +145,7 @@ const ChangePasswordScreen = ({ navigation }) => {
         >
           <View style={styles.formContainer}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Current Password *</Text>
+              <Text style={styles.inputLabel}>Current Password</Text>
               <View style={styles.passwordInputWrapper}>
                 <TextInput
                   style={styles.textInput}
@@ -165,6 +167,9 @@ const ChangePasswordScreen = ({ navigation }) => {
                   />
                 </TouchableOpacity>
               </View>
+              <Text style={styles.fieldHint}>
+                Signed up with an SMS code and never set a password? Leave this empty.
+              </Text>
             </View>
 
             <View style={styles.inputGroup}>
@@ -174,7 +179,7 @@ const ChangePasswordScreen = ({ navigation }) => {
                   style={styles.textInput}
                   value={passwords.newPassword}
                   onChangeText={(text) => updatePassword('newPassword', text)}
-                  placeholder="Enter your new password"
+                  placeholder="At least 8 characters"
                   secureTextEntry={!showPasswords.newPassword}
                   autoCapitalize="none"
                 />
@@ -287,6 +292,13 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     marginBottom: p(6),
     fontFamily: 'Poppins-SemiBold',
+  },
+  fieldHint: {
+    fontSize: p(11),
+    lineHeight: p(16),
+    color: COLORS.textMuted,
+    fontFamily: 'Poppins-Regular',
+    marginTop: p(5),
   },
   
   passwordInputWrapper: {

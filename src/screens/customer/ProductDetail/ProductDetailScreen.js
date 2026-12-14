@@ -14,7 +14,8 @@ import SkeletonLoader from '../../../components/SkeletonLoader';
 import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
-import { COLORS } from '../../../utils/theme';
+import { COLORS, IMAGE_BASE_URL } from '../../../utils/theme';
+import { getUnitInfo, formatQuantity, formatMoney, formatAmount, clampQuantity } from '../../../utils/unitPricing';
 import { fontSizes } from '../../../utils/fonts';
 import ProductCard from '../../../components/ProductCard';
 import { useSelector, useDispatch } from 'react-redux';
@@ -68,7 +69,8 @@ const ProductDetailScreen = ({ navigation, route }) => {
     }
 
     // If not found in vegetables list, check if current product has complete data
-    if (product.category && product.farmer) {
+    // (sold by a farmer, or by a warehouse `seller`)
+    if (product.category && (product.farmer || product.seller)) {
       return product;
     }
 
@@ -76,7 +78,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
     return {
       ...product,
       category: product.category || { id: 1, name: 'General' },
-      farmer: product.farmer || { id: 1, name: 'Farmer Information Not Available', phone: '' }
+      farmer: product.farmer || (product.seller ? null : { id: 1, name: 'Farmer Information Not Available', phone: '' })
     };
   }, [product, vegetables]);
 
@@ -92,10 +94,14 @@ const ProductDetailScreen = ({ navigation, route }) => {
     }
   }, [vegetables, product]);
 
-  // Reset image index when product changes
+  // Unit / price info from the API (price_per_kg, discount_price, unit.step, unit.step_label…)
+  const unitInfo = React.useMemo(() => getUnitInfo(completeProduct), [completeProduct]);
+
+  // Reset image index and quantity (to the smallest step, e.g. ½ dozen) when product changes
   useEffect(() => {
     setCurrentImageIndex(0);
-  }, [completeProduct?.id]);
+    setQuantity(unitInfo.min);
+  }, [completeProduct?.id, unitInfo.min]);
 
   const handleBackPress = () => {
     navigation.goBack();
@@ -104,13 +110,12 @@ const ProductDetailScreen = ({ navigation, route }) => {
   const handleNotificationPress = () => {
   };
 
+  // Step by the product's sell step (e.g. ½ dozen), within [min, quantity_available]
   const handleQuantityChange = (type) => {
-    if (type === 'increase') {
-      setQuantity(prev => prev + 1);
-    } else if (type === 'decrease' && quantity > 1) {
-      setQuantity(prev => prev - 1);
-    }
+    setQuantity(prev => clampQuantity(prev + (type === 'increase' ? unitInfo.step : -unitInfo.step), unitInfo));
   };
+  const canDecrease = quantity > unitInfo.min;
+  const canIncrease = !(unitInfo.available > 0) || quantity + unitInfo.step <= unitInfo.available + 1e-9;
 
   const handleAddToCart = async () => {
     // Check if the product is out of stock
@@ -132,7 +137,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
       }));
 
       // Show success modal immediately
-      setSuccessMessage(`${quantity} ${getProductUnit()} of ${completeProduct.name} (${getTotalPrice()}) added to cart successfully!`);
+      setSuccessMessage(`${formatQuantity(quantity, unitInfo)} of ${completeProduct.name} (${getTotalPrice()}) added to cart successfully!`);
       setShowSuccessModal(true);
 
       // Make API call in background
@@ -235,9 +240,11 @@ const ProductDetailScreen = ({ navigation, route }) => {
       }
 
       try {
+        // Smallest sell step for this product (e.g. ½ dozen), not always 1 unit
+        const addQty = getUnitInfo(item).min;
         dispatch(addItemToCart({
           vegetable_id: item.id,
-          quantity: 1,
+          quantity: addQty,
           vegetable: item
         }));
 
@@ -248,7 +255,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
         // Make API call in background
         dispatch(addToCart({
           vegetable_id: item.id,
-          quantity: 1
+          quantity: addQty
         })).unwrap().then(() => {
         }).catch((error) => {
           console.error('Related product add to cart API error:', error);
@@ -290,9 +297,10 @@ const ProductDetailScreen = ({ navigation, route }) => {
   // Helper function to get product images
   const getProductImages = () => {
     if (completeProduct?.images && completeProduct.images.length > 0) {
-      return completeProduct.images.map(img => ({
-        uri: `https://kisancart.in/storage/${img.image_path}`
-      }));
+      // Main image first; encode file names (they contain spaces)
+      return [...completeProduct.images]
+        .sort((a, b) => (b.is_main ? 1 : 0) - (a.is_main ? 1 : 0))
+        .map(img => ({ uri: encodeURI(`${IMAGE_BASE_URL}${img.image_path}`) }));
     }
     return [completeProduct.image || require('../../../assets/vegebg.png')];
   };
@@ -309,19 +317,8 @@ const ProductDetailScreen = ({ navigation, route }) => {
   };
 
   // Helper function to get product price
-  const getPriceDisplay = () => {
-    if (completeProduct.price_per_kg) {
-      return `₹${parseFloat(completeProduct.price_per_kg).toFixed(2)}`;
-    }
-    return completeProduct?.price || '₹0.00';
-  };
-
-  // Helper function to get total price (price × quantity)
-  const getTotalPrice = () => {
-    const basePrice = completeProduct.price_per_kg ? parseFloat(completeProduct.price_per_kg) : parseFloat(completeProduct?.price?.replace('₹', '') || '0');
-    const totalPrice = basePrice * quantity;
-    return `₹${totalPrice.toFixed(2)}`;
-  };
+  // Total = selling price per unit (discount_price, else price_per_kg) × quantity in units
+  const getTotalPrice = () => formatMoney(unitInfo.price * quantity);
 
   // Helper function to get product unit
   const getProductUnit = () => {
@@ -480,9 +477,9 @@ const ProductDetailScreen = ({ navigation, route }) => {
                   style={styles.thumbnailContainer}
                   contentContainerStyle={styles.thumbnailContent}
                 >
-                  {completeProduct?.images?.map((image, index) => (
+                  {getProductImages().map((image, index) => (
                     <TouchableOpacity
-                      key={image.id || index}
+                      key={image.uri || index}
                       style={[
                         styles.thumbnail,
                         index === currentImageIndex && styles.activeThumbnail
@@ -491,7 +488,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
                       activeOpacity={0.7}
                     >
                       <Image
-                        source={{ uri: `https://kisancart.in/storage/${image.image_path}` }}
+                        source={image}
                         style={styles.thumbnailImage}
                         resizeMode="cover"
                       />
@@ -504,22 +501,64 @@ const ProductDetailScreen = ({ navigation, route }) => {
             {/* Product Information Card */}
             <View style={styles.productCard}>
               <Text style={styles.productName}>{completeProduct?.name || 'Unknown Product'}</Text>
-              <View style={styles.priceQuantityRow}>
-                <Text style={styles.productPrice}>{getPriceDisplay()}/{getProductUnit()}</Text>
-                <View style={styles.quantitySelector}>
-                  <TouchableOpacity
-                    style={styles.quantityButton}
-                    onPress={() => handleQuantityChange('decrease')}
-                  >
-                    <Icon name="minus" size={16} color="#666" />
-                  </TouchableOpacity>
-                  <Text style={styles.quantityText}>{quantity} {getProductUnit()}</Text>
-                  <TouchableOpacity
-                    style={styles.quantityButton}
-                    onPress={() => handleQuantityChange('increase')}
-                  >
-                    <Icon name="plus" size={16} color={COLORS.green} />
-                  </TouchableOpacity>
+              {completeProduct?.seller?.name ? (
+                <Text style={styles.soldBy}>
+                  Sold by <Text style={styles.soldByName}>{completeProduct.seller.name}</Text>
+                  {completeProduct.seller.location ? ` · ${completeProduct.seller.location}` : ''}
+                </Text>
+              ) : null}
+
+              {/* Price box: price per sell step, MRP, unit note, stock, quantity */}
+              <View style={styles.priceBox}>
+                <View style={styles.priceTopRow}>
+                  <View style={styles.priceRow}>
+                    {unitInfo.stepMrp ? <Text style={styles.mrpText}>{formatMoney(unitInfo.stepMrp)}</Text> : null}
+                    <Text style={styles.stepPrice}>{formatMoney(unitInfo.stepPrice)}</Text>
+                  </View>
+                  {unitInfo.savePerUnit > 0 && (
+                    <View style={styles.saveBadge}>
+                      <Text style={styles.saveBadgeText}>Save {formatMoney(unitInfo.savePerUnit)} / {unitInfo.label}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.perText}>
+                  per {unitInfo.stepLabel}
+                  {unitInfo.step !== 1 ? ` (${formatMoney(unitInfo.price)} / ${unitInfo.label})` : ''}
+                </Text>
+                {unitInfo.note ? <Text style={styles.unitNote}>{unitInfo.note}</Text> : null}
+                <Text style={styles.taxNote}>(Inclusive of all taxes)</Text>
+
+                <View style={styles.stockRow}>
+                  <Icon name={isOutOfStock() ? 'times' : 'check'} size={12} color={isOutOfStock() ? COLORS.red : COLORS.green} />
+                  <Text style={[styles.stockText, isOutOfStock() && styles.stockTextOut]}>
+                    {isOutOfStock()
+                      ? 'Out of stock'
+                      : `In stock — ${formatAmount(unitInfo.available)} ${unitInfo.label} available`}
+                  </Text>
+                </View>
+
+                <View style={styles.priceDivider} />
+
+                <View style={styles.qtyRow}>
+                  <Text style={styles.qtyLabel}>Quantity</Text>
+                  <View style={styles.quantitySelector}>
+                    <TouchableOpacity
+                      style={[styles.quantityButton, !canDecrease && styles.quantityButtonDisabled]}
+                      onPress={() => handleQuantityChange('decrease')}
+                      disabled={!canDecrease}
+                    >
+                      <Icon name="minus" size={14} color="#666" />
+                    </TouchableOpacity>
+                    <Text style={styles.quantityText} numberOfLines={1}>{formatQuantity(quantity, unitInfo)}</Text>
+                    <TouchableOpacity
+                      style={[styles.quantityButton, !canIncrease && styles.quantityButtonDisabled]}
+                      onPress={() => handleQuantityChange('increase')}
+                      disabled={!canIncrease}
+                    >
+                      <Icon name="plus" size={14} color={COLORS.green} />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.qtyTotal}>{getTotalPrice()}</Text>
                 </View>
               </View>
 
@@ -529,15 +568,39 @@ const ProductDetailScreen = ({ navigation, route }) => {
                 <Text style={styles.detailsText}>
                   {getProductDescription()}
                 </Text>
-                {isOutOfStock() && (
-                  <Text style={styles.outOfStockText}>Out of Stock</Text>
-                )}
+                {completeProduct?.shelf_life ? (
+                  <Text style={styles.metaLine}>
+                    <Text style={styles.metaLabel}>Shelf life: </Text>{completeProduct.shelf_life}
+                  </Text>
+                ) : null}
+                {completeProduct?.storage_tips ? (
+                  <Text style={styles.metaLine}>
+                    <Text style={styles.metaLabel}>Storage: </Text>{completeProduct.storage_tips}
+                  </Text>
+                ) : null}
               </View>
 
-              {/* Farmer Information */}
+              {/* Seller: a farmer, or a warehouse (farmer is null → show the seller from the API) */}
               <View style={styles.farmerSection}>
-                <Text style={styles.farmerTitle}>Farmer Information</Text>
-                {completeProduct?.farmer ? (
+                <Text style={styles.farmerTitle}>
+                  {!completeProduct?.farmer && completeProduct?.seller ? 'Seller Information' : 'Farmer Information'}
+                </Text>
+                {!completeProduct?.farmer && completeProduct?.seller ? (
+                  <>
+                    <View style={styles.farmerInfo}>
+                      <Icon name="building" size={15} color={COLORS.green} style={styles.farmerIcon} />
+                      <Text style={styles.farmerName}>{completeProduct.seller.name}</Text>
+                    </View>
+                    {completeProduct.warehouse?.address_line || completeProduct.seller.location ? (
+                      <View style={styles.farmerInfo}>
+                        <Icon name="map-marker" size={16} color={COLORS.green} style={styles.farmerIcon} />
+                        <Text style={styles.sellerAddress}>
+                          {completeProduct.warehouse?.address_line || completeProduct.seller.location}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </>
+                ) : completeProduct?.farmer ? (
                   <>
                     <TouchableOpacity
                       style={styles.farmerInfo}
@@ -760,6 +823,36 @@ const styles = StyleSheet.create({
     color: COLORS.green,
     fontFamily: 'Poppins-Bold',
   },
+  soldBy: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: -p(4), marginBottom: p(12) },
+  soldByName: { fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  priceBox: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(14),
+    padding: p(12),
+    marginBottom: p(16),
+    backgroundColor: COLORS.white,
+  },
+  priceTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: p(8) },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: p(8) },
+  mrpText: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textLight, textDecorationLine: 'line-through' },
+  stepPrice: { fontSize: p(22), lineHeight: p(28), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  saveBadge: { backgroundColor: COLORS.red, borderRadius: p(12), paddingHorizontal: p(9), paddingVertical: p(3) },
+  saveBadgeText: { fontSize: p(10.5), lineHeight: p(15), fontFamily: 'Poppins-SemiBold', color: COLORS.white },
+  perText: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.text, marginTop: p(2) },
+  unitNote: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.text },
+  taxNote: { fontSize: p(10.5), lineHeight: p(15), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(2) },
+  stockRow: { flexDirection: 'row', alignItems: 'center', gap: p(6), marginTop: p(10) },
+  stockText: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  stockTextOut: { color: COLORS.red },
+  priceDivider: { height: 1, backgroundColor: COLORS.border, marginVertical: p(10) },
+  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  qtyLabel: { fontSize: p(12.5), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  qtyTotal: { flex: 1, textAlign: 'right', fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  quantityButtonDisabled: { opacity: 0.4 },
+  metaLine: { fontSize: p(12), lineHeight: p(18), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(6) },
+  metaLabel: { fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  sellerAddress: { flex: 1, fontSize: p(12.5), lineHeight: p(18), fontFamily: 'Poppins-Regular', color: COLORS.text },
   quantitySelector: {
     flexDirection: 'row',
     alignItems: 'center',

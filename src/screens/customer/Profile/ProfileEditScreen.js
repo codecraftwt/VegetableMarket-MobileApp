@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Modal, FlatList } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
+import ChangePhoneModal from '../../../components/ChangePhoneModal';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { p } from '../../../utils/Responsive';
@@ -239,6 +240,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
     name: '',
     email: '',
     phone: '',
+    alternativePhone: '',
     bio: '',
   });
 
@@ -261,6 +263,9 @@ const ProfileEditScreen = ({ navigation, route }) => {
   const [showConfirmAddressModal, setShowConfirmAddressModal] = useState(false);
   const [showConfirmAddAddressModal, setShowConfirmAddAddressModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  // Mobile number changes go through OTP (ChangePhoneModal → POST profile/phone)
+  const [showChangePhone, setShowChangePhone] = useState(false);
+  const stayOnSuccessClose = useRef(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
@@ -269,6 +274,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         name: user.name || '',
         email: user.email || '',
         phone: user.phone || '',
+        alternativePhone: user.alternative_phone || '',
         bio: profile?.bio || '',
       });
     }
@@ -325,9 +331,9 @@ const ProfileEditScreen = ({ navigation, route }) => {
       errors.name = 'Name can only contain letters and spaces';
     }
 
-    // Email validation
+    // Email validation (optional)
     if (!formData.email.trim()) {
-      errors.email = 'Email is required';
+      // optional: nothing to check
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errors.email = 'Please enter a valid email address';
     } else if (formData.email.trim().length > 100) {
@@ -339,6 +345,15 @@ const ProfileEditScreen = ({ navigation, route }) => {
       errors.phone = 'Phone number is required';
     } else if (!/^\d{10}$/.test(formData.phone)) {
       errors.phone = 'Please enter a valid 10-digit phone number';
+    }
+
+    // Other number (optional)
+    if (formData.alternativePhone) {
+      if (!/^\d{10}$/.test(formData.alternativePhone)) {
+        errors.alternativePhone = 'Other number must be a valid 10-digit number';
+      } else if (formData.alternativePhone === formData.phone) {
+        errors.alternativePhone = 'Other number must be different from your mobile number';
+      }
     }
 
     // Bio validation (optional but if provided, validate)
@@ -435,6 +450,8 @@ const ProfileEditScreen = ({ navigation, route }) => {
         // Profile fields
         name: formData.name,
         phone: formData.phone,
+        email: formData.email.trim(),
+        alternative_phone: formData.alternativePhone,
         bio: formData.bio,
 
         // Address fields - map to the correct API field names
@@ -582,6 +599,12 @@ const ProfileEditScreen = ({ navigation, route }) => {
   const handleSuccessModalClose = useCallback(() => {
     setShowSuccessModal(false);
 
+    // Phone-number change: just close, stay on this screen
+    if (stayOnSuccessClose.current) {
+      stayOnSuccessClose.current = false;
+      return;
+    }
+
     // Check if we came from CheckoutScreen (when adding address)
     if (route.params?.fromCheckout) {
       // Navigate back to CheckoutScreen
@@ -707,6 +730,11 @@ const ProfileEditScreen = ({ navigation, route }) => {
     setFormData(prev => ({ ...prev, phone: processedText }));
   }, []);
 
+  const handleAlternativePhoneChange = useCallback((text) => {
+    const processedText = text.replace(/[^0-9]/g, '').slice(0, 10);
+    setFormData(prev => ({ ...prev, alternativePhone: processedText }));
+  }, []);
+
   const handleBioChange = useCallback((text) => {
     // Limit bio length
     const processedText = text.slice(0, 500);
@@ -714,15 +742,22 @@ const ProfileEditScreen = ({ navigation, route }) => {
   }, []);
 
   // Plain render function (not a component) so TextInputs keep focus while typing
-  const renderField = useCallback((key, { label, icon, required, multiline, ...inputProps }) => {
+  const renderField = useCallback((key, { label, icon, required, optional, multiline, prefix, hint, ...inputProps }) => {
     const focused = focusedField === key;
     return (
       <View style={styles.inputGroup}>
         <Text style={styles.inputLabel}>
           {label}
           {required ? <Text style={styles.requiredAsterisk}> *</Text> : null}
+          {optional ? <Text style={styles.optionalText}> (optional)</Text> : null}
         </Text>
-        <View style={[styles.inputWrap, multiline && styles.inputWrapMultiline, focused && styles.inputFocused]}>
+        <View style={styles.fieldRow}>
+        {prefix ? (
+          <View style={styles.prefixBox}>
+            <Text style={styles.prefixText}>{prefix}</Text>
+          </View>
+        ) : null}
+        <View style={[styles.inputWrap, styles.flex1, multiline && styles.inputWrapMultiline, focused && styles.inputFocused, inputProps.editable === false && styles.inputReadOnly]}>
           {icon ? (
             <Ionicons
               name={icon}
@@ -740,6 +775,8 @@ const ProfileEditScreen = ({ navigation, route }) => {
             {...inputProps}
           />
         </View>
+        </View>
+        {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
       </View>
     );
   }, [focusedField]);
@@ -768,29 +805,50 @@ const ProfileEditScreen = ({ navigation, route }) => {
         maxLength: 50,
       })}
 
+      {renderField('phone', {
+        label: 'Mobile number',
+        prefix: '+91',
+        value: formData.phone,
+        onChangeText: handlePhoneChange,
+        placeholder: '10-digit mobile number',
+        keyboardType: 'phone-pad',
+        maxLength: 10,
+        // Read-only: a new number must be verified by SMS (ChangePhoneModal)
+        editable: false,
+      })}
+      <View style={styles.changePhoneRow}>
+        <Text style={styles.changePhoneHint}>To change it, verify the new number with a code we send by SMS.</Text>
+        <TouchableOpacity onPress={() => setShowChangePhone(true)} activeOpacity={0.7} hitSlop={8}>
+          <Text style={styles.changePhoneText}>Change</Text>
+        </TouchableOpacity>
+      </View>
+
+      {renderField('alternativePhone', {
+        label: 'Other number',
+        optional: true,
+        prefix: '+91',
+        value: formData.alternativePhone,
+        onChangeText: handleAlternativePhoneChange,
+        placeholder: 'Another number we can call',
+        keyboardType: 'phone-pad',
+        returnKeyType: 'next',
+        blurOnSubmit: false,
+        maxLength: 10,
+      })}
+
       {renderField('email', {
         label: 'Email',
+        optional: true,
         icon: 'mail-outline',
         value: formData.email,
         onChangeText: handleEmailChange,
-        placeholder: 'Enter your email',
+        placeholder: 'you@example.com',
         keyboardType: 'email-address',
         autoCapitalize: 'none',
         returnKeyType: 'next',
         blurOnSubmit: false,
         maxLength: 100,
-      })}
-
-      {renderField('phone', {
-        label: 'Phone',
-        icon: 'call-outline',
-        value: formData.phone,
-        onChangeText: handlePhoneChange,
-        placeholder: 'Enter your phone number',
-        keyboardType: 'phone-pad',
-        returnKeyType: 'next',
-        blurOnSubmit: false,
-        maxLength: 10,
+        hint: 'We send order updates and receipts here. You can also log in with it.',
       })}
 
       {renderField('bio', {
@@ -808,7 +866,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
       })}
       <Text style={styles.counterText}>{formData.bio.length}/500</Text>
     </View>
-  ), [formData, handleNameChange, handleEmailChange, handlePhoneChange, handleBioChange, renderField]);
+  ), [formData, handleNameChange, handleEmailChange, handlePhoneChange, handleAlternativePhoneChange, handleBioChange, renderField]);
 
   // Optimized address handlers with validation
   const handleAddressLabelChange = useCallback((text) => {
@@ -1158,6 +1216,20 @@ const ProfileEditScreen = ({ navigation, route }) => {
         </>
       )}
 
+      <ChangePhoneModal
+        visible={showChangePhone}
+        currentPhone={formData.phone}
+        onClose={() => setShowChangePhone(false)}
+        onChanged={(newPhone, message) => {
+          setShowChangePhone(false);
+          setFormData(prev => ({ ...prev, phone: newPhone }));
+          dispatch(fetchProfile());
+          stayOnSuccessClose.current = true;
+          setSuccessMessage(message);
+          setShowSuccessModal(true);
+        }}
+      />
+
       {/* Success Modal */}
       <SuccessModal
         visible={showSuccessModal}
@@ -1488,6 +1560,23 @@ const styles = StyleSheet.create({
   dropdownItemText: { fontSize: p(14), color: COLORS.text, fontFamily: 'Poppins-Regular' },
   emptyContainer: { alignItems: 'center', padding: p(20) },
   emptyText: { fontSize: p(13), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
+  changePhoneRow: { flexDirection: 'row', alignItems: 'flex-start', gap: p(10), marginTop: -p(6), marginBottom: p(12) },
+  changePhoneHint: { flex: 1, fontSize: p(11.5), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  changePhoneText: { fontSize: p(12.5), lineHeight: p(16), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  fieldRow: { flexDirection: 'row', alignItems: 'stretch', gap: p(8) },
+  prefixBox: {
+    paddingHorizontal: p(12),
+    borderRadius: p(12),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.greenLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefixText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  inputReadOnly: { backgroundColor: COLORS.bg },
+  optionalText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  fieldHint: { fontSize: p(11.5), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(5) },
 });
 
 export default ProfileEditScreen;

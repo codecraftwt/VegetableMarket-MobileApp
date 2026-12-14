@@ -6,6 +6,11 @@ import {
   clearGuestCart,
   mergeGuestCartWithUserCart 
 } from '../../utils/guestStorage';
+import { getUnitInfo } from '../../utils/unitPricing';
+
+// Selling price per unit: discount_price when lower than the MRP (price_per_kg), else price_per_kg
+const unitPrice = item => getUnitInfo(item).price;
+const lineTotal = (item, qty) => Math.round(unitPrice(item) * qty * 100) / 100;
 
 // Async thunks
 export const addToCart = createAsyncThunk(
@@ -92,16 +97,9 @@ export const updateCartQuantity = createAsyncThunk(
   async ({ id, quantity }, { rejectWithValue, getState }) => {
     try {
       // Validate quantity before API call
-      if (quantity < 1) {
-        throw new Error('Quantity cannot be less than 1');
-      }
-      if (quantity > 99) {
-        throw new Error('Quantity cannot be more than 99');
-      }
-      
-      // Check if quantity is a valid number
-      if (isNaN(quantity) || !Number.isInteger(quantity)) {
-        throw new Error('Quantity must be a valid whole number');
+      // Quantities are in units and follow the product's sell step (e.g. 0.5 dozen), so decimals are valid
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        throw new Error('Please choose a valid quantity');
       }
       
       const state = getState();
@@ -245,6 +243,13 @@ const initialState = {
   addresses: [],
   paymentSettings: [],
   totalAmount: 0,
+  // Bill from GET /cart (logged in): data.bill {items_total, items_saved, delivery_fee, total, *_label…},
+  // plus savings, coupon, free_delivery and small_cart hints. null for a guest cart.
+  bill: null,
+  savings: 0,
+  coupon: null,
+  freeDelivery: null,
+  smallCart: null,
   loading: false,
   error: null,
   addLoading: false,
@@ -282,7 +287,7 @@ const cartSlice = createSlice({
       
       if (existingItem) {
         existingItem.quantity_kg = (existingItem.quantity_kg || 0) + quantity;
-        existingItem.subtotal = parseFloat(existingItem.price_per_kg) * existingItem.quantity_kg;
+        existingItem.subtotal = lineTotal(existingItem, existingItem.quantity_kg);
       } else {
         // Handle images - preserve both formats for compatibility
         let veg_images = [];
@@ -311,7 +316,7 @@ const cartSlice = createSlice({
           vegetable_id: vegetable_id || vegetable?.id, // Ensure vegetable_id is set
           quantity_kg: quantity,
           price_per_kg: vegetable?.price_per_kg || 0,
-          subtotal: (vegetable?.price_per_kg || 0) * quantity,
+          subtotal: lineTotal(vegetable || {}, quantity),
           name: vegetable?.name || 'Unknown Item',
           unit_type: vegetable?.unit_type || 'kg',
           // Ensure images are stored in both formats for compatibility
@@ -350,7 +355,7 @@ const cartSlice = createSlice({
       
       if (itemIndex !== -1) {
         state.cartItems[itemIndex].quantity_kg = quantity;
-        state.cartItems[itemIndex].subtotal = parseFloat(state.cartItems[itemIndex].price_per_kg) * quantity;
+        state.cartItems[itemIndex].subtotal = lineTotal(state.cartItems[itemIndex], quantity);
         
         // Recalculate total amount
         state.totalAmount = state.cartItems.reduce((sum, item) => 
@@ -377,8 +382,9 @@ const cartSlice = createSlice({
 
     // Fetch cart
     builder
-      .addCase(fetchCart.pending, (state) => {
-        state.loading = true;
+      .addCase(fetchCart.pending, (state, action) => {
+        // fetchCart({ silent: true }) refreshes the bill without showing the loading skeleton
+        if (!action.meta.arg?.silent) state.loading = true;
         state.error = null;
       })
       .addCase(fetchCart.fulfilled, (state, action) => {
@@ -387,6 +393,13 @@ const cartSlice = createSlice({
         state.addresses = action.payload.data.addresses || [];
         state.paymentSettings = action.payload.data.payment_settings || [];
         state.totalAmount = action.payload.data.total_amount || 0;
+        // savings / coupon / free_delivery / small_cart come inside data.bill
+        const bill = action.payload.data.bill || null;
+        state.bill = bill;
+        state.savings = Number(bill?.savings ?? action.payload.data.savings) || 0;
+        state.coupon = bill?.coupon ?? action.payload.data.coupon ?? null;
+        state.freeDelivery = bill?.free_delivery ?? action.payload.data.free_delivery ?? null;
+        state.smallCart = bill?.small_cart ?? action.payload.data.small_cart ?? null;
         state.error = null;
         
         // Save to AsyncStorage if in guest mode
@@ -438,10 +451,8 @@ const cartSlice = createSlice({
             state.cartItems[itemIndex].subtotal = newSubtotal;
           } else {
             // If no subtotal in response, calculate it manually
-            const pricePerKg = parseFloat(state.cartItems[itemIndex].price_per_kg);
             const quantity = state.cartItems[itemIndex].quantity_kg;
-            const calculatedSubtotal = (pricePerKg * quantity).toFixed(2);
-            state.cartItems[itemIndex].subtotal = calculatedSubtotal;
+            state.cartItems[itemIndex].subtotal = lineTotal(state.cartItems[itemIndex], quantity);
           }
           
           // Recalculate total amount

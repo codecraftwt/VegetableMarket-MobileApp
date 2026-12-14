@@ -24,6 +24,7 @@ import { COLORS } from '../../../utils/theme';
 import { fetchVegetables, fetchVegetableCategories } from '../../../redux/slices/vegetablesSlice';
 import { fetchPopularItems, fetchWishlist, loadGuestWishlist } from '../../../redux/slices/wishlistSlice';
 import { addToCart, fetchCart, addItemToCart } from '../../../redux/slices/cartSlice';
+import { getUnitInfo } from '../../../utils/unitPricing';
 
 const H_PAD = p(14);
 const GRID_GAP = p(10);
@@ -126,7 +127,7 @@ const DashboardScreen = ({ navigation }) => {
     setTimeout(() => setRefreshing(false), 800);
   }, [loadData]);
 
-  // Popular items enriched with full vegetable data; fall back to latest vegetables
+  // Best sellers (GET popular-items, ranked by sales) enriched with full vegetable data; fall back to latest vegetables
   const freshPicks = useMemo(() => {
     const popular = popularItems.map(item => {
       const vegetable = item.vegetable || item;
@@ -184,10 +185,10 @@ const DashboardScreen = ({ navigation }) => {
   const handleAddToCart = useCallback(
     async item => {
       try {
-        dispatch(addItemToCart({ vegetable_id: item.id, quantity: 1, vegetable: item }));
+        dispatch(addItemToCart({ vegetable_id: item.id, quantity: getUnitInfo(item).min, vegetable: item }));
         setSuccessMessage(`${item.name} added to cart successfully!`);
         setShowSuccessModal(true);
-        dispatch(addToCart({ vegetable_id: item.id, quantity: 1 }))
+        dispatch(addToCart({ vegetable_id: item.id, quantity: getUnitInfo(item).min }))
           .unwrap()
           .then(() => dispatch(fetchCart()))
           .catch(error => console.error('Add to cart API error:', error));
@@ -201,26 +202,21 @@ const DashboardScreen = ({ navigation }) => {
 
   const isProductsLoading = (popularLoading || loading) && freshPicks.length === 0;
 
-  const { vegCategory, fruitsCategory, vegItems, fruitItems, budgetPicks } = useMemo(() => {
+  const { vegCategory, fruitsCategory, vegItems, fruitItems, offerItems } = useMemo(() => {
     const fCat = categories.find(c => /fruit/i.test(c?.name || ''));
     const vCat = categories.find(c => /veg/i.test(c?.name || ''));
     const vItems = vegetables.filter(v => /veg/i.test(v?.category?.name || ''));
     const fItems = vegetables.filter(v => /fruit/i.test(v?.category?.name || ''));
-    const bPicks = [...vegetables]
-      .filter(v => (parseFloat(v?.price_per_kg ?? v?.price ?? 0) || 0) > 0)
-      .sort((a, b) => {
-        const pA = parseFloat(a?.price_per_kg ?? a?.price ?? 0) || 0;
-        const pB = parseFloat(b?.price_per_kg ?? b?.price ?? 0) || 0;
-        return pA - pB;
-      })
-      .slice(0, 10);
+    // On offer: products from GET /vegetables whose discount_price is below the MRP (price_per_kg),
+    // in the API's order (newest first, like the website's "On Offer" tab)
+    const offers = vegetables.filter(v => getUnitInfo(v).savePerUnit > 0).slice(0, 10);
 
     return {
       vegCategory: vCat,
       fruitsCategory: fCat,
       vegItems: vItems.slice(0, 10),
       fruitItems: fItems.slice(0, 10),
-      budgetPicks: bPicks,
+      offerItems: offers,
     };
   }, [categories, vegetables]);
 
@@ -323,9 +319,9 @@ const DashboardScreen = ({ navigation }) => {
           )}
         </View>
 
-        {/* Fresh picks */}
+        {/* Best sellers (GET popular-items) */}
         <View style={styles.section}>
-          <SectionHeader title="Fresh picks for you" subtitle="Farm-fresh quality, delivered fast" onSeeAll={goToAllProducts} />
+          <SectionHeader title="Best sellers" subtitle="Most-loved by our customers" onSeeAll={goToAllProducts} />
           {renderProductCarousel(freshPicks)}
         </View>
 
@@ -353,15 +349,15 @@ const DashboardScreen = ({ navigation }) => {
           </View>
         )}
 
-        {/* Pocket-Friendly Picks */}
-        {(isProductsLoading || budgetPicks.length > 0) && (
+        {/* On Offer: discounted products from GET /vegetables */}
+        {(isProductsLoading || offerItems.length > 0) && (
           <View style={styles.section}>
             <SectionHeader
-              title="Best Value Picks"
-              subtitle="Great farm prices for your basket"
+              title="On Offer"
+              subtitle="Save more on fresh picks today"
               onSeeAll={goToAllProducts}
             />
-            {renderProductCarousel(budgetPicks)}
+            {renderProductCarousel(offerItems)}
           </View>
         )}
 
@@ -411,9 +407,9 @@ const styles = StyleSheet.create({
   hero: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: p(6),
     paddingHorizontal: H_PAD,
-    paddingVertical: p(20),
+    paddingTop: p(8),
+    paddingBottom: p(20),
     overflow: 'hidden',
   },
   heroText: { flex: 1, minWidth: 0, maxWidth: '72%', zIndex: 1 },

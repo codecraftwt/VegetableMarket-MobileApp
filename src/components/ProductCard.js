@@ -17,6 +17,7 @@ import { p } from '../utils/Responsive';
 import { COLORS, IMAGE_BASE_URL } from '../utils/theme';
 import { addToCart } from '../redux/slices/cartSlice';
 import { toggleWishlistItem } from '../redux/slices/wishlistSlice';
+import { getUnitInfo, formatMoney } from '../utils/unitPricing';
 
 // Constants
 const DEFAULT_IMAGE = require('../assets/vegebg.png');
@@ -61,28 +62,19 @@ const ProductCard = ({
 
   const productImage = useMemo(() => {
     if (item?.images?.length > 0) {
-      return { uri: `${IMAGE_BASE_URL}${item.images[0].image_path}` };
+      // Main image first; encode file names (they can contain spaces)
+      const main = item.images.find(img => img.is_main) || item.images[0];
+      return { uri: encodeURI(`${IMAGE_BASE_URL}${main.image_path}`) };
     }
     return DEFAULT_IMAGE;
   }, [item?.images]);
 
-  const priceValue = useMemo(
-    () => parseFloat(item?.price_per_kg ?? item?.price ?? 0) || 0,
-    [item?.price_per_kg, item?.price],
-  );
-
-  // Show MRP / discount only when the API actually provides a higher MRP
-  const mrpValue = useMemo(() => {
-    const mrp = parseFloat(item?.mrp ?? item?.original_price ?? item?.market_price);
-    return mrp && mrp > priceValue ? mrp : null;
-  }, [item?.mrp, item?.original_price, item?.market_price, priceValue]);
-
-  const discountPercent = mrpValue ? Math.round(((mrpValue - priceValue) / mrpValue) * 100) : 0;
-  const priceDisplay = `₹${Number.isInteger(priceValue) ? priceValue : priceValue.toFixed(2)}`;
-
-  const productUnit = useMemo(() => {
-    return item?.unit_type || item?.unit || 'kg';
-  }, [item?.unit_type, item?.unit]);
+  // All from the API: price_per_kg (MRP / unit), discount_price, unit.step / step_label / step_price
+  const unitInfo = useMemo(() => getUnitInfo(item), [item]);
+  // Price for one sell step, e.g. ₹60 per ½ dozen; MRP struck through when discounted
+  const priceDisplay = formatMoney(unitInfo.stepPrice);
+  const mrpDisplay = unitInfo.stepMrp ? formatMoney(unitInfo.stepMrp) : null;
+  const discountPercent = unitInfo.mrp ? Math.round((unitInfo.savePerUnit / unitInfo.mrp) * 100) : 0;
 
   const isOutOfStock = useMemo(() => {
     const quantityAvailable = item?.quantity_available;
@@ -171,7 +163,7 @@ const ProductCard = ({
     } else {
       try {
         setIsAddingToCart(true);
-        await dispatch(addToCart({ vegetable_id: item.id, quantity: 1 })).unwrap();
+        await dispatch(addToCart({ vegetable_id: item.id, quantity: getUnitInfo(item).min })).unwrap();
         setSuccessTitle(MODAL_TITLES.ADDED_TO_CART);
         setSuccessMessage(`${item.name} added to cart successfully!`);
         setShowSuccessModal(true);
@@ -219,7 +211,7 @@ const ProductCard = ({
 
           {discountPercent > 0 && (
             <View style={styles.discountBadge}>
-              <Text style={styles.discountText}>{discountPercent}% OFF</Text>
+              <Text style={styles.discountText}>Save {discountPercent}%</Text>
             </View>
           )}
 
@@ -270,13 +262,16 @@ const ProductCard = ({
             </TouchableOpacity>
           )}
         </View>
-        <Text style={styles.unitText}>per {productUnit}</Text>
+        <Text style={styles.unitText} numberOfLines={1}>per {unitInfo.stepLabel}</Text>
+        {unitInfo.step !== 1 ? (
+          <Text style={styles.unitSubText} numberOfLines={1}>{formatMoney(unitInfo.price)} / {unitInfo.label}</Text>
+        ) : null}
 
         {/* Price + ADD */}
         <View style={styles.footerRow}>
           <View style={styles.priceBlock}>
             <Text style={styles.productPrice}>{priceDisplay}</Text>
-            {mrpValue ? <Text style={styles.mrpText}>₹{mrpValue.toFixed(0)}</Text> : null}
+            {mrpDisplay ? <Text style={styles.mrpText}>{mrpDisplay}</Text> : null}
           </View>
           {showAddToCart && (
             <TouchableOpacity
@@ -288,8 +283,8 @@ const ProductCard = ({
               {isAddingToCart ? (
                 <ActivityIndicator size={14} color={COLORS.green} />
               ) : (
-                <Text style={[styles.addButtonText, isOutOfStock && styles.addButtonTextDisabled]}>
-                  ADD
+                <Text style={[styles.addButtonText, isOutOfStock && styles.addButtonTextDisabled]} numberOfLines={1}>
+                  {isOutOfStock ? 'Sold Out' : 'ADD'}
                 </Text>
               )}
             </TouchableOpacity>
@@ -349,8 +344,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    backgroundColor: COLORS.blue,
-    paddingHorizontal: p(6),
+    backgroundColor: COLORS.red,
+    paddingHorizontal: p(7),
     paddingVertical: p(2),
     borderBottomRightRadius: p(8),
   },
@@ -396,6 +391,11 @@ const styles = StyleSheet.create({
   unitText: {
     fontSize: p(11),
     color: COLORS.textMuted,
+    fontFamily: 'Poppins-Regular',
+  },
+  unitSubText: {
+    fontSize: p(10),
+    color: COLORS.textLight,
     fontFamily: 'Poppins-Regular',
   },
   footerRow: {

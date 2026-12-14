@@ -92,7 +92,8 @@ class FirebaseMessagingService {
         const user = JSON.parse(userInfo);
 
         // Use the correct API endpoint
-        const response = await fetch('https://kisancart.in/api/fcm-token', {
+        // const response = await fetch('https://kisancart.in/api/fcm-token', { // Live
+        const response = await fetch('http://10.0.3.87:8003/api/fcm-token', { // Local
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

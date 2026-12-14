@@ -18,7 +18,7 @@ import { CustomModal, SuccessModal, ErrorModal, ConfirmationModal, SkeletonLoade
 import { p } from '../../../utils/Responsive';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout, ROLES } from '../../../redux/slices/authSlice';
+import { logout, logoutUser, ROLES } from '../../../redux/slices/authSlice';
 import { fetchProfile, updateProfile, deleteProfile } from '../../../redux/slices/profileSlice';
 import { fetchWishlist, loadGuestWishlist } from '../../../redux/slices/wishlistSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
@@ -126,8 +126,9 @@ const ProfileScreen = ({ navigation }) => {
     setShowLogoutModal(true);
   };
 
-  const handleConfirmLogout = () => {
-    dispatch(logout());
+  const handleConfirmLogout = async () => {
+    // POST /logout (this device's token stops working), then clear the local session
+    await dispatch(logoutUser());
     navigation.reset({
       index: 0,
       routes: [{ name: 'App' }],

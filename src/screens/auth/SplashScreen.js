@@ -4,7 +4,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDispatch } from 'react-redux';
-import { checkAuthStatus } from '../../redux/slices/authSlice';
+import { checkAuthStatus, isUserVerified } from '../../redux/slices/authSlice';
 import { COLORS } from '../../utils/theme';
 import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from '../../components/StatusBarSpacer';
 
@@ -156,9 +156,7 @@ const SplashScreen = () => {
             const roleId = user?.role_id;
 
             if (user && roleId) {
-              const isUnverified =
-                user?.email_verified === false ||
-                (user?.email_verified !== true && user?.email_verified_at === null);
+              const isUnverified = !isUserVerified(user);
 
               if (isUnverified) {
                 navigation.replace('EmailVerification');

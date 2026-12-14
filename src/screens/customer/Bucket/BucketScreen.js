@@ -22,6 +22,7 @@ import { fetchWishlist, loadGuestWishlist } from '../../../redux/slices/wishlist
 import SuccessModal from '../../../components/SuccessModal';
 import ErrorModal from '../../../components/ErrorModal';
 import { useFocusEffect } from '@react-navigation/native';
+import { getUnitInfo } from '../../../utils/unitPricing';
 
 const BucketScreen = ({ navigation, route }) => {
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -92,7 +93,7 @@ const BucketScreen = ({ navigation, route }) => {
       // Update cart state immediately for badge
       dispatch(addItemToCart({
         vegetable_id: item.id,
-        quantity: 1,
+        quantity: getUnitInfo(item).min,
         vegetable: item
       }));
 
@@ -103,7 +104,7 @@ const BucketScreen = ({ navigation, route }) => {
       // Make API call in background
       dispatch(addToCart({ 
         vegetable_id: item.id, 
-        quantity: 1 
+        quantity: getUnitInfo(item).min 
       })).unwrap().then(() => {
         // Refresh cart data after successful API call
         dispatch(fetchCart());

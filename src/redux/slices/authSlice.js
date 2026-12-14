@@ -8,6 +8,123 @@ export const ROLES = {
   DELIVERY_BOY: { id: 4, name: 'Delivery Boy' },
 };
 
+// An account is verified if its mobile number was verified by OTP, or its email was verified
+export const isUserVerified = user =>
+  !!user?.phone_verified_at ||
+  user?.email_verified === true ||
+  (user?.email_verified !== false && user?.email_verified_at !== null);
+
+// Pull a readable message out of an API error (Laravel validation, plain message, network)
+export const getApiErrorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
+  const data = error?.response?.data;
+  if (data) {
+    if (data.errors && typeof data.errors === 'object') {
+      const first = Object.values(data.errors).flat().find(Boolean);
+      if (first) return String(first);
+    }
+    if (data.message) {
+      return data.message === 'Too Many Attempts.'
+        ? 'Too many attempts. Please wait a minute and try again.'
+        : data.message;
+    }
+  }
+  if (error?.request && !error?.response) return 'Unable to reach server. Please check your internet connection.';
+  return error?.message || fallback;
+};
+
+// OTP step 1: send an SMS code. purpose: 'register' | 'login' | 'reset' | 'change_phone'
+// Resolves to { challenge, phone, resend_in }
+export const sendOtp = createAsyncThunk('auth/sendOtp', async ({ purpose, phone }, { rejectWithValue }) => {
+  try {
+    const response = await api.post('otp/send', { purpose, phone });
+    return response.data.data;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Could not send the code. Please try again.'));
+  }
+});
+
+// After otp/verify (purpose: login) said needs_details: create a password-less customer account.
+// Resolves to { user, token }
+export const completeOtpSignup = createAsyncThunk(
+  'auth/completeOtpSignup',
+  async ({ verificationToken, name, email }, { rejectWithValue }) => {
+    try {
+      const cleanEmail = (email || '').replace(/\s/g, '');
+      const response = await api.post('otp/complete', {
+        verification_token: verificationToken,
+        name: (name || '').trim(),
+        ...(cleanEmail ? { email: cleanEmail } : {}),
+      });
+      return response.data.data;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Could not create your account. Please try again.'));
+    }
+  },
+);
+
+// Forgot password by SMS: after otp/verify (purpose: reset) set the new password.
+// The API logs out other devices and returns a new token + minimal user, so the full
+// user (role etc.) is loaded from GET /user. Resolves to { user, token, message }
+export const resetPasswordWithPhone = createAsyncThunk(
+  'auth/resetPasswordWithPhone',
+  async ({ verificationToken, password, confirmPassword }, { rejectWithValue }) => {
+    try {
+      const response = await api.post('password/phone', {
+        verification_token: verificationToken,
+        password,
+        password_confirmation: confirmPassword,
+      });
+      const { token, user } = response.data.data;
+      let fullUser = user;
+      try {
+        const me = await api.get('user', { headers: { Authorization: `Bearer ${token}` } });
+        if (me.data?.id) fullUser = me.data;
+      } catch (e) {
+        // Fall back to the minimal user from the reset response
+      }
+      return { user: fullUser, token, message: response.data.message };
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Could not reset your password. Please try again.'));
+    }
+  },
+);
+
+// Change mobile number: after otp/verify (purpose: change_phone). Resolves to { phone, message }
+export const changePhoneNumber = createAsyncThunk(
+  'auth/changePhoneNumber',
+  async ({ verificationToken }, { rejectWithValue }) => {
+    try {
+      const response = await api.post('profile/phone', { verification_token: verificationToken });
+      return { phone: response.data?.data?.user?.phone, message: response.data?.message };
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Could not change your mobile number. Please try again.'));
+    }
+  },
+);
+
+// Log out on the server (this device's token stops working), then clear the local session.
+// Local logout always happens, even if the request fails (offline / token already invalid).
+export const logoutUser = createAsyncThunk('auth/logoutUser', async (_, { dispatch }) => {
+  try {
+    await api.post('logout', null, { timeout: 5000 });
+  } catch (error) {
+    // ignore
+  }
+  dispatch(authSlice.actions.logout());
+  return true;
+});
+
+// OTP step 2: check the SMS code. For 'register' resolves to { verified, verification_token, expires_in }.
+// For 'login': { user, token } for an existing account, or { needs_details, verification_token } for a new number
+export const verifyOtp = createAsyncThunk('auth/verifyOtp', async ({ purpose, challenge, otp }, { rejectWithValue }) => {
+  try {
+    const response = await api.post('otp/verify', { purpose, challenge, otp });
+    return response.data.data;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Could not verify the code. Please try again.'));
+  }
+});
+
 // Async thunk for user registration
 export const registerUser = createAsyncThunk(
   'auth/register',
@@ -18,17 +135,19 @@ export const registerUser = createAsyncThunk(
         role => role.name === userData.role,
       )?.id;
 
+      // Send clean values: keyboards often add a trailing space (e.g. after autocomplete),
+      // which the app ignores in validation but the server rejects as an invalid email
+      const email = (userData.email || '').replace(/\s/g, '');
       const apiData = {
-        ...userData,
-        // Send clean values: keyboards often add a trailing space (e.g. after autocomplete),
-        // which the app ignores in validation but the server rejects as an invalid email
         name: (userData.name || '').trim(),
-        email: (userData.email || '').replace(/\s/g, ''),
         phone: (userData.phone || '').trim(),
         role_id: roleId,
+        password: userData.password,
         password_confirmation: userData.confirmPassword,
-        // Remove confirmPassword as it's not needed by API
-        confirmPassword: undefined,
+        // Email is optional when the number is verified by OTP
+        ...(email ? { email } : {}),
+        // Token from otp/verify (purpose: register): the account is verified at once
+        ...(userData.verificationToken ? { verification_token: userData.verificationToken } : {}),
       };
 
       const response = await api.post('register', apiData);
@@ -131,7 +250,7 @@ export const loginUser = createAsyncThunk(
       const response = await api.post('login', loginData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Login failed');
+      return rejectWithValue(getApiErrorMessage(error, 'Login failed'));
     }
   },
 );
@@ -152,29 +271,28 @@ export const checkAuthStatus = createAsyncThunk(
         // Parse user data
         const user = JSON.parse(userData);
 
-        // Validate token with server
+        // Validate token with server. GET /user returns the user object itself (no wrapper)
         try {
-          const response = await api.get('profile', {
+          const response = await api.get('user', {
             headers: { Authorization: `Bearer ${token}` }
           });
-
-          if (response.data.success) {
-            // Token is valid, return the stored data
-            return {
-              user,
-              token,
-            };
-          } else {
-            // Token is invalid, clear storage
+          const freshUser = response.data?.id ? { ...user, ...response.data } : user;
+          await AsyncStorage.default.setItem('user', JSON.stringify(freshUser));
+          return { user: freshUser, token };
+        } catch (error) {
+          const status = error.response?.status;
+          if (status === 403) {
+            // Token valid but account not verified yet → keep it, Splash shows email verification
+            return { user: { ...user, email_verified: false, phone_verified_at: null }, token };
+          }
+          if (status === 401) {
+            // Token logged out / invalid
             await AsyncStorage.default.removeItem('token');
             await AsyncStorage.default.removeItem('user');
             return null;
           }
-        } catch (error) {
-          // Token validation failed, clear storage
-          await AsyncStorage.default.removeItem('token');
-          await AsyncStorage.default.removeItem('user');
-          return null;
+          // Network / server error: keep the stored session instead of logging the user out
+          return { user, token };
         }
       } else {
         // No stored data, user is not logged in
@@ -232,6 +350,25 @@ const authSlice = createSlice({
       state.resetPasswordError = null;
       state.resetPasswordMessage = null;
     },
+    // Store a session from an OTP login / otp/complete. The SMS code proved the number,
+    // so the user is logged in without email verification.
+    setAuthSession: (state, action) => {
+      const { token } = action.payload;
+      // Mark the number verified so a relaunch (Splash / checkAuthStatus) doesn't ask for email verification
+      const user = {
+        ...action.payload.user,
+        phone_verified_at: action.payload.user?.phone_verified_at || new Date().toISOString(),
+      };
+      state.user = user;
+      state.token = token;
+      state.isLoggedIn = true;
+      state.emailVerified = true;
+      state.error = null;
+      import('@react-native-async-storage/async-storage').then(AsyncStorage => {
+        AsyncStorage.default.setItem('token', token).catch(() => {});
+        AsyncStorage.default.setItem('user', JSON.stringify(user)).catch(() => {});
+      });
+    },
     clearAuth: state => {
       state.user = null;
       state.token = null;
@@ -274,6 +411,16 @@ const authSlice = createSlice({
     },
   },
   extraReducers: builder => {
+    // New mobile number is the login number and verified: update the stored user
+    builder.addCase(changePhoneNumber.fulfilled, (state, action) => {
+      if (!state.user || !action.payload?.phone) return;
+      state.user = { ...state.user, phone: action.payload.phone, phone_verified_at: new Date().toISOString() };
+      const user = state.user;
+      import('@react-native-async-storage/async-storage').then(AsyncStorage => {
+        AsyncStorage.default.setItem('user', JSON.stringify(user)).catch(() => {});
+      });
+    });
+
     // Register user
     builder
       .addCase(registerUser.pending, state => {
@@ -285,9 +432,11 @@ const authSlice = createSlice({
         // Access user and token from the nested data structure
         state.user = action.payload.data.user;
         state.token = action.payload.data.token;
-        // Do not mark logged-in until email verified
-        state.isLoggedIn = false;
-        state.emailVerified = false;
+        // Registered with an OTP-verified mobile number → logged in at once.
+        // Otherwise (email-only signup) wait for email verification.
+        const verified = isUserVerified(action.payload.data.user);
+        state.isLoggedIn = verified;
+        state.emailVerified = verified;
         state.error = null;
         // Store token in AsyncStorage with lazy import
         import('@react-native-async-storage/async-storage').then(AsyncStorage => {
@@ -318,10 +467,7 @@ const authSlice = createSlice({
         state.token = action.payload.data.token;
         state.emailVerified = user?.email_verified ?? state.emailVerified;
         // Only mark logged in once email is verified so protected APIs don't fire 403s
-        const isVerified =
-          user?.email_verified === true ||
-          (user?.email_verified !== false && user?.email_verified_at !== null);
-        state.isLoggedIn = isVerified;
+        state.isLoggedIn = isUserVerified(user);
         state.error = null;
         // Store token in AsyncStorage with lazy import
         import('@react-native-async-storage/async-storage').then(AsyncStorage => {
@@ -351,10 +497,7 @@ const authSlice = createSlice({
           state.user = user;
           state.token = action.payload.token;
           state.emailVerified = user?.email_verified ?? state.emailVerified;
-          const isVerified =
-            user?.email_verified === true ||
-            (user?.email_verified !== false && user?.email_verified_at !== null);
-          state.isLoggedIn = isVerified;
+          state.isLoggedIn = isUserVerified(user);
           state.error = null;
         }
       })
@@ -371,8 +514,10 @@ const authSlice = createSlice({
       })
       .addCase(checkEmailVerified.fulfilled, (state, action) => {
         state.verificationLoading = false;
-        state.emailVerified =
-          (action.payload?.email_verified ?? action.payload?.data?.email_verified) === true;
+        // GET email/verified → { email_verified, phone_verified, verified }.
+        // `verified` is what counts: the email OR the mobile number is verified.
+        const payload = action.payload?.data ?? action.payload ?? {};
+        state.emailVerified = (payload.verified ?? payload.email_verified) === true;
         // Don't set isLoggedIn to true here - let EmailVerificationScreen handle navigation
       })
       .addCase(checkEmailVerified.rejected, (state, action) => {
@@ -465,7 +610,7 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError, clearAuth, logout, clearVerificationState, clearForgotPasswordState } = authSlice.actions;
+export const { clearError, clearAuth, setAuthSession, logout, clearVerificationState, clearForgotPasswordState } = authSlice.actions;
 export default authSlice.reducer;
 
 // New thunks for email verification flow
@@ -485,7 +630,7 @@ export const checkEmailVerified = createAsyncThunk(
       });
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Verification check failed');
+      return rejectWithValue(getApiErrorMessage(error, 'Verification check failed'));
     }
   }
 );
@@ -506,7 +651,8 @@ export const resendVerificationEmail = createAsyncThunk(
       });
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Resend failed');
+      // 400 "Email already verified.", 422 "This account has no email..."
+      return rejectWithValue(getApiErrorMessage(error, 'Resend failed'));
     }
   }
 );
@@ -519,11 +665,7 @@ export const forgotPassword = createAsyncThunk(
       const response = await api.post('forgot-password', { email });
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || 
-        error.response?.data?.error || 
-        'Failed to send password reset link'
-      );
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to send password reset link'));
     }
   }
 );
@@ -535,11 +677,7 @@ export const resendPasswordReset = createAsyncThunk(
       const response = await api.post('resend-password-reset', { email });
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || 
-        error.response?.data?.error || 
-        'Failed to resend password reset link'
-      );
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to resend password reset link'));
     }
   }
 );
@@ -579,11 +717,8 @@ export const resetPassword = createAsyncThunk(
       
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || 
-        error.response?.data?.error || 
-        'Failed to reset password'
-      );
+      // 422 on `token`: "This reset link is not valid or has expired..."
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to reset password'));
     }
   }
 );

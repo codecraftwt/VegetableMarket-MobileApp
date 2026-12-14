@@ -20,6 +20,7 @@ import { fetchVegetables } from '../../../redux/slices/vegetablesSlice';
 import { addToCart } from '../../../redux/slices/cartSlice';
 import SuccessModal from '../../../components/SuccessModal';
 import ErrorModal from '../../../components/ErrorModal';
+import { getUnitInfo } from '../../../utils/unitPricing';
 
 const CategoryProductsScreen = ({ navigation, route }) => {
   const { category } = route.params;
@@ -71,7 +72,7 @@ const CategoryProductsScreen = ({ navigation, route }) => {
     try {
       await dispatch(addToCart({ 
         vegetable_id: item.id, 
-        quantity: 1 
+        quantity: getUnitInfo(item).min 
       })).unwrap();
       
       // Show success modal

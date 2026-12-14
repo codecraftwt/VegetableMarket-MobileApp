@@ -18,7 +18,7 @@ import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout, ROLES } from '../../../redux/slices/authSlice';
+import { logout, logoutUser, ROLES } from '../../../redux/slices/authSlice';
 import { fetchProfile, updateProfile, deleteProfile } from '../../../redux/slices/profileSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
@@ -86,8 +86,9 @@ const FarmerProfileScreen = ({ navigation }) => {
     }
   };
 
-  const handleConfirmLogout = () => {
-    dispatch(logout());
+  const handleConfirmLogout = async () => {
+    // POST /logout (this device's token stops working), then clear the local session
+    await dispatch(logoutUser());
     navigation.reset({
       index: 0,
       routes: [{ name: 'App' }],
