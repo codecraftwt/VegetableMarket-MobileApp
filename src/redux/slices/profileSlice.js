@@ -123,17 +123,9 @@ export const updateProfile = createAsyncThunk(
       } else if (error.response?.status === 403) {
         errorMessage = 'Access denied. You do not have permission to update profile.';
       } else if (error.response?.status === 422) {
-        // Provide more specific validation error message
-        if (error.response.data?.message) {
-          errorMessage = `Validation error: ${error.response.data.message}`;
-        } else if (error.response.data?.errors) {
-          const errorDetails = Object.entries(error.response.data.errors)
-            .map(([field, messages]) => `${field}: ${messages.join(', ')}`)
-            .join('; ');
-          errorMessage = `Validation errors: ${errorDetails}`;
-        } else {
-          errorMessage = 'Validation error. Please check your input.';
-        }
+        // The field message, e.g. "Please verify your new mobile number with the code we send by SMS.",
+        // "This number belongs to another account.", "The pincode field is required."
+        errorMessage = getApiErrorMessage(error, 'Please check your details and try again.');
       } else if (error.response?.status >= 500) {
         errorMessage = 'Server error. Please try again later.';
       } else if (error.response?.data?.message) {
@@ -157,7 +149,7 @@ export const deleteProfile = createAsyncThunk(
       const response = await api.post('/profile/delete');
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to delete profile');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to delete profile'));
     }
   }
 );

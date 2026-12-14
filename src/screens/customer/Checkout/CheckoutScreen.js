@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -16,8 +16,10 @@ import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
-import { fetchCart } from '../../../redux/slices/cartSlice';
-import { fetchProfile, setPrimaryAddress } from '../../../redux/slices/profileSlice';
+import { fetchCart, applyCartCoupon, removeCartCoupon, fetchCoupons } from '../../../redux/slices/cartSlice';
+import { getUnitInfo, formatQuantity, formatMoney, withProductInfo } from '../../../utils/unitPricing';
+import { fetchProfile, setPrimaryAddress as setPrimaryAddressLocal } from '../../../redux/slices/profileSlice';
+import { setPrimaryAddress } from '../../../redux/slices/addressesSlice';
 import { placeOrder, verifyRazorpayPayment, clearOrderData } from '../../../redux/slices/ordersSlice';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import RazorpayCheckout from 'react-native-razorpay';
@@ -26,8 +28,23 @@ import { useFocusEffect } from '@react-navigation/native';
 const CheckoutScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
-  const { totalAmount, loading, cartItems, addresses: cartAddresses, paymentSettings } = useSelector(state => state.cart);
+  const {
+    totalAmount,
+    loading,
+    cartItems,
+    addresses: cartAddresses,
+    paymentSettings,
+    bill,
+    coupon, // bill.coupon from the server: { code, label, problem, free_delivery } or null
+    savings,
+    freeDelivery,
+    finalAmount: cartFinalAmount,
+    availableCoupons,
+    couponLoading,
+  } = useSelector(state => state.cart);
   const { user, profile, loading: profileLoading } = useSelector(state => state.profile);
+  // Unit details (step, pcs, MRP) for the bill lines come from GET /vegetables
+  const vegetables = useSelector(state => state.vegetables.vegetables) || [];
   const { isLoggedIn } = useSelector(state => state.auth);
 
 
@@ -66,12 +83,19 @@ const CheckoutScreen = ({ navigation }) => {
   const [paymentCancelled, setPaymentCancelled] = useState(false);
   const [isSilentRefresh, setIsSilentRefresh] = useState(false);
 
-  // Coupon state
+  // Coupon input (the applied coupon itself lives on the server cart: state.cart.coupon)
   const [couponCode, setCouponCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState('');
-  const [localDiscountAmount, setLocalDiscountAmount] = useState(0);
-  const [localFinalAmount, setLocalFinalAmount] = useState(0);
+  const [couponMessage, setCouponMessage] = useState('');
+  const [showAllCoupons, setShowAllCoupons] = useState(false);
+  // Collapsed "Apply a coupon (N available) ⌄" row; opens to show the code box and offers
+  const [couponOpen, setCouponOpen] = useState(false);
+  // Success popups that should not leave Checkout when closed (e.g. primary address updated)
+  const stayOnSuccessClose = useRef(false);
+
+  // Amount to pay: the server's bill total (includes coupon, delivery and other fees)
+  const num = v => Number(v) || 0;
+  const payableAmount = bill ? num(bill.total ?? cartFinalAmount) : num(cartFinalAmount ?? totalAmount);
 
   // Use addresses from cart instead of profile
   const addresses = cartAddresses || [];
@@ -92,6 +116,7 @@ const CheckoutScreen = ({ navigation }) => {
     if (!isLoggedIn) return;
 
     dispatch(fetchCart());
+    dispatch(fetchCoupons());
     dispatch(fetchProfile()); // Fetch profile to ensure user data is available
 
     // Cleanup function
@@ -115,12 +140,10 @@ const CheckoutScreen = ({ navigation }) => {
       setSuccessMessage('');
       setErrorMessage('');
 
-      // Clear coupon state
+      // Clear coupon input (an applied coupon stays on the server cart)
       setCouponCode('');
-      setAppliedCoupon(null);
       setCouponError('');
-      setLocalDiscountAmount(0);
-      setLocalFinalAmount(0);
+      setCouponMessage('');
 
       // Reset payment cancelled flag
       setPaymentCancelled(false);
@@ -359,11 +382,12 @@ const CheckoutScreen = ({ navigation }) => {
           updated_at: item.updated_at,
         }
       })),
-      // Add coupon data if coupon is applied
-      ...(appliedCoupon && {
-        coupon_id: couponData?.coupon_id || 1, // Use server coupon_id if available, fallback to 1
-        discount_amount: localDiscountAmount || discountAmount || 0,
-        final_amount: localFinalAmount || finalAmount || totalAmount
+      // Coupon is on the server cart; send the server's bill amounts
+      ...(coupon && {
+        ...(couponData?.coupon_id ? { coupon_id: couponData.coupon_id } : {}),
+        coupon_code: coupon.code,
+        discount_amount: Number(bill?.discount) || discountAmount || 0,
+        final_amount: payableAmount,
       })
     };
 
@@ -377,7 +401,7 @@ const CheckoutScreen = ({ navigation }) => {
       setErrorMessage('Failed to verify payment. Please contact support.');
       setShowErrorModal(true);
     }
-  }, [razorpayOrderId, user, profile, selectedAddress, totalAmount, cartItems, dispatch, appliedCoupon, couponData, localDiscountAmount, localFinalAmount, discountAmount, finalAmount]);
+  }, [razorpayOrderId, user, profile, selectedAddress, totalAmount, cartItems, dispatch, coupon, couponData, bill, discountAmount, payableAmount]);
 
   const handleRazorpayPayment = useCallback(() => {
     if (!razorpayKey || !razorpayOrderId || !razorpayAmount) {
@@ -473,16 +497,16 @@ const CheckoutScreen = ({ navigation }) => {
       normalizedPaymentMethod = 'RAZORPAY';
     }
 
+    // The applied coupon is saved on the cart, so POST /place-order picks it up by itself
     const orderData = {
       address_id: selectedAddress.id,
       payment_method: normalizedPaymentMethod,
-      ...(appliedCoupon && { coupon_code: appliedCoupon.trim() })
     };
     dispatch(placeOrder(orderData));
   };
 
   const handleAddNewAddress = () => {
-    navigation.navigate('ProfileEdit', { activeTab: 'address', fromCheckout: true });
+    navigation.navigate('ProfileEdit', { activeTab: 'address', addNewAddress: true, fromCheckout: true });
   };
 
   const handleEditAddress = (address) => {
@@ -494,14 +518,23 @@ const CheckoutScreen = ({ navigation }) => {
     setShowSetPrimaryModal(true);
   };
 
-  const handleSetPrimaryAddress = () => {
-    if (addressToSetPrimary) {
-      dispatch(setPrimaryAddress(addressToSetPrimary));
-      setSelectedAddress(addressToSetPrimary);
-      setShowSetPrimaryModal(false);
-      setAddressToSetPrimary(null);
+  // POST /address/{id}/set-primary, then reload the cart (its addresses carry is_primary)
+  const handleSetPrimaryAddress = async () => {
+    if (!addressToSetPrimary) return;
+    const address = addressToSetPrimary;
+    setShowSetPrimaryModal(false);
+    setAddressToSetPrimary(null);
+    try {
+      await dispatch(setPrimaryAddress(address.id)).unwrap();
+      dispatch(setPrimaryAddressLocal(address));
+      setSelectedAddress(address);
+      dispatch(fetchCart({ silent: true }));
+      stayOnSuccessClose.current = true;
       setSuccessMessage('Primary address updated successfully!');
       setShowSuccessModal(true);
+    } catch (error) {
+      setErrorMessage(error?.message || 'Failed to set primary address. Please try again.');
+      setShowErrorModal(true);
     }
   };
 
@@ -517,48 +550,49 @@ const CheckoutScreen = ({ navigation }) => {
     setSelectedPaymentMethod(payment);
   };
 
-  const handleApplyCoupon = () => {
-    if (!couponCode.trim()) {
+  // POST /cart/coupon — the server checks expiry, minimum order, usage limits and products.
+  // 422 messages: "The coupon NOPE doesn't exist.", "Add ₹220.00 more to use BIG50 …", "… has expired." …
+  const handleApplyCoupon = async (code = couponCode) => {
+    const trimmed = (code || '').trim();
+    if (!trimmed) {
       setCouponError('Please enter a coupon code');
       return;
     }
-
-    // Check minimum order amount for coupon (₹100)
-    const minimumOrderAmount = 100;
-    if (totalAmount < minimumOrderAmount) {
-      setCouponError(`Minimum order amount for this coupon is ₹${minimumOrderAmount}.00`);
-      return;
+    setCouponError('');
+    setCouponMessage('');
+    try {
+      const result = await dispatch(applyCartCoupon(trimmed)).unwrap();
+      setCouponCode('');
+      setShowAllCoupons(false);
+      setCouponMessage(result?.message || `Coupon ${trimmed.toUpperCase()} applied.`);
+    } catch (message) {
+      setCouponCode(trimmed);
+      setCouponError(message);
     }
-
-    // Calculate local discount (10% for "save10" coupon)
-    let discountPercent = 0;
-    if (couponCode.trim().toLowerCase() === 'save10') {
-      discountPercent = 0.10; // 10% discount
-    }
-
-    if (discountPercent > 0) {
-      const discount = totalAmount * discountPercent;
-      const finalAmount = totalAmount - discount;
-
-      setAppliedCoupon(couponCode.trim());
-      setLocalDiscountAmount(discount);
-      setLocalFinalAmount(finalAmount);
-      setCouponError('');
-    } else {
-      setCouponError('Invalid coupon code');
-    }
+    // Full bill + updated coupon list ("Add ₹X more…" problems change with the cart)
+    dispatch(fetchCart({ silent: true }));
+    dispatch(fetchCoupons());
   };
 
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
-    setCouponCode('');
+  // DELETE /cart/coupon
+  const handleRemoveCoupon = async () => {
     setCouponError('');
-    setLocalDiscountAmount(0);
-    setLocalFinalAmount(0);
+    setCouponMessage('');
+    try {
+      await dispatch(removeCartCoupon()).unwrap();
+    } catch (message) {
+      setCouponError(message);
+    }
+    dispatch(fetchCart({ silent: true }));
+    dispatch(fetchCoupons());
   };
 
   const handleSuccessModalClose = () => {
     setShowSuccessModal(false);
+    if (stayOnSuccessClose.current) {
+      stayOnSuccessClose.current = false;
+      return;
+    }
     // Clear order data after closing modal
     dispatch(clearOrderData());
     // Navigate to App (BottomTabNavigator) and then to BucketTab
@@ -591,12 +625,9 @@ const CheckoutScreen = ({ navigation }) => {
       setShowSuccessModal(false);
       setShowConfirmPaymentModal(false);
       
-      // Reset coupon state
+      // Reset coupon input
       setCouponCode('');
-      setAppliedCoupon(null);
       setCouponError('');
-      setLocalDiscountAmount(0);
-      setLocalFinalAmount(0);
       
       setSelectedAddress(null);
       setSelectedPaymentMethod(null);
@@ -642,11 +673,12 @@ const CheckoutScreen = ({ navigation }) => {
             updated_at: item.updated_at,
           }
         })),
-        // Add coupon data if coupon is applied
-        ...(appliedCoupon && {
-          coupon_id: couponData?.coupon_id || 1,
-          discount_amount: localDiscountAmount || discountAmount || 0,
-          final_amount: localFinalAmount || finalAmount || totalAmount
+        // Coupon is on the server cart; send the server's bill amounts
+        ...(coupon && {
+          ...(couponData?.coupon_id ? { coupon_id: couponData.coupon_id } : {}),
+          coupon_code: coupon.code,
+          discount_amount: Number(bill?.discount) || discountAmount || 0,
+          final_amount: payableAmount,
         })
       };
       dispatch(verifyRazorpayPayment(paymentData));
@@ -693,7 +725,6 @@ const CheckoutScreen = ({ navigation }) => {
     }
   };
 
-  const payableAmount = appliedCoupon && localFinalAmount > 0 ? localFinalAmount : totalAmount;
   const isPlacing = placeOrderLoading || paymentVerificationLoading;
   const canProceed = !!selectedAddress && !!selectedPaymentMethod && !isPlacing;
 
@@ -904,57 +935,117 @@ const CheckoutScreen = ({ navigation }) => {
           )}
         </View>
 
-        {/* Coupon Section */}
+        {/* Coupon Section: POST/DELETE /cart/coupon, offers from GET /coupons */}
         <View style={styles.section}>
-          {renderSectionHeader('pricetag-outline', 'Apply coupon')}
-          {appliedCoupon ? (
-            <View style={styles.appliedCouponContainer}>
-              <Ionicons name="checkmark-circle" size={p(20)} color={COLORS.green} />
-              <View style={styles.optionContent}>
-                <Text style={styles.appliedCouponText}>'{appliedCoupon}' applied</Text>
-                {localDiscountAmount > 0 && (
-                  <Text style={styles.appliedCouponSub}>You save ₹{localDiscountAmount.toFixed(2)}</Text>
-                )}
+          {/* Tappable header: Apply a coupon (N available) ⌄ */}
+          <TouchableOpacity
+            style={styles.couponHeader}
+            onPress={() => setCouponOpen(v => !v)}
+            activeOpacity={0.7}
+            disabled={!!coupon}
+          >
+            <Ionicons name="pricetag-outline" size={p(18)} color={COLORS.green} />
+            <Text style={styles.couponHeaderTitle}>
+              {coupon ? 'Coupon applied' : 'Apply a coupon'}
+              {!coupon && availableCoupons.length > 0 ? (
+                <Text style={styles.couponHeaderCount}> ({availableCoupons.length} available)</Text>
+              ) : null}
+            </Text>
+            {!coupon && (
+              <Ionicons name={couponOpen ? 'chevron-up' : 'chevron-down'} size={p(18)} color={COLORS.text} />
+            )}
+          </TouchableOpacity>
+
+          {coupon ? (
+            <>
+              <View style={[styles.appliedCouponContainer, styles.couponBodyTop]}>
+                <Ionicons name="checkmark-circle" size={p(20)} color={COLORS.green} />
+                <View style={styles.optionContent}>
+                  <Text style={styles.appliedCouponText}>'{coupon.code}' applied</Text>
+                  {coupon.label ? <Text style={styles.appliedCouponSub}>{coupon.label}</Text> : null}
+                </View>
+                <TouchableOpacity onPress={handleRemoveCoupon} activeOpacity={0.7} disabled={couponLoading}>
+                  {couponLoading ? (
+                    <ActivityIndicator size="small" color={COLORS.red} />
+                  ) : (
+                    <Text style={styles.removeCouponText}>Remove</Text>
+                  )}
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity onPress={handleRemoveCoupon} activeOpacity={0.7}>
-                <Text style={styles.removeCouponText}>Remove</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={[styles.couponInputContainer, couponError ? styles.couponInputError : null]}>
-              <Ionicons name="ticket-outline" size={p(18)} color={COLORS.textLight} />
-              <TextInput
-                style={styles.couponInput}
-                placeholder="Enter coupon code"
-                placeholderTextColor={COLORS.textLight}
-                value={couponCode}
-                onChangeText={text => {
-                  setCouponCode(text);
-                  if (couponError) setCouponError('');
-                }}
-                autoCapitalize="characters"
-                autoCorrect={false}
-              />
-              <TouchableOpacity
-                style={styles.applyCouponButton}
-                onPress={handleApplyCoupon}
-                disabled={!couponCode.trim()}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.applyCouponButtonText, !couponCode.trim() && styles.applyDisabled]}>Apply</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+              {/* Applied but no longer valid for this cart (e.g. "Add ₹X more…") */}
+              {coupon.problem ? (
+                <View style={styles.couponInfoContainer}>
+                  <Ionicons name="alert-circle-outline" size={p(14)} color="#B7791F" />
+                  <Text style={[styles.couponInfoText, styles.couponProblemText]}>{coupon.problem}</Text>
+                </View>
+              ) : null}
+            </>
+          ) : couponOpen ? (
+            <>
+              <View style={[styles.couponInputContainer, styles.couponBodyTop, couponError ? styles.couponInputError : null]}>
+                <Ionicons name="ticket-outline" size={p(18)} color={COLORS.textLight} />
+                <TextInput
+                  style={styles.couponInput}
+                  placeholder="Enter coupon code"
+                  placeholderTextColor={COLORS.textLight}
+                  value={couponCode}
+                  onChangeText={text => {
+                    setCouponCode(text.toUpperCase());
+                    if (couponError) setCouponError('');
+                  }}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={() => handleApplyCoupon()}
+                  editable={!couponLoading}
+                />
+                <TouchableOpacity
+                  style={styles.applyCouponButton}
+                  onPress={() => handleApplyCoupon()}
+                  disabled={!couponCode.trim() || couponLoading}
+                  activeOpacity={0.7}
+                >
+                  {couponLoading ? (
+                    <ActivityIndicator size="small" color={COLORS.green} />
+                  ) : (
+                    <Text style={[styles.applyCouponButtonText, !couponCode.trim() && styles.applyDisabled]}>Apply</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Available offers (GET /coupons); "problem" explains why one can't be used yet */}
+              {(showAllCoupons ? availableCoupons : availableCoupons.slice(0, 3)).map(item => (
+                <View key={item.code} style={styles.offerRow}>
+                  <View style={styles.flex1}>
+                    <Text style={styles.offerCode}>{item.code}</Text>
+                    <Text style={styles.offerText}>
+                      {[item.label, item.note].filter(Boolean).join(' · ')}
+                    </Text>
+                    {item.problem ? <Text style={styles.offerProblem}>{item.problem}</Text> : null}
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => handleApplyCoupon(item.code)}
+                    disabled={!!item.problem || couponLoading}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.offerApply, (item.problem || couponLoading) && styles.applyDisabled]}>Apply</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {availableCoupons.length > 3 && (
+                <TouchableOpacity onPress={() => setShowAllCoupons(v => !v)} activeOpacity={0.7}>
+                  <Text style={styles.offerToggle}>
+                    {showAllCoupons ? 'Show less' : `View all ${availableCoupons.length} coupons`}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </>
+          ) : null}
           {couponError ? <Text style={styles.couponErrorText}>{couponError}</Text> : null}
-          {!appliedCoupon && totalAmount < 100 && (
-            <View style={styles.couponInfoContainer}>
-              <Ionicons name="information-circle-outline" size={p(14)} color={COLORS.textMuted} />
-              <Text style={styles.couponInfoText}>Minimum order ₹100 required for coupon</Text>
-            </View>
-          )}
+          {!couponError && couponMessage && coupon ? <Text style={styles.couponSuccessText}>{couponMessage}</Text> : null}
         </View>
 
-        {/* Order Summary */}
+        {/* Bill details: from the server bill (GET /cart / POST /cart/coupon) */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeaderLeft}>
@@ -968,54 +1059,81 @@ const CheckoutScreen = ({ navigation }) => {
             </Text>
           </View>
 
-          {cartItems.map((item) => (
-            <View key={item.id} style={styles.cartItemRow}>
-              <View style={styles.cartItemDot} />
-              <View style={styles.cartItemInfo}>
-                <Text style={styles.cartItemName} numberOfLines={1}>{item.name}</Text>
-                <Text style={styles.cartItemDetails}>
-                  {item.quantity_kg} {item.unit_type} × ₹{item.price_per_kg}
-                </Text>
+          {cartItems.map((item) => {
+            const info = getUnitInfo(withProductInfo(item, vegetables));
+            const qty = Number(item.quantity_kg ?? item.quantity) || 0;
+            return (
+              <View key={item.id} style={styles.cartItemRow}>
+                <View style={styles.cartItemDot} />
+                <View style={styles.cartItemInfo}>
+                  <Text style={styles.cartItemName} numberOfLines={1}>{item.name || item.vegetable?.name}</Text>
+                  <Text style={styles.cartItemDetails}>
+                    {formatQuantity(qty, info)} × {formatMoney(info.price)} / {info.label}
+                  </Text>
+                </View>
+                <Text style={styles.cartItemSubtotal}>{formatMoney(item.subtotal ?? info.price * qty)}</Text>
               </View>
-              <Text style={styles.cartItemSubtotal}>₹{item.subtotal}</Text>
-            </View>
-          ))}
+            );
+          })}
 
           <View style={styles.summaryDivider} />
 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Item total</Text>
-            <Text style={styles.summaryValue}>₹{totalAmount.toFixed(2)}</Text>
+            <Text style={styles.summaryValue}>
+              {bill && num(bill.items_original_total) > num(bill.items_total) ? (
+                <Text style={styles.strikeValue}>{bill.items_original_total_label || formatMoney(bill.items_original_total)}  </Text>
+              ) : null}
+              {bill ? bill.items_total_label || formatMoney(bill.items_total) : formatMoney(totalAmount)}
+            </Text>
           </View>
+          {bill && num(bill.discount) > 0 && (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Coupon discount{coupon?.code ? ` (${coupon.code})` : ''}</Text>
+              <Text style={styles.discountValue}>{bill.discount_label || `−${formatMoney(bill.discount)}`}</Text>
+            </View>
+          )}
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Delivery fee</Text>
-            <Text style={styles.freeText}>FREE</Text>
+            {bill && num(bill.delivery_fee) > 0 ? (
+              <Text style={styles.summaryValue}>{bill.delivery_fee_label || formatMoney(bill.delivery_fee)}</Text>
+            ) : (
+              <Text style={styles.freeText}>{bill?.delivery_fee_label || 'FREE'}</Text>
+            )}
           </View>
-          {appliedCoupon && localDiscountAmount > 0 && (
+          {bill && num(bill.handling_fee) > 0 && (
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Coupon discount</Text>
-              <Text style={styles.discountValue}>-₹{localDiscountAmount.toFixed(2)}</Text>
+              <Text style={styles.summaryLabel}>Handling fee</Text>
+              <Text style={styles.summaryValue}>{bill.handling_fee_label || formatMoney(bill.handling_fee)}</Text>
+            </View>
+          )}
+          {bill && num(bill.small_cart_fee) > 0 && (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Small cart fee</Text>
+              <Text style={styles.summaryValue}>{bill.small_cart_fee_label || formatMoney(bill.small_cart_fee)}</Text>
             </View>
           )}
           <View style={styles.totalRow}>
             <Text style={styles.grandTotalLabel}>To pay</Text>
-            <Text style={styles.grandTotalValue}>₹{payableAmount.toFixed(2)}</Text>
+            <Text style={styles.grandTotalValue}>{bill?.total_label || formatMoney(payableAmount)}</Text>
           </View>
 
-          {appliedCoupon && localDiscountAmount > 0 && (
+          {num(savings) > 0 && (
             <View style={styles.savingsBanner}>
               <Ionicons name="sparkles-outline" size={p(15)} color={COLORS.green} />
-              <Text style={styles.savingsText}>You're saving ₹{localDiscountAmount.toFixed(2)} on this order</Text>
+              <Text style={styles.savingsText}>You save {formatMoney(savings)} on this order</Text>
             </View>
           )}
         </View>
 
         {/* Delivery Information */}
         <View style={styles.infoStrip}>
-          <View style={styles.infoItem}>
-            <Ionicons name="bicycle-outline" size={p(16)} color={COLORS.green} />
-            <Text style={styles.infoText}>Free delivery on orders above ₹100</Text>
-          </View>
+          {freeDelivery?.text ? (
+            <View style={styles.infoItem}>
+              <Ionicons name="bicycle-outline" size={p(16)} color={COLORS.green} />
+              <Text style={styles.infoText}>{freeDelivery.text}</Text>
+            </View>
+          ) : null}
           <View style={styles.infoItem}>
             <Ionicons name="time-outline" size={p(16)} color={COLORS.green} />
             <Text style={styles.infoText}>Estimated delivery: 2-3 business days</Text>
@@ -1031,7 +1149,7 @@ const CheckoutScreen = ({ navigation }) => {
               ? formatPaymentMethod(selectedPaymentMethod.payment_method)
               : 'Total'}
           </Text>
-          <Text style={styles.totalAmount}>₹{payableAmount.toFixed(2)}</Text>
+          <Text style={styles.totalAmount}>{bill?.total_label || formatMoney(payableAmount)}</Text>
         </View>
         <TouchableOpacity
           style={[styles.paymentButton, !canProceed && styles.paymentButtonDisabled]}
@@ -1290,7 +1408,7 @@ const styles = StyleSheet.create({
   },
   appliedCouponText: { fontSize: p(13), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
   appliedCouponSub: { fontSize: p(11), color: COLORS.green, fontFamily: 'Poppins-Regular' },
-  removeCouponText: { fontSize: p(12), color: COLORS.red, fontFamily: 'Poppins-SemiBold' },
+  removeCouponText: { fontSize: p(13), color: COLORS.greenDark, fontFamily: 'Poppins-SemiBold', textDecorationLine: 'underline' },
   couponErrorText: { fontSize: p(12), color: COLORS.red, fontFamily: 'Poppins-Regular', marginTop: p(6) },
   couponInfoContainer: { flexDirection: 'row', alignItems: 'center', gap: p(5), marginTop: p(8) },
   couponInfoText: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular' },
@@ -1437,6 +1555,30 @@ const styles = StyleSheet.create({
     marginTop: p(22),
   },
   shopNowButtonText: { color: COLORS.white, fontSize: p(14), fontFamily: 'Poppins-SemiBold' },
+  flex1: { flex: 1 },
+  couponProblemText: { color: '#B7791F' },
+  couponSuccessText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green, marginTop: p(6) },
+  offerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    paddingHorizontal: p(12),
+    paddingVertical: p(10),
+    marginTop: p(8),
+  },
+  offerCode: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.text, letterSpacing: 0.5 },
+  offerText: { fontSize: p(11.5), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  offerProblem: { fontSize: p(11), lineHeight: p(15), fontFamily: 'Poppins-Regular', color: '#B7791F', marginTop: p(2) },
+  offerApply: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.green },
+  offerToggle: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green, marginTop: p(8), alignSelf: 'center' },
+  strikeValue: { fontFamily: 'Poppins-Regular', color: COLORS.textLight, textDecorationLine: 'line-through' },
+  couponHeader: { flexDirection: 'row', alignItems: 'center', gap: p(10) },
+  couponHeaderTitle: { flex: 1, fontSize: p(15), lineHeight: p(21), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  couponHeaderCount: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  couponBodyTop: { marginTop: p(12) },
 });
 
 export default CheckoutScreen;

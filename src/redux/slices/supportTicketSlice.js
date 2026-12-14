@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../api/axiosInstance';
+import { getApiErrorMessage } from './authSlice';
 
 // Async thunk to create a new support ticket
 export const createSupportTicket = createAsyncThunk(
@@ -25,9 +26,7 @@ export const createSupportTicket = createAsyncThunk(
       });
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || error.message || 'Failed to create support ticket'
-      );
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to create support ticket'));
     }
   }
 );
@@ -37,12 +36,22 @@ export const fetchSupportTickets = createAsyncThunk(
   'supportTicket/fetchSupportTickets',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await api.get('/support-ticket');
-      return response.data;
+      // Paginated (newest first): data = { current_page, data: [...tickets], last_page, total }.
+      // Load every page so the list shows all tickets.
+      let page = 1;
+      let lastPage = 1;
+      let all = [];
+      do {
+        const response = await api.get('/support-ticket', { params: { page, per_page: 50 } });
+        const pageData = response.data?.data;
+        const list = Array.isArray(pageData) ? pageData : pageData?.data || [];
+        all = all.concat(list);
+        lastPage = Array.isArray(pageData) ? 1 : Number(pageData?.last_page) || 1;
+        page += 1;
+      } while (page <= lastPage);
+      return { success: true, data: all };
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || error.message || 'Failed to fetch support tickets'
-      );
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch support tickets'));
     }
   }
 );
@@ -55,9 +64,7 @@ export const fetchSupportTicketById = createAsyncThunk(
       const response = await api.get(`/support-ticket/${ticketId}`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || error.message || 'Failed to fetch support ticket'
-      );
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch support ticket'));
     }
   }
 );
@@ -101,9 +108,7 @@ export const sendSupportTicketReply = createAsyncThunk(
       const response = await api.post(`/support-ticket/${ticketId}/reply`, { message });
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || error.message || 'Failed to send reply'
-      );
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to send reply'));
     }
   }
 );

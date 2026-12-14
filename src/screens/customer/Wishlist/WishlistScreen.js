@@ -114,7 +114,8 @@ const WishlistScreen = ({ navigation }) => {
     if (!itemToRemove) return;
 
     try {
-      await dispatch(removeWishlistItem(itemToRemove.id)).unwrap();
+      // DELETE /wishlist/{id}: id is the vegetable_id (not the wishlist row id)
+      await dispatch(removeWishlistItem(itemToRemove.vegetable_id ?? itemToRemove.id)).unwrap();
           
       // Refresh wishlist to get updated data (especially important for guest mode)
       dispatch(fetchWishlist());

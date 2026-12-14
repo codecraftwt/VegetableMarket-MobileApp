@@ -79,3 +79,29 @@ export const clampQuantity = (qty, info) => {
   const max = info.available > 0 ? info.available : Infinity;
   return Math.min(Math.max(rounded, info.min), max);
 };
+
+// Cart / order items don't carry the unit details (unit.step, sell_step, unit.note, discount_price…).
+// Fill them from the product in GET /vegetables (matched by vegetable_id) so steps, "(18 pcs)" and MRP show.
+const PRODUCT_FIELDS = [
+  'price_per_kg',
+  'discount_price',
+  'unit',
+  'unit_type',
+  'sell_step',
+  'unit_note_value',
+  'unit_note_unit',
+  'unit_note_approx',
+  'quantity_available',
+  'images',
+];
+export const withProductInfo = (item, vegetables = []) => {
+  const base = { ...(item?.vegetable || {}), ...item };
+  const id = item?.vegetable_id ?? item?.vegetable?.id;
+  const product = id != null ? vegetables.find(v => v.id === id) : null;
+  if (!product) return base;
+  const extra = {};
+  PRODUCT_FIELDS.forEach(key => {
+    if (product[key] !== undefined && product[key] !== null) extra[key] = product[key];
+  });
+  return { ...base, ...extra };
+};

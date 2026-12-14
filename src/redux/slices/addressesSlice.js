@@ -1,5 +1,12 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../api/axiosInstance';
+import { getApiErrorMessage } from './authSlice';
+
+// Keep the API body, but make `message` readable: 422 → the field error, 404 → "Address not found…"
+const addressError = (error, fallback) => ({
+  ...(typeof error.response?.data === 'object' ? error.response.data : {}),
+  message: getApiErrorMessage(error, fallback),
+});
 
 // Async thunk for fetching all addresses
 export const fetchAllAddresses = createAsyncThunk(
@@ -10,7 +17,7 @@ export const fetchAllAddresses = createAsyncThunk(
       return response.data;
     } catch (error) {
       console.error('Fetch addresses error:', error);
-      return rejectWithValue(error.response?.data || 'Failed to fetch addresses');
+      return rejectWithValue(addressError(error, 'Failed to fetch addresses'));
     }
   }
 );
@@ -23,7 +30,7 @@ export const addAddress = createAsyncThunk(
       const response = await api.post('/addresses', addressData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to add address');
+      return rejectWithValue(addressError(error, 'Failed to add address'));
     }
   }
 );
@@ -37,7 +44,7 @@ export const updateAddress = createAsyncThunk(
       return response.data;
     } catch (error) {
       console.error('Update address error:', error);
-      return rejectWithValue(error.response?.data || 'Failed to update address');
+      return rejectWithValue(addressError(error, 'Failed to update address'));
     }
   }
 );
@@ -51,7 +58,7 @@ export const deleteAddress = createAsyncThunk(
       return response.data;
     } catch (error) {
       console.error('Delete address error:', error);
-      return rejectWithValue(error.response?.data || 'Failed to delete address');
+      return rejectWithValue(addressError(error, 'Failed to delete address'));
     }
   }
 );
@@ -67,7 +74,7 @@ export const setPrimaryAddress = createAsyncThunk(
     } catch (error) {
       console.error('Set primary address error:', error);
       console.error('Error details:', error.response?.data);
-      return rejectWithValue(error.response?.data || 'Failed to set primary address');
+      return rejectWithValue(addressError(error, 'Failed to set primary address'));
     }
   }
 );

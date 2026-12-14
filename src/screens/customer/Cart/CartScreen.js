@@ -21,10 +21,13 @@ import SuccessModal from '../../../components/SuccessModal';
 import ErrorModal from '../../../components/ErrorModal';
 import ConfirmationModal from '../../../components/ConfirmationModal';
 import { IMAGE_BASE_URL } from '../../../utils/theme';
-import { getUnitInfo, formatQuantity, formatMoney, clampQuantity } from '../../../utils/unitPricing';
+import { getUnitInfo, formatQuantity, formatMoney, clampQuantity, withProductInfo } from '../../../utils/unitPricing';
+import { fetchVegetables } from '../../../redux/slices/vegetablesSlice';
 
-// Cart items may carry the product fields directly or under `vegetable`
-const productOf = item => ({ ...(item.vegetable || {}), ...item });
+// Cart items lack the unit details (step, pcs, MRP): fill them from GET /vegetables by vegetable_id.
+// Set on every render from the vegetables in the store.
+let catalog = [];
+const productOf = item => withProductInfo(item, catalog);
 const qtyOf = item => Number(item.quantity_kg ?? item.quantity ?? 0) || 0;
 // Selling price per unit (discount_price when lower than price_per_kg) × quantity
 const lineTotalOf = (item, qty = qtyOf(item)) => getUnitInfo(productOf(item)).price * qty;
@@ -39,8 +42,15 @@ const CartScreen = ({ navigation }) => {
     bill,
     savings,
     freeDelivery,
+    coupon,
   } = useSelector(state => state.cart);
   const isLoggedIn = useSelector(state => state.auth.isLoggedIn);
+  const vegetables = useSelector(state => state.vegetables.vegetables);
+  catalog = vegetables || [];
+  // Product list supplies the unit details for cart items
+  useEffect(() => {
+    if (!vegetables || vegetables.length === 0) dispatch(fetchVegetables());
+  }, [dispatch, vegetables]);
   // True after a local (optimistic) change until GET /cart returns a fresh bill
   const [billStale, setBillStale] = useState(false);
   useEffect(() => { setBillStale(false); }, [bill]);
@@ -379,7 +389,7 @@ const CartScreen = ({ navigation }) => {
         </View>
         {billView.discount ? (
           <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Coupon discount</Text>
+            <Text style={styles.priceLabel}>Coupon{coupon?.code ? ` (${coupon.code})` : " discount"}</Text>
             <Text style={[styles.priceValue, styles.greenValue]}>{billView.discount}</Text>
           </View>
         ) : null}

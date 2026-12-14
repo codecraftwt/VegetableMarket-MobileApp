@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -20,12 +20,53 @@ import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { createSupportTicket, clearSupportTicketError, clearSupportTicketSuccess } from '../../../redux/slices/supportTicketSlice';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
+import { fetchMyOrders } from '../../../redux/slices/ordersSlice';
+import { Modal } from 'react-native';
 
-const GenerateTicketScreen = ({ navigation }) => {
+// Same topics as the website's "What is it about?"
+const TOPICS = [
+  'Problem with an order',
+  'Delivery',
+  'Payment or refund',
+  'Quality of produce',
+  'My account',
+  'Something else',
+];
+const MESSAGE_MAX = 255;
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+// "#135 · 14 Dec · ₹180"
+const orderLabel = order => {
+  const date = order.created_at
+    ? new Date(order.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+    : null;
+  const amount = Number(order.final_amount ?? order.total_amount);
+  return [`#${order.order_id ?? order.id}`, date, Number.isFinite(amount) ? `₹${Number.isInteger(amount) ? amount : amount.toFixed(2)}` : null]
+    .filter(Boolean)
+    .join(' · ');
+};
+
+const GenerateTicketScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const { creating, success,  error } = useSelector((state) => state.supportTicket);
 
-  const [subject, setSubject] = useState('');
+  // "What is it about?" topic + optional order; sent to the API as the ticket subject
+  const [topic, setTopic] = useState(TOPICS[0]);
+  // Opened from an order's "Need help with this order?" → that order is preselected
+  const [orderId, setOrderId] = useState(route?.params?.orderId ?? null);
+  const [picker, setPicker] = useState(null); // 'topic' | 'order' | null
+  const { orders = [] } = useSelector(state => state.orders);
+
+  useEffect(() => {
+    dispatch(fetchMyOrders());
+  }, [dispatch]);
+
+  // Newest orders first
+  const orderOptions = useMemo(
+    () => [...orders].sort((a, b) => (b.order_id ?? b.id) - (a.order_id ?? a.id)),
+    [orders],
+  );
+  const selectedOrder = orderOptions.find(o => (o.order_id ?? o.id) === orderId) || null;
   const [message, setMessage] = useState('');
   const [attachment, setAttachment] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -194,18 +235,21 @@ const GenerateTicketScreen = ({ navigation }) => {
   };
 
   const handleSubmit = () => {
-    if (!subject.trim()) {
-      Alert.alert('Error', 'Please enter a subject for your ticket');
-      return;
-    }
-
     if (!message.trim()) {
-      Alert.alert('Error', 'Please enter a message describing your issue');
+      Alert.alert('Error', 'Please tell us what happened');
       return;
     }
 
+    const size = attachment?.fileSize ?? attachment?.size;
+    if (size && size > MAX_FILE_BYTES) {
+      Alert.alert('File too large', 'Please choose a photo up to 5 MB.');
+      return;
+    }
+
+    // POST /support-ticket { subject, message, attachment }:
+    // subject = topic, plus the order when one is chosen (e.g. "Problem with an order · Order #135")
     const ticketData = {
-      subject: subject.trim(),
+      subject: selectedOrder ? `${topic} · Order #${selectedOrder.order_id ?? selectedOrder.id}` : topic,
       message: message.trim(),
       attachment: attachment,
     };
@@ -231,7 +275,8 @@ const GenerateTicketScreen = ({ navigation }) => {
   const handleSuccessModalClose = () => {
     setShowSuccessModal(false);
     // Reset form
-    setSubject('');
+    setTopic(TOPICS[0]);
+    setOrderId(null);
     setMessage('');
     setAttachment(null);
     // Navigate back to help center
@@ -268,41 +313,46 @@ const GenerateTicketScreen = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={styles.formSection}>
-          {/* Subject Input */}
+          {/* What is it about? */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Subject *</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="Brief description of your issue"
-              value={subject}
-              onChangeText={setSubject}
-              maxLength={100}
-              multiline={false}
-            />
-            <Text style={styles.characterCount}>{subject.length}/100</Text>
+            <Text style={styles.inputLabel}>What is it about? *</Text>
+            <TouchableOpacity style={styles.selectBox} onPress={() => setPicker('topic')} activeOpacity={0.7}>
+              <Text style={styles.selectText}>{topic}</Text>
+              <Icon name="chevron-down" size={12} color={COLORS.textMuted} />
+            </TouchableOpacity>
           </View>
 
-          {/* Message Input */}
+          {/* Order (optional) */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Message *</Text>
+            <Text style={styles.inputLabel}>Order</Text>
+            <TouchableOpacity style={styles.selectBox} onPress={() => setPicker('order')} activeOpacity={0.7}>
+              <Text style={styles.selectText}>{selectedOrder ? orderLabel(selectedOrder) : 'Not about an order'}</Text>
+              <Icon name="chevron-down" size={12} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Tell us what happened */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Tell us what happened *</Text>
             <TextInput
               style={[styles.textInput, styles.messageInput]}
-              placeholder="Please provide detailed information about your issue..."
+              placeholder="For example: one bag of tomatoes was missing."
+              placeholderTextColor={COLORS.textLight}
               value={message}
               onChangeText={setMessage}
-              maxLength={1000}
+              maxLength={MESSAGE_MAX}
               multiline={true}
               numberOfLines={6}
               textAlignVertical="top"
             />
-            <Text style={styles.characterCount}>{message.length}/1000</Text>
+            <Text style={styles.characterCount}>{message.length} / {MESSAGE_MAX}</Text>
           </View>
 
           {/* Attachment Section */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Attachment (Optional)</Text>
+            <Text style={styles.inputLabel}>Photo (optional)</Text>
             <Text style={styles.inputSubLabel}>
-              Add a screenshot or document to help us understand your issue better
+              A photo helps with damaged or wrong items. Up to 5 MB.
             </Text>
             
             {attachment ? (
@@ -320,7 +370,7 @@ const GenerateTicketScreen = ({ navigation }) => {
             ) : (
               <TouchableOpacity style={styles.attachmentButton} onPress={handleChooseImagePress}>
                 <Icon name="camera" size={24} color={COLORS.green} />
-                <Text style={styles.attachmentButtonText}>Choose Image</Text>
+                <Text style={styles.attachmentButtonText}>Choose photo</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -359,6 +409,37 @@ const GenerateTicketScreen = ({ navigation }) => {
       </ScrollView>
 
       {/* Success Modal */}
+      {/* Options list for "What is it about?" / "Order" */}
+      <Modal visible={!!picker} transparent animationType="fade" onRequestClose={() => setPicker(null)}>
+        <TouchableOpacity style={styles.pickerBackdrop} activeOpacity={1} onPress={() => setPicker(null)}>
+          <View style={styles.pickerSheet}>
+            <Text style={styles.pickerTitle}>{picker === 'order' ? 'Order' : 'What is it about?'}</Text>
+            <ScrollView style={styles.pickerList}>
+              {(picker === 'order'
+                ? [{ key: null, label: 'Not about an order' }, ...orderOptions.map(o => ({ key: o.order_id ?? o.id, label: orderLabel(o) }))]
+                : TOPICS.map(t => ({ key: t, label: t }))
+              ).map(opt => {
+                const selected = picker === 'order' ? opt.key === orderId : opt.key === topic;
+                return (
+                  <TouchableOpacity
+                    key={String(opt.key)}
+                    style={[styles.pickerOption, selected && styles.pickerOptionSelected]}
+                    onPress={() => {
+                      if (picker === 'order') setOrderId(opt.key);
+                      else setTopic(opt.key);
+                      setPicker(null);
+                    }}
+                  >
+                    <Text style={[styles.pickerOptionText, selected && styles.pickerOptionTextSelected]}>{opt.label}</Text>
+                    {selected && <Icon name="check" size={14} color={COLORS.green} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
       <SuccessModal
         visible={showSuccessModal}
         onClose={handleSuccessModalClose}
@@ -576,6 +657,40 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins-Regular',
     flex: 1,
   },
+  selectBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(10),
+    paddingHorizontal: p(12),
+    paddingVertical: p(12),
+    backgroundColor: COLORS.white,
+  },
+  selectText: { flex: 1, fontSize: fontSizes.sm, fontFamily: 'Poppins-Regular', color: COLORS.text, marginRight: p(8) },
+  pickerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  pickerSheet: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: p(18),
+    borderTopRightRadius: p(18),
+    paddingTop: p(16),
+    paddingBottom: p(28),
+    maxHeight: '70%',
+  },
+  pickerTitle: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text, paddingHorizontal: p(18), marginBottom: p(8) },
+  pickerList: { paddingHorizontal: p(10) },
+  pickerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: p(10),
+    paddingVertical: p(13),
+    borderRadius: p(10),
+  },
+  pickerOptionSelected: { backgroundColor: COLORS.greenLight },
+  pickerOptionText: { fontSize: p(14), fontFamily: 'Poppins-Regular', color: COLORS.text },
+  pickerOptionTextSelected: { fontFamily: 'Poppins-SemiBold', color: COLORS.green },
 });
 
 export default GenerateTicketScreen;

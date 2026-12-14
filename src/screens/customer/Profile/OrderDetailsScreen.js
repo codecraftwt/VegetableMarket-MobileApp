@@ -207,22 +207,9 @@ const OrderDetailsScreen = ({ navigation, route }) => {
     Alert.alert('Info', 'UPI Link copied to clipboard');
   };
 
+  // "Need help with this order?" → new support ticket with this order preselected
   const handleContactSupport = () => {
-    const phoneNumber = '+919623448771';
-    const phoneUrl = `tel:${phoneNumber}`;
-
-    Linking.canOpenURL(phoneUrl)
-      .then(supported => {
-        if (supported) {
-          return Linking.openURL(phoneUrl);
-        } else {
-          Alert.alert('Error', 'Phone dialer not available on this device');
-        }
-      })
-      .catch(err => {
-        console.error('Error opening phone dialer:', err);
-        Alert.alert('Error', 'Failed to open phone dialer');
-      });
+    navigation.navigate('GenerateTicket', { orderId: order.order_id });
   };
 
   const handleReviewOrder = () => {
@@ -537,6 +524,42 @@ const OrderDetailsScreen = ({ navigation, route }) => {
     }
   };
 
+  // Steps like the website. Times: created_at for "placed"; the others only if the API sends them.
+  const stepTime = value => {
+    if (!value) return null;
+    const d = new Date(value);
+    return Number.isNaN(d.getTime())
+      ? String(value)
+      : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' });
+  };
+  const orderSteps = [
+    { key: 'placed', label: 'Order placed', time: order?.created_at },
+    { key: 'confirmed', label: 'Confirmed by sellers', time: stepTime(order?.confirmed_at || order?.accepted_at) },
+    { key: 'out', label: 'Out for delivery', time: stepTime(order?.out_for_delivery_at || order?.dispatched_at) },
+    { key: 'delivered', label: 'Delivered', time: stepTime(order?.delivered_at) },
+  ];
+  const currentStep = (() => {
+    switch (normalizeStatus(order?.delivery_status)) {
+      case 'delivered':
+        return 3;
+      case 'out for delivery':
+      case 'in transit':
+      case 'picked up':
+      case 'on route':
+        return 2;
+      case 'accepted':
+      case 'confirmed':
+      case 'processing':
+      case 'ready for delivery':
+      case 'partial':
+        return 1;
+      default:
+        return 0;
+    }
+  })();
+
+  const isCanceledOrder = !!order?.is_canceled || ['cancelled', 'canceled'].includes(normalizeStatus(order?.delivery_status));
+
   const renderOTPSection = () => {
     if (normalizeStatus(order?.delivery_status) === 'out for delivery' && order?.delivery_otp) {
       return (
@@ -580,62 +603,67 @@ const OrderDetailsScreen = ({ navigation, route }) => {
           />
         }
       >
-        {/* Order Summary Card */}
+        {/* Order Summary Card: Order #135 · Placed on … [Canceled] */}
         <View style={styles.summaryCard}>
           <View style={styles.orderHeader}>
             <View style={styles.orderInfo}>
-              <Text style={styles.orderNumber}>ORD-{order.order_id}</Text>
-              <Text style={styles.orderDate}>{order.created_at}</Text>
+              <Text style={styles.orderNumber}>Order #{order.order_id}</Text>
+              <View style={styles.placedRow}>
+                <Text style={styles.orderDate}>Placed on {order.created_at}</Text>
+                {isCanceledOrder && (
+                  <View style={styles.canceledPill}>
+                    <Text style={styles.canceledPillText}>Canceled</Text>
+                  </View>
+                )}
+              </View>
             </View>
             <View style={styles.orderTotal}>
               <Text style={styles.totalLabel}>Total Amount</Text>
-              <Text style={styles.totalAmount}>₹{order.final_amount}</Text>
+              {/* A canceled order isn't charged (same as the website) */}
+              <Text style={styles.totalAmount}>₹{isCanceledOrder ? '0.00' : order.final_amount}</Text>
             </View>
           </View>
         </View>
 
-        {/* Status Timeline */}
+        {/* Canceled: banner instead of the status timeline */}
+        {isCanceledOrder ? (
+          <View style={styles.canceledBanner}>
+            <Icon name="times" size={12} color="#B42318" />
+            <Text style={styles.canceledBannerText}>This order was canceled.</Text>
+          </View>
+        ) : (
         <View style={styles.statusCard}>
           <Text style={styles.sectionTitle}>Order Status</Text>
 
-          <View style={styles.statusTimeline}>
-            <View style={styles.statusItem}>
-              <View style={styles.statusIconContainer}>
-                <Icon name="check-circle" size={20} color="#4CAF50" />
-              </View>
-              <View style={styles.statusContent}>
-                <Text style={styles.statusTitle}>Order Placed</Text>
-                <Text style={styles.statusTime}>{order.created_at}</Text>
-              </View>
-            </View>
+          {/* Horizontal progress: Order placed → Confirmed by sellers → Out for delivery → Delivered */}
+          <View style={styles.stepper}>
+            {orderSteps.map((step, index) => {
+              const done = index <= currentStep;
+              const isLast = index === orderSteps.length - 1;
+              return (
+                <View key={step.key} style={styles.step}>
+                  <View style={styles.stepTrack}>
+                    <View style={[styles.stepLine, index === 0 && styles.stepLineHidden, index <= currentStep && styles.stepLineDone]} />
+                    <View style={[styles.stepDot, done && styles.stepDotDone]}>
+                      {done ? <Icon name="check" size={11} color="#fff" /> : <View style={styles.stepDotInner} />}
+                    </View>
+                    <View style={[styles.stepLine, isLast && styles.stepLineHidden, index < currentStep && styles.stepLineDone]} />
+                  </View>
+                  <Text style={[styles.stepLabel, done && styles.stepLabelDone]} numberOfLines={2}>{step.label}</Text>
+                  {step.time ? <Text style={styles.stepTime} numberOfLines={2}>{step.time}</Text> : null}
+                </View>
+              );
+            })}
+          </View>
 
-            <View style={styles.statusItem}>
-              <View style={[
-                styles.statusIconContainer,
-                { backgroundColor: getStatusColor(order.payment_status) + '20' }
-              ]}>
-                <Icon name="credit-card" size={20} color={getStatusColor(order.payment_status)} />
-              </View>
-              <View style={styles.statusContent}>
-                <Text style={styles.statusTitle}>Payment {getFriendlyStatus(order.payment_status, 'payment')}</Text>
-                <Text style={styles.statusTime}>{order.created_at}</Text>
-              </View>
-            </View>
-
-            <View style={styles.statusItem}>
-              <View style={[
-                styles.statusIconContainer,
-                { backgroundColor: getStatusColor(order.delivery_status) + '20' }
-              ]}>
-                <Icon name={getStatusIcon(order.delivery_status)} size={20} color={getStatusColor(order.delivery_status)} />
-              </View>
-              <View style={styles.statusContent}>
-                <Text style={styles.statusTitle}>{getFriendlyStatus(order.delivery_status, 'delivery')}</Text>
-                <Text style={styles.statusTime}>{order.created_at}</Text>
-              </View>
-            </View>
+          <View style={styles.paymentRow}>
+            <Icon name="credit-card" size={13} color={getStatusColor(order.payment_status)} />
+            <Text style={styles.paymentRowText}>
+              Payment: <Text style={{ color: getStatusColor(order.payment_status) }}>{getFriendlyStatus(order.payment_status, 'payment')}</Text>
+            </Text>
           </View>
         </View>
+        )}
 
         {/* Delivery Information */}
         <View style={styles.deliveryCard}>
@@ -791,17 +819,20 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
                 <View style={styles.itemRight}>
                   <Text style={styles.itemTotalPrice}>₹{item.subtotal}</Text>
-                  <View style={[
-                    styles.itemStatusBadge,
-                    { backgroundColor: getStatusColor(itemDisplayStatus) + '20' }
-                  ]}>
-                    <Text style={[
-                      styles.itemStatusText,
-                      { color: getStatusColor(itemDisplayStatus) }
+                  {/* No per-item status on a canceled order (the API can still say "pending") */}
+                  {!isCanceledOrder && (
+                    <View style={[
+                      styles.itemStatusBadge,
+                      { backgroundColor: getStatusColor(itemDisplayStatus) + '20' }
                     ]}>
-                      {getFriendlyStatus(itemDisplayStatus, 'item')}
-                    </Text>
-                  </View>
+                      <Text style={[
+                        styles.itemStatusText,
+                        { color: getStatusColor(itemDisplayStatus) }
+                      ]}>
+                        {getFriendlyStatus(itemDisplayStatus, 'item')}
+                      </Text>
+                    </View>
+                  )}
                 </View>
               </View>
             );
@@ -834,46 +865,48 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
           <View style={[styles.priceRow, styles.totalRow]}>
             <Text style={styles.totalPriceLabel}>Total:</Text>
-            <Text style={styles.totalPriceValue}>₹{order.final_amount}</Text>
+            <Text style={styles.totalPriceValue}>₹{isCanceledOrder ? '0.00' : order.final_amount}</Text>
           </View>
         </View>
 
-        {/* Action Buttons */}
-        <View style={styles.actionButtons}>
-          <TouchableOpacity style={styles.actionButton} onPress={handleContactSupport}>
-            <Icon name="phone" size={14} color="#fff" />
-            <Text style={styles.actionButtonText}>Contact Support</Text>
-          </TouchableOpacity>
-
-          {/* Download Invoice Button - Only show for delivered and cancelled orders */}
-          {isEligibleForInvoice() && (
-            <TouchableOpacity
-              style={[styles.actionButton, styles.secondaryButton, downloadInvoiceLoading && styles.buttonDisabled]}
-              onPress={handleDownloadInvoice}
-              disabled={downloadInvoiceLoading}
-            >
-              {downloadInvoiceLoading ? (
-                <Icon name="spinner" size={14} color="#019a34" />
-              ) : (
-                <Icon name="download" size={14} color="#019a34" />
-              )}
-              <Text style={styles.secondaryButtonText}>
-                {downloadInvoiceLoading ? 'Downloading...' : 'Download Invoice'}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Review Order Button - Only show for delivered orders that are not reviewed */}
+        {/* How was your order? (delivered, not reviewed yet) */}
         {normalizeStatus(order.delivery_status) === 'delivered' && !order.is_reviewed && (
+          <View style={styles.rateCard}>
+            <View style={styles.flex1}>
+              <Text style={styles.rateCardTitle}>How was your order?</Text>
+              <Text style={styles.rateCardText}>Rate the delivery and the sellers. It helps other shoppers.</Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.rateCardButton, submitReviewLoading && styles.buttonDisabled]}
+              onPress={handleReviewOrder}
+              disabled={submitReviewLoading}
+              activeOpacity={0.85}
+            >
+              <Icon name="star-o" size={14} color="#fff" />
+              <Text style={styles.rateCardButtonText}>{submitReviewLoading ? 'Sending…' : 'Rate order'}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Already reviewed */}
+        {normalizeStatus(order.delivery_status) === 'delivered' && order.is_reviewed && (
+          <View style={styles.reviewedCard}>
+            <Icon name="check-circle" size={16} color="#0C831F" />
+            <Text style={styles.reviewedCardText}>Thanks! Your review was submitted.</Text>
+          </View>
+        )}
+
+        {/* Download Invoice - delivered and cancelled orders */}
+        {isEligibleForInvoice() && (
           <TouchableOpacity
-            style={[styles.reviewOrderButton, submitReviewLoading && styles.buttonDisabled]}
-            onPress={handleReviewOrder}
-            disabled={submitReviewLoading}
+            style={[styles.invoiceButton, downloadInvoiceLoading && styles.buttonDisabled]}
+            onPress={handleDownloadInvoice}
+            disabled={downloadInvoiceLoading}
+            activeOpacity={0.85}
           >
-            <Icon name="star" size={16} color="#fff" />
-            <Text style={styles.reviewOrderButtonText}>
-              {submitReviewLoading ? 'Submitting Review...' : 'Review Order'}
+            <Icon name={downloadInvoiceLoading ? 'spinner' : 'download'} size={14} color="#096B19" />
+            <Text style={styles.invoiceButtonText}>
+              {downloadInvoiceLoading ? 'Downloading...' : 'Download invoice'}
             </Text>
           </TouchableOpacity>
         )}
@@ -909,22 +942,12 @@ const OrderDetailsScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           )}
 
-        {/* Review Status Indicator */}
-        {normalizeStatus(order.delivery_status) === 'delivered' && (
-          <View style={styles.reviewStatusContainer}>
-            {order.is_reviewed ? (
-              <View style={styles.reviewedStatus}>
-                <Icon name="check-circle" size={20} color="#4CAF50" />
-                <Text style={styles.reviewedStatusText}>Review Submitted ✓</Text>
-              </View>
-            ) : (
-              <View style={styles.pendingReviewStatus}>
-                <Icon name="star-o" size={20} color="#FF9800" />
-                <Text style={styles.pendingReviewStatusText}>Review Pending</Text>
-              </View>
-            )}
-          </View>
-        )}
+        {/* Need help with this order? */}
+        <TouchableOpacity style={styles.helpCard} onPress={handleContactSupport} activeOpacity={0.8}>
+          <Icon name="headphones" size={18} color="#096B19" />
+          <Text style={styles.helpCardText}>Need help with this order?</Text>
+          <Icon name="chevron-right" size={12} color="#096B19" />
+        </TouchableOpacity>
       </ScrollView>
 
       {/* Review Modal */}
@@ -1587,6 +1610,105 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontFamily: 'Poppins-Regular',
   },
+  flex1: { flex: 1 },
+  rateCard: {
+    backgroundColor: '#fff',
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    padding: p(14),
+    marginTop: p(12),
+    gap: p(12),
+  },
+  rateCardTitle: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: '#1C1C1C' },
+  rateCardText: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: '#666666', marginTop: p(2) },
+  rateCardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    alignSelf: 'flex-start',
+    backgroundColor: '#1F5C38',
+    borderRadius: p(10),
+    paddingHorizontal: p(16),
+    paddingVertical: p(10),
+  },
+  rateCardButtonText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: '#fff' },
+  reviewedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(8),
+    backgroundColor: '#EAF6EC',
+    borderRadius: p(12),
+    padding: p(12),
+    marginTop: p(12),
+  },
+  reviewedCardText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: '#0C831F' },
+  invoiceButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(8),
+    borderWidth: 1.5,
+    borderColor: '#096B19',
+    borderRadius: p(12),
+    paddingVertical: p(11),
+    marginTop: p(12),
+    backgroundColor: '#fff',
+  },
+  invoiceButtonText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: '#096B19' },
+  helpCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(10),
+    backgroundColor: '#fff',
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    paddingHorizontal: p(14),
+    paddingVertical: p(14),
+    marginTop: p(12),
+    marginBottom: p(24),
+  },
+  helpCardText: { flex: 1, fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: '#096B19' },
+  placedRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: p(8), marginTop: p(2) },
+  canceledPill: { backgroundColor: '#FDE2E1', borderRadius: p(12), paddingHorizontal: p(9), paddingVertical: p(2) },
+  canceledPillText: { fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: '#B42318' },
+  canceledBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: p(6),
+    backgroundColor: '#FDE2E1',
+    borderRadius: p(8),
+    paddingHorizontal: p(10),
+    paddingVertical: p(6),
+    marginBottom: p(12),
+  },
+  canceledBannerText: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-SemiBold', color: '#8A1C12' },
+  stepper: { flexDirection: 'row', marginTop: p(12) },
+  step: { flex: 1, alignItems: 'center' },
+  stepTrack: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  stepLine: { flex: 1, height: p(3), backgroundColor: '#E3E7E4' },
+  stepLineDone: { backgroundColor: '#0C831F' },
+  stepLineHidden: { backgroundColor: 'transparent' },
+  stepDot: {
+    width: p(24),
+    height: p(24),
+    borderRadius: p(12),
+    backgroundColor: '#fff',
+    borderWidth: 2,
+    borderColor: '#D5DBD7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepDotDone: { backgroundColor: '#0C831F', borderColor: '#0C831F' },
+  stepDotInner: { width: p(6), height: p(6), borderRadius: p(3), backgroundColor: '#D5DBD7' },
+  stepLabel: { fontSize: p(10.5), lineHeight: p(14), fontFamily: 'Poppins-SemiBold', color: '#9C9C9C', textAlign: 'center', marginTop: p(6), paddingHorizontal: p(2) },
+  stepLabelDone: { color: '#1C1C1C' },
+  stepTime: { fontSize: p(9.5), lineHeight: p(13), fontFamily: 'Poppins-Regular', color: '#666666', textAlign: 'center', marginTop: p(2), paddingHorizontal: p(2) },
+  paymentRow: { flexDirection: 'row', alignItems: 'center', gap: p(6), marginTop: p(14), paddingTop: p(10), borderTopWidth: 1, borderTopColor: '#E8E8E8' },
+  paymentRowText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: '#1C1C1C' },
 });
 
 export default OrderDetailsScreen;

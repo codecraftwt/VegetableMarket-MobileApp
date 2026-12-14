@@ -9,9 +9,9 @@ import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchProfile, updateProfile } from '../../../redux/slices/profileSlice';
+import { fetchProfile, updateProfile, changePassword, deleteProfile } from '../../../redux/slices/profileSlice';
 import { addAddress, updateAddress } from '../../../redux/slices/addressesSlice';
-import { ROLES } from '../../../redux/slices/authSlice';
+import { ROLES, logoutUser } from '../../../redux/slices/authSlice';
 import { Country, State, City } from 'country-state-city';
 
 // Helper functions using country-state-city package
@@ -170,7 +170,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
   const profileState = useSelector(state => state.profile);
   const addressesState = useSelector(state => state.addresses);
   const authState = useSelector(state => state.auth);
-  const { user, address, profile, loading, updateLoading } = profileState;
+  const { user, address, profile, loading, updateLoading, changePasswordLoading, deleteProfileLoading } = profileState;
   const { addLoading: addAddressLoading, addError: addAddressError, updateLoading: updateAddressLoading, updateError: updateAddressError } = addressesState;
   const { user: authUser } = authState;
   const [activeTab, setActiveTab] = useState('profile');
@@ -281,6 +281,10 @@ const ProfileEditScreen = ({ navigation, route }) => {
   }, [user, profile]);
 
   useEffect(() => {
+    // Opened to add a new address or edit a specific one: never prefill with the saved profile address.
+    // (Checked from route params because the isAddingNewAddress state isn't updated yet on the first render.)
+    if (route.params?.addNewAddress || route.params?.editAddress) return;
+
     // Only load profile address data if we're not editing a specific address and not in edit mode and edit data hasn't been loaded
     if (address && !isAddingNewAddress && !editingAddressId && !isEditMode && !editDataLoadedRef.current) {
       const newAddressData = {
@@ -297,7 +301,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
     } else {
       console.log('BLOCKING profile address loading - edit data loaded or other conditions');
     }
-  }, [address, isAddingNewAddress, editingAddressId, isEditMode]);
+  }, [address, isAddingNewAddress, editingAddressId, isEditMode, route.params?.addNewAddress, route.params?.editAddress]);
 
   // Handle update address error
   useEffect(() => {
@@ -476,7 +480,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
     } catch (error) {
       console.error('Profile update error:', error);
       // Show error modal
-      setErrorMessage(error.message || 'Failed to update profile');
+      setErrorMessage((typeof error === 'string' ? error : error?.message) || 'Failed to update profile');
       setShowErrorModal(true);
     }
   }, [formData, addressData, dispatch, validateProfileData, validateAddressData]);
@@ -541,7 +545,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
     } catch (error) {
       console.error('Address update error:', error);
       // Show error modal
-      setErrorMessage(error.message || 'Failed to update address');
+      setErrorMessage((typeof error === 'string' ? error : error?.message) || 'Failed to update address');
       setShowErrorModal(true);
     }
   }, [formData, addressData, dispatch, editingAddressId, validateAddressData]);
@@ -697,6 +701,61 @@ const ProfileEditScreen = ({ navigation, route }) => {
 
   const [focusedField, setFocusedField] = useState(null);
 
+  // "Change password" tab — POST /change-password
+  // current_password only when the account has one (accounts made with an SMS code have none)
+  const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
+  // Eye button per password field
+  const [visiblePw, setVisiblePw] = useState({ current: false, next: false, confirm: false });
+  const eyeButton = key => (
+    <TouchableOpacity onPress={() => setVisiblePw(prev => ({ ...prev, [key]: !prev[key] }))} hitSlop={8} activeOpacity={0.7}>
+      <Ionicons name={visiblePw[key] ? 'eye-off-outline' : 'eye-outline'} size={p(19)} color={COLORS.textMuted} />
+    </TouchableOpacity>
+  );
+  // Opened only for an address (from Checkout / All Addresses): no tabs, just the address form
+  const addressOnly = activeTab === 'address';
+
+  const handleChangePassword = useCallback(async () => {
+    const { current, next, confirm } = passwords;
+    let problem = null;
+    if (!next || !confirm) problem = 'Please enter and repeat your new password.';
+    else if (next.length < 8) problem = 'New password must be at least 8 characters.';
+    else if (next !== confirm) problem = 'New passwords do not match.';
+    else if (current && current === next) problem = 'New password must be different from the current one.';
+    if (problem) {
+      setErrorMessage(problem);
+      setShowErrorModal(true);
+      return;
+    }
+    try {
+      const result = await dispatch(
+        changePassword({ currentPassword: current, newPassword: next, confirmPassword: confirm }),
+      ).unwrap();
+      setPasswords({ current: '', next: '', confirm: '' });
+      stayOnSuccessClose.current = true;
+      setSuccessMessage(result?.message || 'Password changed successfully.');
+      setShowSuccessModal(true);
+    } catch (error) {
+      // e.g. "Current password is incorrect"
+      setErrorMessage((typeof error === 'string' ? error : error?.message) || 'Failed to change password');
+      setShowErrorModal(true);
+    }
+  }, [passwords, dispatch]);
+
+  // "Delete my account": POST /profile/delete (deactivates), then POST /logout (revokes this token)
+  const [showDeleteSection, setShowDeleteSection] = useState(false);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  const handleDeleteAccount = useCallback(async () => {
+    setShowConfirmDelete(false);
+    try {
+      await dispatch(deleteProfile()).unwrap();
+      await dispatch(logoutUser());
+      navigation.reset({ index: 0, routes: [{ name: 'App' }] });
+    } catch (error) {
+      setErrorMessage((typeof error === 'string' ? error : error?.message) || 'Failed to delete your account');
+      setShowErrorModal(true);
+    }
+  }, [dispatch, navigation]);
+
   const renderTabButton = (title, tab, icon) => {
     const active = activeTab === tab;
     return (
@@ -742,7 +801,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
   }, []);
 
   // Plain render function (not a component) so TextInputs keep focus while typing
-  const renderField = useCallback((key, { label, icon, required, optional, multiline, prefix, hint, ...inputProps }) => {
+  const renderField = useCallback((key, { label, icon, required, optional, multiline, prefix, hint, right, ...inputProps }) => {
     const focused = focusedField === key;
     return (
       <View style={styles.inputGroup}>
@@ -774,6 +833,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
             multiline={multiline}
             {...inputProps}
           />
+          {right}
         </View>
         </View>
         {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
@@ -851,20 +911,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         hint: 'We send order updates and receipts here. You can also log in with it.',
       })}
 
-      {renderField('bio', {
-        label: 'Bio',
-        icon: 'create-outline',
-        multiline: true,
-        value: formData.bio,
-        onChangeText: handleBioChange,
-        placeholder: 'Tell us about yourself...',
-        numberOfLines: 4,
-        textAlignVertical: 'top',
-        returnKeyType: 'default',
-        blurOnSubmit: true,
-        maxLength: 500,
-      })}
-      <Text style={styles.counterText}>{formData.bio.length}/500</Text>
+      {/* Bio is only for farmers and delivery partners (POST /profile) — not shown to customers */}
     </View>
   ), [formData, handleNameChange, handleEmailChange, handlePhoneChange, handleAlternativePhoneChange, handleBioChange, renderField]);
 
@@ -1156,11 +1203,13 @@ const ProfileEditScreen = ({ navigation, route }) => {
         </View>
       ) : (
         <>
-          {/* Tab Navigation */}
-          <View style={styles.tabContainer}>
-            {renderTabButton('Profile', 'profile', 'person')}
-            {renderTabButton('Address', 'address', 'location')}
-          </View>
+          {/* Tab Navigation: Profile | Change password (addresses are managed in Addresses) */}
+          {!addressOnly && (
+            <View style={styles.tabContainer}>
+              {renderTabButton('Profile', 'profile', 'person')}
+              {renderTabButton('Change password', 'password', 'lock-closed')}
+            </View>
+          )}
 
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -1175,10 +1224,97 @@ const ProfileEditScreen = ({ navigation, route }) => {
               bounces={false}
               removeClippedSubviews={false}
             >
-              {activeTab === 'profile' ? ProfileTab : AddressTab}
+              {activeTab === 'profile' ? ProfileTab : activeTab === 'password' ? (
+                <>
+                <View style={styles.tabContent}>
+                  <View style={styles.cardHeader}>
+                    <View style={styles.cardHeaderIcon}>
+                      <Ionicons name="lock-closed-outline" size={p(18)} color={COLORS.green} />
+                    </View>
+                    <View style={styles.flex1}>
+                      <Text style={styles.sectionTitle}>Change password</Text>
+                      <Text style={styles.sectionSubtitle}>Use at least 8 characters</Text>
+                    </View>
+                  </View>
+                  {renderField('currentPassword', {
+                    label: 'Current password',
+                    optional: true,
+                    icon: 'lock-closed-outline',
+                    value: passwords.current,
+                    onChangeText: t => setPasswords(prev => ({ ...prev, current: t.slice(0, 50) })),
+                    placeholder: 'Your current password',
+                    secureTextEntry: !visiblePw.current,
+                    right: eyeButton('current'),
+                    autoCapitalize: 'none',
+                    hint: 'Signed up with an SMS code and never set a password? Leave this empty.',
+                  })}
+                  {renderField('newPassword', {
+                    label: 'New password',
+                    icon: 'key-outline',
+                    value: passwords.next,
+                    onChangeText: t => setPasswords(prev => ({ ...prev, next: t.slice(0, 50) })),
+                    placeholder: 'At least 8 characters',
+                    secureTextEntry: !visiblePw.next,
+                    right: eyeButton('next'),
+                    autoCapitalize: 'none',
+                  })}
+                  {renderField('confirmPassword', {
+                    label: 'Repeat new password',
+                    icon: 'key-outline',
+                    value: passwords.confirm,
+                    onChangeText: t => setPasswords(prev => ({ ...prev, confirm: t.slice(0, 50) })),
+                    placeholder: 'Repeat new password',
+                    secureTextEntry: !visiblePw.confirm,
+                    right: eyeButton('confirm'),
+                    autoCapitalize: 'none',
+                  })}
+                  <TouchableOpacity
+                    style={[styles.changePasswordButton, changePasswordLoading && styles.saveButtonDisabled]}
+                    onPress={handleChangePassword}
+                    disabled={changePasswordLoading}
+                    activeOpacity={0.85}
+                  >
+                    {changePasswordLoading ? (
+                      <ActivityIndicator size="small" color={COLORS.greenDark} />
+                    ) : (
+                      <Text style={styles.changePasswordButtonText}>Change password</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+
+                {/* Delete my account (collapsible, like the website) */}
+                <View style={styles.deleteCard}>
+                  <TouchableOpacity style={styles.deleteHeader} onPress={() => setShowDeleteSection(v => !v)} activeOpacity={0.7}>
+                    <Ionicons name={showDeleteSection ? 'caret-down' : 'caret-forward'} size={p(14)} color={COLORS.red} />
+                    <Text style={styles.deleteTitle}>Delete my account</Text>
+                  </TouchableOpacity>
+                  {showDeleteSection && (
+                    <>
+                      <Text style={styles.deleteText}>
+                        Your account will be deactivated and you won't be able to log in with it again.
+                        Orders already placed are not affected.
+                      </Text>
+                      <TouchableOpacity
+                        style={[styles.deleteButton, deleteProfileLoading && styles.saveButtonDisabled]}
+                        onPress={() => setShowConfirmDelete(true)}
+                        disabled={deleteProfileLoading}
+                        activeOpacity={0.85}
+                      >
+                        {deleteProfileLoading ? (
+                          <ActivityIndicator size="small" color={COLORS.white} />
+                        ) : (
+                          <Text style={styles.deleteButtonText}>Delete my account</Text>
+                        )}
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
+                </>
+              ) : AddressTab}
             </ScrollView>
 
-            {/* Sticky save bar */}
+            {/* Sticky save bar (Change password tab has its own buttons) */}
+            {activeTab !== 'password' && (
             <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, p(12)) }]}>
               {(() => {
                 const isProfile = activeTab === 'profile';
@@ -1212,6 +1348,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
                 );
               })()}
             </View>
+            )}
           </KeyboardAvoidingView>
         </>
       )}
@@ -1248,6 +1385,19 @@ const ProfileEditScreen = ({ navigation, route }) => {
         message={errorMessage}
         buttonText="OK"
         onButtonPress={() => setShowErrorModal(false)}
+      />
+
+      {/* Confirm account deletion */}
+      <ConfirmationModal
+        visible={showConfirmDelete}
+        onClose={() => setShowConfirmDelete(false)}
+        title="Delete account?"
+        message="Your account will be deactivated and you will be logged out. This can't be undone from the app."
+        confirmText="Delete"
+        cancelText="Cancel"
+        onConfirm={handleDeleteAccount}
+        onCancel={() => setShowConfirmDelete(false)}
+        type="danger"
       />
 
       {/* Confirm Profile Save Modal */}
@@ -1577,6 +1727,43 @@ const styles = StyleSheet.create({
   inputReadOnly: { backgroundColor: COLORS.bg },
   optionalText: { fontSize: p(11), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
   fieldHint: { fontSize: p(11.5), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(5) },
+  changePasswordButton: {
+    marginTop: p(4),
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    minWidth: p(170),
+    height: p(46),
+    paddingHorizontal: p(20),
+    borderRadius: p(12),
+    borderWidth: 1.5,
+    borderColor: COLORS.greenDark,
+    backgroundColor: COLORS.white,
+  },
+  changePasswordButtonText: { fontSize: p(14), fontFamily: 'Poppins-Bold', color: COLORS.greenDark },
+  deleteCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: p(14),
+    marginTop: p(12),
+    marginBottom: p(24),
+  },
+  deleteHeader: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
+  deleteTitle: { fontSize: p(14.5), fontFamily: 'Poppins-SemiBold', color: COLORS.red },
+  deleteText: { fontSize: p(12), lineHeight: p(18), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(10) },
+  deleteButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    height: p(42),
+    paddingHorizontal: p(18),
+    borderRadius: p(10),
+    backgroundColor: COLORS.red,
+    marginTop: p(12),
+  },
+  deleteButtonText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.white },
 });
 
 export default ProfileEditScreen;

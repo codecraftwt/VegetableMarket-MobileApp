@@ -132,18 +132,21 @@ const ProfileView = ({
       {/* Centered Log out / Delete account */}
       {showAccountActions && (
         <View style={styles.menuCard}>
-          <TouchableOpacity style={[styles.centerRow, styles.menuRowBorder]} onPress={onLogout} activeOpacity={0.7}>
+          <TouchableOpacity style={[styles.centerRow, onDelete && styles.menuRowBorder]} onPress={onLogout} activeOpacity={0.7}>
             <Icon name="sign-out" size={p(16)} color={COLORS.red} />
             <Text style={styles.centerRowText}>Log out</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.centerRow} onPress={onDelete} disabled={deleteLoading} activeOpacity={0.7}>
-            {deleteLoading ? (
-              <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-            ) : (
-              <Icon name="trash" size={p(16)} color={COLORS.red} />
-            )}
-            <Text style={styles.centerRowText}>{deleteLoading ? 'Deleting account…' : 'Delete account'}</Text>
-          </TouchableOpacity>
+          {/* Shown only when the screen passes onDelete (customers delete from Edit Profile) */}
+          {onDelete && (
+            <TouchableOpacity style={styles.centerRow} onPress={onDelete} disabled={deleteLoading} activeOpacity={0.7}>
+              {deleteLoading ? (
+                <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
+              ) : (
+                <Icon name="trash" size={p(16)} color={COLORS.red} />
+              )}
+              <Text style={styles.centerRowText}>{deleteLoading ? 'Deleting account…' : 'Delete account'}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 

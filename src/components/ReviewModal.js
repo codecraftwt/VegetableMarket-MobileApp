@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,186 +8,177 @@ import {
   TextInput,
   ScrollView,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../utils/Responsive';
-import { fontSizes } from '../utils/fonts';
+import { COLORS } from '../utils/theme';
 
-const ReviewModal = ({ 
-  visible, 
-  onClose, 
-  onSubmit, 
-  order, 
-  loading = false 
-}) => {
+// Item sold by the KisanCart warehouse (not by a farmer)
+const isWarehouseItem = item =>
+  item?.seller?.type === 'warehouse' ||
+  !!item?.warehouse_id ||
+  !!item?.warehouse ||
+  !!item?.vegetable?.warehouse_id;
+
+/**
+ * "Rate order #id" — POST /orders/{order}/review:
+ * { delivery_boy_id, delivery_rating, delivery_comment,
+ *   farmers: { [farmerId]: { rating, comment } }, kisancart: { rating, comment } }
+ */
+const ReviewModal = ({ visible, onClose, onSubmit, order, loading = false }) => {
   const [deliveryRating, setDeliveryRating] = useState(0);
   const [deliveryComment, setDeliveryComment] = useState('');
   const [farmerRatings, setFarmerRatings] = useState({});
   const [farmerComments, setFarmerComments] = useState({});
+  const [kisancartRating, setKisancartRating] = useState(0);
+  const [kisancartComment, setKisancartComment] = useState('');
 
-  // Initialize farmer ratings and comments when order changes
-  useEffect(() => {
-    if (order && order.items) {
-      const initialRatings = {};
-      const initialComments = {};
-      
-      order.items.forEach(item => {
-        if (item.farmer && item.farmer.id) {
-          initialRatings[item.farmer.id] = 0;
-          initialComments[item.farmer.id] = '';
-        }
-      });
-      
-      setFarmerRatings(initialRatings);
-      setFarmerComments(initialComments);
-    }
+  // Sellers in this order: each farmer once (with their items), plus KisanCart for warehouse items
+  const { farmers, kisancartItems } = useMemo(() => {
+    const map = new Map();
+    const kcItems = [];
+    (order?.items || []).forEach(item => {
+      const name = item.vegetable_name || item.name;
+      if (isWarehouseItem(item) || !item.farmer?.id) {
+        if (name) kcItems.push(name);
+        return;
+      }
+      if (!map.has(item.farmer.id)) map.set(item.farmer.id, { id: item.farmer.id, name: item.farmer.name, items: [] });
+      if (name) map.get(item.farmer.id).items.push(name);
+    });
+    return { farmers: [...map.values()], kisancartItems: kcItems };
   }, [order]);
 
+  // Fresh form each time it opens
+  useEffect(() => {
+    if (visible) {
+      setDeliveryRating(0);
+      setDeliveryComment('');
+      setFarmerRatings({});
+      setFarmerComments({});
+      setKisancartRating(0);
+      setKisancartComment('');
+    }
+  }, [visible]);
+
   const handleSubmit = () => {
-    // Validate ratings
     if (deliveryRating === 0) {
-      Alert.alert('Error', 'Please rate the delivery service');
+      Alert.alert('Rate the delivery', 'Please give the delivery a star rating.');
       return;
     }
 
-    const hasFarmerRating = Object.values(farmerRatings).some(rating => rating > 0);
-    if (!hasFarmerRating) {
-      Alert.alert('Error', 'Please rate at least one farmer');
-      return;
-    }
-
-    // Prepare review data
+    // Comments are sent only as the customer wrote them
     const reviewData = {
-      delivery_boy_id: order.delivery_boy_id || 6, // Default value if not provided
+      ...(order?.delivery_boy_id ? { delivery_boy_id: order.delivery_boy_id } : {}),
       delivery_rating: deliveryRating,
-      delivery_comment: deliveryComment.trim() || 'Good delivery service',
-      farmers: {}
+      delivery_comment: deliveryComment.trim(),
     };
 
-    // Add farmer ratings and comments
-    Object.keys(farmerRatings).forEach(farmerId => {
-      if (farmerRatings[farmerId] > 0) {
-        reviewData.farmers[farmerId] = {
-          rating: farmerRatings[farmerId],
-          comment: farmerComments[farmerId] || 'Good quality produce'
-        };
+    const farmerReviews = {};
+    farmers.forEach(f => {
+      if (farmerRatings[f.id] > 0) {
+        farmerReviews[f.id] = { rating: farmerRatings[f.id], comment: (farmerComments[f.id] || '').trim() };
       }
     });
+    if (Object.keys(farmerReviews).length > 0) reviewData.farmers = farmerReviews;
+
+    if (kisancartRating > 0) {
+      reviewData.kisancart = { rating: kisancartRating, comment: kisancartComment.trim() };
+    }
 
     onSubmit(reviewData);
   };
 
-  const handleClose = () => {
-    // Reset form
-    setDeliveryRating(0);
-    setDeliveryComment('');
-    setFarmerRatings({});
-    setFarmerComments({});
-    onClose();
-  };
+  const renderStars = (rating, onChange) => (
+    <View style={styles.starsRow}>
+      {[1, 2, 3, 4, 5].map(star => (
+        <TouchableOpacity key={star} onPress={() => onChange(star)} hitSlop={6} activeOpacity={0.7}>
+          <Icon name="star" size={p(28)} color={star <= rating ? '#F5A623' : '#DDE6DF'} />
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
 
-  const renderStars = (rating, onRatingChange, size = 20) => {
-    return (
-      <View style={styles.starsContainer}>
-        {[1, 2, 3, 4, 5].map((star) => (
-          <TouchableOpacity
-            key={star}
-            onPress={() => onRatingChange(star)}
-            style={styles.starButton}
-          >
-            <Icon
-              name={star <= rating ? 'star' : 'star-o'}
-              size={size}
-              color={star <= rating ? '#FFD700' : '#ccc'}
-            />
-          </TouchableOpacity>
-        ))}
-      </View>
-    );
-  };
+  const renderComment = (value, onChange, placeholder) => (
+    <TextInput
+      style={styles.commentInput}
+      placeholder={placeholder}
+      placeholderTextColor={COLORS.textLight}
+      value={value}
+      onChangeText={onChange}
+      multiline
+      maxLength={200}
+      textAlignVertical="top"
+    />
+  );
 
   if (!order) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={handleClose}
-    >
-      <View style={styles.overlay}>
-        <View style={styles.modalContainer}>
-          {/* Header */}
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.card}>
+          {/* Rate order #134  (×) */}
           <View style={styles.header}>
-            <Text style={styles.title}>Submit Review</Text>
-            <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-              <Icon name="times" size={20} color="#666" />
+            <Text style={styles.title}>Rate order #{order.order_id}</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton} activeOpacity={0.7}>
+              <Icon name="times" size={18} color={COLORS.text} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Delivery Rating Section */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Delivery Service Rating</Text>
-              {renderStars(deliveryRating, setDeliveryRating, 24)}
-              <TextInput
-                style={styles.commentInput}
-                placeholder="Comment about delivery service (optional)"
-                value={deliveryComment}
-                onChangeText={setDeliveryComment}
-                multiline
-                numberOfLines={3}
-                maxLength={200}
-              />
-            </View>
+          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
+            {/* Delivery */}
+            <Text style={styles.sectionTitle}>Delivery</Text>
+            {renderStars(deliveryRating, setDeliveryRating)}
+            {renderComment(deliveryComment, setDeliveryComment, 'Anything to add? (optional)')}
 
-            {/* Farmer Ratings Section */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Farmer Ratings</Text>
-              {order.items.map((item, index) => {
-                if (!item.farmer || !item.farmer.id) return null;
-                
-                const farmerId = item.farmer.id;
-                const farmerRating = farmerRatings[farmerId] || 0;
-                const farmerComment = farmerComments[farmerId] || '';
+            {/* Each farmer */}
+            {farmers.map(f => (
+              <View key={f.id} style={styles.sellerBlock}>
+                <Text style={styles.sectionTitle}>
+                  {f.name}
+                  {f.items.length > 0 ? <Text style={styles.sellerItems}>  {f.items.join(', ')}</Text> : null}
+                </Text>
+                {renderStars(farmerRatings[f.id] || 0, r => setFarmerRatings(prev => ({ ...prev, [f.id]: r })))}
+                {renderComment(
+                  farmerComments[f.id] || '',
+                  t => setFarmerComments(prev => ({ ...prev, [f.id]: t })),
+                  'How were the products? (optional)',
+                )}
+              </View>
+            ))}
 
-                return (
-                  <View key={index} style={styles.farmerRatingItem}>
-                    <Text style={styles.farmerName}>{item.farmer.name}</Text>
-                    <Text style={styles.itemName}>{item.vegetable_name}</Text>
-                    {renderStars(farmerRating, (rating) => 
-                      setFarmerRatings(prev => ({ ...prev, [farmerId]: rating }))
-                    )}
-                    <TextInput
-                      style={styles.commentInput}
-                      placeholder={`Comment about ${item.farmer.name}'s produce (optional)`}
-                      value={farmerComment}
-                      onChangeText={(comment) => 
-                        setFarmerComments(prev => ({ ...prev, [farmerId]: comment }))
-                      }
-                      multiline
-                      numberOfLines={2}
-                      maxLength={150}
-                    />
-                  </View>
-                );
-              })}
+            {/* KisanCart (its own items, or the overall experience) */}
+            <View style={styles.sellerBlock}>
+              <Text style={styles.sectionTitle}>
+                KisanCart
+                <Text style={styles.sellerItems}>
+                  {'  '}{kisancartItems.length > 0 ? kisancartItems.join(', ') : 'Your overall experience'}
+                </Text>
+              </Text>
+              {renderStars(kisancartRating, setKisancartRating)}
+              {renderComment(
+                kisancartComment,
+                setKisancartComment,
+                kisancartItems.length > 0 ? 'How were the products? (optional)' : 'Anything to add? (optional)',
+              )}
             </View>
           </ScrollView>
 
-          {/* Submit Button */}
-          <TouchableOpacity
-            style={[styles.submitButton, loading && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            disabled={loading}
-          >
-            <Icon name="paper-plane" size={16} color="#fff" />
-            <Text style={styles.submitButtonText}>
-              {loading ? 'Submitting...' : 'Submit Review'}
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+              onPress={handleSubmit}
+              disabled={loading}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.submitButtonText}>{loading ? 'Submitting…' : 'Submit rating'}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -195,111 +186,60 @@ const ReviewModal = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
-    alignItems: 'center',
+    paddingHorizontal: p(16),
   },
-  modalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: p(8),
-    width: '90%',
-    maxHeight: '80%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(20),
+    overflow: 'hidden',
+    maxHeight: '88%',
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: p(16),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFF1C4',
+    paddingHorizontal: p(18),
+    paddingVertical: p(14),
   },
-  title: {
-    fontSize: fontSizes.base,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-  },
+  title: { fontSize: p(18), lineHeight: p(24), fontFamily: 'Poppins-Bold', color: '#1F4D2E' },
   closeButton: {
-    padding: p(4),
-  },
-  content: {
-    padding: p(16),
-  },
-  section: {
-    marginBottom: p(20),
-  },
-  sectionTitle: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-SemiBold',
-    marginBottom: p(12),
-  },
-  starsContainer: {
-    flexDirection: 'row',
-    marginBottom: p(12),
-  },
-  starButton: {
-    marginRight: p(6),
-    padding: p(2),
-  },
-  commentInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: p(8),
-    padding: p(10),
-    fontSize: fontSizes.xs,
-    fontFamily: 'Poppins-Regular',
-    backgroundColor: '#f9f9f9',
-    minHeight: p(32),
-  },
-  farmerRatingItem: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: p(8),
-    padding: p(12),
-    marginBottom: p(12),
-  },
-  farmerName: {
-    fontSize: fontSizes.sm,
-    color: '#1a1a1a',
-    fontFamily: 'Poppins-Bold',
-    marginBottom: p(4),
-  },
-  itemName: {
-    fontSize: fontSizes.xs,
-    color: '#666',
-    fontFamily: 'Poppins-Regular',
-    marginBottom: p(8),
-    fontStyle: 'italic',
-  },
-  submitButton: {
-    backgroundColor: '#019a34',
-    flexDirection: 'row',
+    width: p(36),
+    height: p(36),
+    borderRadius: p(18),
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: p(12),
-    margin: p(16),
-    borderRadius: p(8),
-    gap: p(6),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
   },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: fontSizes.sm,
-    fontFamily: 'Poppins-Bold',
+  body: { flexGrow: 0 },
+  bodyContent: { paddingHorizontal: p(18), paddingTop: p(14), paddingBottom: p(6) },
+  sectionTitle: { fontSize: p(14.5), lineHeight: p(20), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  sellerItems: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  sellerBlock: { borderTopWidth: 1, borderTopColor: COLORS.border, marginTop: p(14), paddingTop: p(14) },
+  starsRow: { flexDirection: 'row', gap: p(10), marginTop: p(8), marginBottom: p(10) },
+  commentInput: {
+    minHeight: p(70),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: p(12),
+    paddingHorizontal: p(12),
+    paddingVertical: p(10),
+    fontSize: p(13),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.text,
   },
-  submitButtonDisabled: {
-    opacity: 0.7,
+  footer: { borderTopWidth: 1, borderTopColor: COLORS.border, padding: p(16) },
+  submitButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: p(48),
+    borderRadius: p(12),
+    backgroundColor: '#1F5C38',
   },
+  submitButtonDisabled: { opacity: 0.6 },
+  submitButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
 });
 
 export default ReviewModal;

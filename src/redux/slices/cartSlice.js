@@ -10,7 +10,56 @@ import { getUnitInfo } from '../../utils/unitPricing';
 
 // Selling price per unit: discount_price when lower than the MRP (price_per_kg), else price_per_kg
 const unitPrice = item => getUnitInfo(item).price;
+
+// Store the bill from GET /cart, POST /cart/coupon or DELETE /cart/coupon (same shape)
+const storeBill = (state, data) => {
+  const bill = data?.bill || null;
+  state.bill = bill;
+  state.savings = Number(bill?.savings ?? data?.savings) || 0;
+  state.coupon = bill?.coupon ?? data?.coupon ?? null;
+  state.freeDelivery = bill?.free_delivery ?? data?.free_delivery ?? null;
+  state.smallCart = bill?.small_cart ?? data?.small_cart ?? null;
+  state.finalAmount = data?.final_amount ?? bill?.total ?? null;
+};
 const lineTotal = (item, qty) => Math.round(unitPrice(item) * qty * 100) / 100;
+
+// Pull a readable message out of an API error (422 field errors, plain message)
+const apiMessage = (error, fallback) => {
+  const data = error?.response?.data;
+  const first = data?.errors && Object.values(data.errors).flat().find(Boolean);
+  return first || data?.message || error?.message || fallback;
+};
+
+// Apply a coupon to the cart (POST /cart/coupon). It stays on the cart until removed or an order
+// is placed; GET /cart and POST /place-order pick it up. data = same bill shape as GET /cart.
+export const applyCartCoupon = createAsyncThunk('cart/applyCoupon', async (code, { rejectWithValue }) => {
+  try {
+    const response = await api.post('/cart/coupon', { code: code.trim() });
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(apiMessage(error, 'Could not apply this coupon.'));
+  }
+});
+
+// Remove the cart's coupon (DELETE /cart/coupon). data = bill with coupon null
+export const removeCartCoupon = createAsyncThunk('cart/removeCoupon', async (_, { rejectWithValue }) => {
+  try {
+    const response = await api.delete('/cart/coupon');
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(apiMessage(error, 'Could not remove the coupon.'));
+  }
+});
+
+// Coupons this customer could use (GET /coupons): [{ code, label, note, problem }]
+export const fetchCoupons = createAsyncThunk('cart/fetchCoupons', async (_, { rejectWithValue }) => {
+  try {
+    const response = await api.get('/coupons');
+    return response.data?.data || [];
+  } catch (error) {
+    return rejectWithValue(apiMessage(error, 'Could not load coupons.'));
+  }
+});
 
 // Async thunks
 export const addToCart = createAsyncThunk(
@@ -250,6 +299,9 @@ const initialState = {
   coupon: null,
   freeDelivery: null,
   smallCart: null,
+  finalAmount: null,
+  availableCoupons: [],
+  couponLoading: false,
   loading: false,
   error: null,
   addLoading: false,
@@ -365,6 +417,24 @@ const cartSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
+    // Coupons: apply / remove answer with the updated bill
+    builder
+      .addCase(applyCartCoupon.pending, state => { state.couponLoading = true; })
+      .addCase(applyCartCoupon.fulfilled, (state, action) => {
+        state.couponLoading = false;
+        if (action.payload?.data) storeBill(state, action.payload.data);
+      })
+      .addCase(applyCartCoupon.rejected, state => { state.couponLoading = false; })
+      .addCase(removeCartCoupon.pending, state => { state.couponLoading = true; })
+      .addCase(removeCartCoupon.fulfilled, (state, action) => {
+        state.couponLoading = false;
+        if (action.payload?.data) storeBill(state, action.payload.data);
+        state.coupon = null;
+      })
+      .addCase(removeCartCoupon.rejected, state => { state.couponLoading = false; })
+      .addCase(fetchCoupons.fulfilled, (state, action) => { state.availableCoupons = action.payload; })
+      .addCase(fetchCoupons.rejected, state => { state.availableCoupons = []; });
+
     // Add to cart
     builder
       .addCase(addToCart.pending, (state) => {
@@ -394,12 +464,7 @@ const cartSlice = createSlice({
         state.paymentSettings = action.payload.data.payment_settings || [];
         state.totalAmount = action.payload.data.total_amount || 0;
         // savings / coupon / free_delivery / small_cart come inside data.bill
-        const bill = action.payload.data.bill || null;
-        state.bill = bill;
-        state.savings = Number(bill?.savings ?? action.payload.data.savings) || 0;
-        state.coupon = bill?.coupon ?? action.payload.data.coupon ?? null;
-        state.freeDelivery = bill?.free_delivery ?? action.payload.data.free_delivery ?? null;
-        state.smallCart = bill?.small_cart ?? action.payload.data.small_cart ?? null;
+        storeBill(state, action.payload.data);
         state.error = null;
         
         // Save to AsyncStorage if in guest mode

@@ -13,6 +13,7 @@ import { SuccessModal, ErrorModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
+import LinearGradient from 'react-native-linear-gradient';
 import { fontSizes } from '../../../utils/fonts';
 
 const HelpCenterScreen = ({ navigation }) => {
@@ -48,8 +49,8 @@ const HelpCenterScreen = ({ navigation }) => {
   };
 
   const handleEmailSupport = () => {
-    const email = 'vegetablemarket@gmail.com'; // Updated support email
-    const subject = 'Support Request - Vegetable Market App';
+    const email = 'info@kisancart.in'; // same address shown on the Email Support row
+    const subject = 'Support Request - KisanCart App';
     const body = 'Hi,\n\nI need help with:\n\n';
     const emailUrl = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     
@@ -64,27 +65,6 @@ const HelpCenterScreen = ({ navigation }) => {
       .catch((err) => {
         console.error('Error opening email client:', err);
         Alert.alert('Error', 'Failed to open email client');
-      });
-  };
-
-  const handleWhatsAppSupport = () => {
-    const phoneNumber = '+91 9623448771'; // Updated WhatsApp number
-    const message = 'Hi, I need help with the Vegetable Market app.';
-    const whatsappUrl = `whatsapp://send?phone=${phoneNumber}&text=${encodeURIComponent(message)}`;
-    
-    Linking.canOpenURL(whatsappUrl)
-      .then((supported) => {
-        if (supported) {
-          return Linking.openURL(whatsappUrl);
-        } else {
-          // Fallback to web WhatsApp
-          const webWhatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
-          return Linking.openURL(webWhatsappUrl);
-        }
-      })
-      .catch((err) => {
-        console.error('Error opening WhatsApp:', err);
-        Alert.alert('Error', 'Failed to open WhatsApp');
       });
   };
 
@@ -142,16 +122,29 @@ const HelpCenterScreen = ({ navigation }) => {
       />
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Welcome Section */}
-        <View style={styles.welcomeSection}>
-          <View style={styles.welcomeIcon}>
-            <Icon name="life-ring" size={40} color={COLORS.green} />
+        {/* Welcome banner */}
+        <LinearGradient
+          colors={['#0F9D2B', COLORS.greenDark]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.welcomeSection}
+        >
+          <View style={styles.welcomeBlob} />
+          <View style={styles.welcomeTextCol}>
+            <Text style={styles.welcomeEyebrow}>HELP & SUPPORT</Text>
+            <Text style={styles.welcomeTitle}>How can we help you?</Text>
+            <Text style={styles.welcomeSubtitle}>
+              Questions about an order, payment or delivery? We're here for you.
+            </Text>
+            <TouchableOpacity style={styles.welcomeButton} onPress={handleGenerateTicket} activeOpacity={0.85}>
+              <Icon name="pencil-square-o" size={13} color={COLORS.greenDark} />
+              <Text style={styles.welcomeButtonText}>Raise a request</Text>
+            </TouchableOpacity>
           </View>
-          <Text style={styles.welcomeTitle}>How can we help you?</Text>
-          <Text style={styles.welcomeSubtitle}>
-            We're here to assist you with any questions or issues you might have.
-          </Text>
-        </View>
+          <View style={styles.welcomeIcon}>
+            <Icon name="life-ring" size={34} color={COLORS.white} />
+          </View>
+        </LinearGradient>
 
         {/* Contact Methods */}
         <HelpSection title="Contact Support">
@@ -168,13 +161,6 @@ const HelpCenterScreen = ({ navigation }) => {
             subtitle="info@kisancart.in"
             onPress={handleEmailSupport}
             color="#2196F3"
-          />
-          <ContactMethod
-            icon="comment"
-            title="WhatsApp Support"
-            subtitle="Chat with us on WhatsApp"
-            onPress={handleWhatsAppSupport}
-            color="#25D366"
           />
         </HelpSection>
 
@@ -194,40 +180,6 @@ const HelpCenterScreen = ({ navigation }) => {
             onPress={handleViewTickets}
             color="#2196F3"
           />
-        </HelpSection>
-
-        {/* App Information */}
-        <HelpSection title="App Information">
-          <View style={styles.infoItem}>
-            <Text style={styles.infoLabel}>App Version</Text>
-            <Text style={styles.infoValue}>1.0.0</Text>
-          </View>
-          <View style={styles.infoItem}>
-            <Text style={styles.infoLabel}>Last Updated</Text>
-            <Text style={styles.infoValue}>December 2024</Text>
-          </View>
-          <View style={styles.infoItem}>
-            <Text style={styles.infoLabel}>Developer</Text>
-            <Text style={styles.infoValue}>Walstar Media</Text>
-          </View>
-        </HelpSection>
-
-        {/* Business Hours */}
-        <HelpSection title="Business Hours">
-          <View style={styles.businessHours}>
-            <View style={styles.hoursItem}>
-              <Text style={styles.hoursDay}>Monday - Friday</Text>
-              <Text style={styles.hoursTime}>9:00 AM - 9:00 PM</Text>
-            </View>
-            <View style={styles.hoursItem}>
-              <Text style={styles.hoursDay}>Saturday</Text>
-              <Text style={styles.hoursTime}>9:00 AM - 7:00 PM</Text>
-            </View>
-            <View style={styles.hoursItem}>
-              <Text style={styles.hoursDay}>Sunday</Text>
-              <Text style={styles.hoursTime}>10:00 AM - 6:00 PM</Text>
-            </View>
-          </View>
         </HelpSection>
       </ScrollView>
 
@@ -266,37 +218,57 @@ const styles = StyleSheet.create({
 
   // Welcome Section
   welcomeSection: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: p(22),
-    backgroundColor: COLORS.white,
-    borderRadius: p(14),
+    borderRadius: p(16),
+    padding: p(16),
     marginVertical: p(14),
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    overflow: 'hidden',
   },
-  welcomeIcon: {
-    width: p(76),
-    height: p(76),
-    borderRadius: p(38),
-    backgroundColor: COLORS.greenLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: p(14),
+  welcomeBlob: {
+    position: 'absolute',
+    width: p(160),
+    height: p(160),
+    borderRadius: p(80),
+    right: -p(40),
+    top: -p(50),
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
+  welcomeTextCol: { flex: 1, paddingRight: p(10) },
+  welcomeEyebrow: { fontSize: p(10), letterSpacing: 1, fontFamily: 'Poppins-Bold', color: '#CFF5D6' },
   welcomeTitle: {
     fontSize: p(18),
-    color: COLORS.text,
-    marginBottom: p(6),
+    lineHeight: p(24),
+    color: COLORS.white,
     fontFamily: 'Poppins-Bold',
-    textAlign: 'center',
+    marginTop: p(2),
   },
   welcomeSubtitle: {
-    fontSize: fontSizes.sm,
-    color: COLORS.textMuted,
+    fontSize: p(12),
+    lineHeight: p(17),
+    color: '#E6F7E9',
     fontFamily: 'Poppins-Regular',
-    textAlign: 'center',
-    lineHeight: p(20),
-    paddingHorizontal: p(16),
+    marginTop: p(4),
+  },
+  welcomeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: p(6),
+    backgroundColor: COLORS.white,
+    borderRadius: p(18),
+    paddingHorizontal: p(12),
+    paddingVertical: p(7),
+    marginTop: p(12),
+  },
+  welcomeButtonText: { fontSize: p(12), fontFamily: 'Poppins-Bold', color: COLORS.greenDark },
+  welcomeIcon: {
+    width: p(64),
+    height: p(64),
+    borderRadius: p(32),
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   // Sections

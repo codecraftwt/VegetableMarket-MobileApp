@@ -72,8 +72,9 @@ const FarmerProfileScreen = ({ navigation }) => {
         setShowSuccessModal(true);
 
         // Navigate to customer dashboard (guest mode) after successful deletion
-        setTimeout(() => {
-          dispatch(logout());
+        setTimeout(async () => {
+          // Deactivation doesn't revoke the token: POST /logout, then clear the session
+          await dispatch(logoutUser());
           navigation.reset({
             index: 0,
             routes: [{ name: 'App' }],

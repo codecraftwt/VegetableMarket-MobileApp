@@ -109,8 +109,9 @@ const ProfileScreen = ({ navigation }) => {
         setShowSuccessModal(true);
 
         // Navigate to customer dashboard (guest mode) after successful deletion
-        setTimeout(() => {
-          dispatch(logout());
+        setTimeout(async () => {
+          // Deactivation doesn't revoke the token: POST /logout, then clear the session
+          await dispatch(logoutUser());
           navigation.reset({
             index: 0,
             routes: [{ name: 'App' }],
@@ -463,7 +464,7 @@ const ProfileScreen = ({ navigation }) => {
           showCamera={false}
           showAccountActions={false}
           sections={[[
-            { icon: 'heart', title: 'Your favourites', subtitle: favouritesSubtitle, onPress: handleFavoritesPress },
+            { icon: 'heart', title: 'Wishlist', subtitle: favouritesSubtitle, onPress: handleFavoritesPress },
             { icon: 'sign-in', title: 'Login or Register', subtitle: 'Sign in to access all features', onPress: handleLoginPress },
           ]]}
         />
@@ -480,20 +481,17 @@ const ProfileScreen = ({ navigation }) => {
           onCameraPress={handleCameraPress}
           sections={[
             [
-              { icon: 'user', title: 'Manage profile', subtitle: 'Edit personal information & address', onPress: handleEditPress },
-              { icon: 'shopping-bag', title: 'Your orders', subtitle: 'View order history', onPress: handleMyOrdersPress },
-              { icon: 'heart', title: 'Your favourites', subtitle: favouritesSubtitle, onPress: handleFavoritesPress },
+              { icon: 'user', title: 'Profile', subtitle: 'Edit details, password or delete account', onPress: handleEditPress },
+              { icon: 'shopping-bag', title: 'My Orders', subtitle: 'View order history', onPress: handleMyOrdersPress },
+              { icon: 'heart', title: 'Wishlist', subtitle: favouritesSubtitle, onPress: handleFavoritesPress },
               { icon: 'map-marker', title: 'Addresses', subtitle: addressSubtitle, onPress: () => navigation.navigate('AllAddresses') },
-              { icon: 'money', title: 'Your refunds', subtitle: 'Track refund requests', onPress: handleMyRefundsPress },
+              { icon: 'money', title: 'Refunds', subtitle: 'Track refund requests', onPress: handleMyRefundsPress },
             ],
             [
-              { icon: 'life-ring', title: 'Help & support', subtitle: 'FAQs and customer care', onPress: handleHelpCenterPress },
-              { icon: 'lock', title: 'Change password', subtitle: 'Update your account password', onPress: handleChangePasswordPress },
+              { icon: 'life-ring', title: 'Help & Support', subtitle: 'FAQs and customer care', onPress: handleHelpCenterPress },
             ],
           ]}
           onLogout={handleLogout}
-          onDelete={handleDeleteAccount}
-          deleteLoading={deleteProfileLoading}
         />
       )}
 

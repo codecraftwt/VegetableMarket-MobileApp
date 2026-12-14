@@ -19,7 +19,7 @@ import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, logoutUser, ROLES } from '../../../redux/slices/authSlice';
-import { fetchProfile, deleteProfile } from '../../../redux/slices/profileSlice';
+import { fetchProfile, deleteProfile, updateProfile } from '../../../redux/slices/profileSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
 
@@ -72,8 +72,9 @@ const DeliveryProfileScreen = ({ navigation }) => {
         setShowSuccessModal(true);
 
         // Navigate to customer dashboard (guest mode) after successful deletion
-        setTimeout(() => {
-          dispatch(logout());
+        setTimeout(async () => {
+          // Deactivation doesn't revoke the token: POST /logout, then clear the session
+          await dispatch(logoutUser());
           navigation.reset({
             index: 0,
             routes: [{ name: 'App' }],
@@ -160,7 +161,7 @@ const DeliveryProfileScreen = ({ navigation }) => {
       updateData.country = address?.country || '';
       updateData.pincode = address?.pincode || '';
 
-      // const result = await dispatch(updateProfile(updateData)).unwrap();
+      await dispatch(updateProfile(updateData)).unwrap();
       // Refresh profile data to get the new image
       dispatch(fetchProfile());
 

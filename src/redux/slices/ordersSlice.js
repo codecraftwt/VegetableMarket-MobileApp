@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../api/axiosInstance';
+import { getApiErrorMessage } from './authSlice';
 
 // Async thunk for placing order
 export const placeOrder = createAsyncThunk(
@@ -58,7 +59,7 @@ export const fetchMyOrders = createAsyncThunk(
       const response = await api.get('/my-orders');
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch orders');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch orders'));
     }
   }
 );
@@ -71,7 +72,7 @@ export const acceptPartialOrder = createAsyncThunk(
       const response = await api.post(`/orders/${orderId}/accept-partial`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to accept partial order');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to accept partial order'));
     }
   }
 );
@@ -84,7 +85,7 @@ export const cancelOrder = createAsyncThunk(
       const response = await api.post(`/orders/${orderId}/cancel`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to cancel order');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to cancel order'));
     }
   }
 );
@@ -97,7 +98,7 @@ export const submitReview = createAsyncThunk(
       const response = await api.post(`/orders/${orderId}/review`, reviewData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to submit review');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to submit review'));
     }
   }
 );
@@ -110,7 +111,7 @@ export const fetchMyRefunds = createAsyncThunk(
       const response = await api.get('/my-refunds');
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch refunds');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch refunds'));
     }
   }
 );
@@ -124,7 +125,7 @@ export const downloadOrderInvoice = createAsyncThunk(
       return response.data;
     } catch (error) {
       console.error('Failed to download invoice:', error);
-      return rejectWithValue(error.response?.data?.message || 'Failed to download invoice');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to download invoice'));
     }
   }
 );

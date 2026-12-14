@@ -17,7 +17,11 @@ import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
-import { COLORS } from '../../../utils/theme';
+import { COLORS, IMAGE_BASE_URL } from '../../../utils/theme';
+
+// Ticket attachments: jpg, webp, jpeg, png, pdf, doc, docx or txt (stored under /storage)
+const attachmentUrl = path => (path?.startsWith('http') ? path : encodeURI(`${IMAGE_BASE_URL}${path}`));
+const isImageAttachment = path => /\.(jpe?g|png|webp)$/i.test(path || '');
 import { fontSizes } from '../../../utils/fonts';
 import { 
   fetchSupportTicketById, 
@@ -96,8 +100,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
 
   const handleDownloadAttachment = () => {
     if (currentTicket?.ticket?.attachment) {
-      const attachmentUrl = `https://kisancart.in/storage/${currentTicket.ticket.attachment}`;
-      Linking.openURL(attachmentUrl);
+      Linking.openURL(attachmentUrl(currentTicket.ticket.attachment));
     }
   };
 
@@ -297,13 +300,25 @@ const TicketDetailsScreen = ({ navigation, route }) => {
             </View>
           </View>
 
-          {ticket.attachment && (
-            <Image
-              source={{ uri: `https://kisancart.in/storage/${ticket.attachment}` }}
-              style={styles.attachmentRightImage}
-              resizeMode="cover"
-            />
-          )}
+          {ticket.attachment ? (
+            isImageAttachment(ticket.attachment) ? (
+              <TouchableOpacity onPress={handleDownloadAttachment} activeOpacity={0.8}>
+                <Image
+                  source={{ uri: attachmentUrl(ticket.attachment) }}
+                  style={styles.attachmentRightImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            ) : (
+              // PDF / DOC / TXT: open it instead of showing a broken image
+              <TouchableOpacity style={styles.attachmentFile} onPress={handleDownloadAttachment} activeOpacity={0.8}>
+                <Icon name="file-text-o" size={p(18)} color={COLORS.green} />
+                <Text style={styles.attachmentFileText} numberOfLines={1}>
+                  {ticket.attachment.split('/').pop()}
+                </Text>
+              </TouchableOpacity>
+            )
+          ) : null}
         </View>
 
         {/* Chat Interface */}
@@ -323,7 +338,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
               <MessageBubble 
                 key={reply.id} 
                 message={reply} 
-                isUser={reply.is_admin === 0} 
+                isUser={!reply.is_admin} 
               />
             ))}
             
@@ -865,6 +880,17 @@ const styles = StyleSheet.create({
     borderRadius: p(20),
     width: '100%',
   },
+  attachmentFile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
+    maxWidth: p(120),
+    paddingHorizontal: p(10),
+    paddingVertical: p(8),
+    borderRadius: p(10),
+    backgroundColor: COLORS.greenLight,
+  },
+  attachmentFileText: { flexShrink: 1, fontSize: p(11), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
 });
 
 export default TicketDetailsScreen;

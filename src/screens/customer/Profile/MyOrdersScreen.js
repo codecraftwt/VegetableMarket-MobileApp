@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl, Image } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
-import { COLORS } from '../../../utils/theme';
+import { COLORS, IMAGE_BASE_URL } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchMyOrders, clearOrdersError, cancelOrder, clearCancelOrderError, submitReview, clearSubmitReviewError } from '../../../redux/slices/ordersSlice';
@@ -22,6 +22,8 @@ const MyOrdersScreen = ({ navigation }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [cancellingOrders, setCancellingOrders] = useState(new Set());
+  // Tabs like the website: All / On the way / Past (delivered or cancelled)
+  const [activeTab, setActiveTab] = useState('all');
 
   useEffect(() => {
     dispatch(fetchMyOrders());
@@ -60,7 +62,12 @@ const MyOrdersScreen = ({ navigation }) => {
     try {
       await dispatch(fetchMyOrders()).unwrap();
     } catch (error) {
-      // Error is already handled by the slice
+      // The message ("This order can no longer be canceled.") is shown by the cancelOrderError effect
+      setCancellingOrders(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(orderId);
+        return newSet;
+      });
     } finally {
       setRefreshing(false);
     }
@@ -121,7 +128,8 @@ const MyOrdersScreen = ({ navigation }) => {
       // Refresh orders to get updated review status
       dispatch(fetchMyOrders());
     } catch (error) {
-      // Error is already handled by the slice
+      // e.g. "You have already submitted a review for this order."
+      Alert.alert('Error', typeof error === 'string' ? error : error?.message || 'Failed to submit review');
     }
   };
 
@@ -188,6 +196,31 @@ const MyOrdersScreen = ({ navigation }) => {
     return names.length > 2 ? `${shown} +${names.length - 2} more` : shown;
   };
 
+  // Past = delivered or cancelled; everything else is still on the way
+  const isPastOrder = order => {
+    const st = normalizeStatus(order.delivery_status);
+    return !!order.is_canceled || st === 'delivered' || st === 'cancelled' || st === 'canceled';
+  };
+  const tabCounts = {
+    all: orders.length,
+    active: orders.filter(o => !isPastOrder(o)).length,
+    past: orders.filter(isPastOrder).length,
+  };
+  const visibleOrders =
+    activeTab === 'active' ? orders.filter(o => !isPastOrder(o)) : activeTab === 'past' ? orders.filter(isPastOrder) : orders;
+
+  const itemImageUri = item => {
+    const img = Array.isArray(item.images) ? item.images.find(i => i?.is_main) || item.images[0] : item.image;
+    const path = typeof img === 'string' ? img : img?.image_path;
+    if (!path) return null;
+    return path.startsWith('http') ? path : encodeURI(`${IMAGE_BASE_URL}${path}`);
+  };
+
+  const formatAmount = value => {
+    const n = Number(value) || 0;
+    return `₹${n.toFixed(2)}`;
+  };
+
   // Plain render function (avoids remounting cards on every render)
   const renderOrderCard = (order) => {
     const isThisOrderCancelling = cancellingOrders.has(order.order_id);
@@ -197,7 +230,10 @@ const MyOrdersScreen = ({ navigation }) => {
     const canCancel =
       !order.is_canceled &&
       !['out for delivery', 'in transit', 'picked up', 'on route', 'delivered', 'cancelled', 'canceled'].includes(status);
-    const canReview = status === 'delivered' && !order.is_reviewed;
+    const statusLabel = order.is_canceled ? 'Cancelled' : getFriendlyStatus(order.delivery_status, 'delivery');
+    // Like the website: a cancelled order totals ₹0.00; a paid one shows "Paid"
+    const amountLabel = order.is_paid && !order.is_canceled ? 'Paid' : 'Total';
+    const amount = order.is_canceled ? 0 : order.final_amount;
 
     return (
       <TouchableOpacity
@@ -206,48 +242,54 @@ const MyOrdersScreen = ({ navigation }) => {
         onPress={() => navigation.navigate('OrderDetails', { order })}
         activeOpacity={0.85}
       >
-        {/* Header */}
-        <View style={styles.orderHeader}>
-          <View style={[styles.statusIcon, { backgroundColor: visual.bg }]}>
-            <Ionicons name={visual.icon} size={p(20)} color={visual.color} />
-          </View>
-          <View style={styles.orderInfo}>
-            <Text style={styles.orderNumber}>Order #ORD-{order.order_id}</Text>
-            <Text style={styles.orderDate}>{order.created_at}</Text>
-          </View>
-          <View style={styles.orderTotal}>
-            <Text style={styles.totalAmount}>₹{order.final_amount}</Text>
-            <Ionicons name="chevron-forward" size={p(16)} color={COLORS.textLight} />
-          </View>
-        </View>
-
-        {/* Items */}
-        <View style={styles.itemsPreview}>
-          <Ionicons name="basket-outline" size={p(15)} color={COLORS.textMuted} />
-          <Text style={styles.itemsPreviewText} numberOfLines={1}>{getItemsPreview(items)}</Text>
-          <Text style={styles.itemsCount}>
-            {items.length} item{items.length !== 1 ? 's' : ''}
-          </Text>
-        </View>
-
-        {/* Status pills */}
-        <View style={styles.statusSection}>
+        {/* Order #135 ............ [Cancelled] */}
+        <View style={styles.cardTop}>
+          <Text style={styles.orderNumber}>Order #{order.order_id}</Text>
           <View style={[styles.statusPill, { backgroundColor: visual.bg }]}>
-            <View style={[styles.statusDot, { backgroundColor: visual.color }]} />
-            <Text style={[styles.statusText, { color: visual.color }]}>
-              {order.is_canceled ? 'Cancelled' : getFriendlyStatus(order.delivery_status, 'delivery')}
-            </Text>
+            <Text style={[styles.statusText, { color: visual.color }]}>{statusLabel}</Text>
           </View>
-          <View style={[styles.statusPill, { backgroundColor: order.is_paid ? COLORS.greenLight : '#FFF4E5' }]}>
-            <Ionicons name="card-outline" size={p(12)} color={order.is_paid ? COLORS.green : '#D9822B'} />
-            <Text style={[styles.statusText, { color: order.is_paid ? COLORS.green : '#D9822B' }]}>
-              {getFriendlyStatus(order.payment_status, 'payment')}
-            </Text>
+        </View>
+        <Text style={styles.orderDate}>
+          {order.created_at} · {items.length} item{items.length !== 1 ? 's' : ''}
+        </Text>
+
+        {/* Product thumbnails */}
+        {items.length > 0 && (
+          <View style={styles.thumbRow}>
+            {items.slice(0, 5).map((item, index) => {
+              const uri = itemImageUri(item);
+              return (
+                <View key={item.id || index} style={styles.thumb}>
+                  {uri ? (
+                    <Image source={{ uri }} style={styles.thumbImage} resizeMode="cover" />
+                  ) : (
+                    <Ionicons name="leaf-outline" size={p(18)} color={COLORS.green} />
+                  )}
+                </View>
+              );
+            })}
+            {items.length > 5 && (
+              <View style={[styles.thumb, styles.thumbMore]}>
+                <Text style={styles.thumbMoreText}>+{items.length - 5}</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Total ₹0.00 ............ View details › */}
+        <View style={styles.cardFooter}>
+          <Text style={styles.amountLabel}>
+            {amountLabel} <Text style={styles.amountValue}>{formatAmount(amount)}</Text>
+          </Text>
+          <View style={styles.viewDetails}>
+            <Text style={styles.viewDetailsText}>View details</Text>
+            <Ionicons name="chevron-forward" size={p(15)} color={COLORS.greenDark} />
           </View>
         </View>
 
         {/* Actions */}
-        {(canCancel || canReview || order.is_reviewed) && (
+        {/* Rating lives on Order Details ("How was your order?"), not on this list */}
+        {canCancel && (
           <View style={styles.actionsRow}>
             {canCancel && (
               <TouchableOpacity
@@ -267,23 +309,6 @@ const MyOrdersScreen = ({ navigation }) => {
               </TouchableOpacity>
             )}
 
-            {canReview && (
-              <TouchableOpacity
-                style={styles.reviewButton}
-                onPress={() => handleReviewOrder(order)}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="star" size={p(14)} color="#F5A623" />
-                <Text style={styles.reviewButtonText}>Rate this order</Text>
-              </TouchableOpacity>
-            )}
-
-            {order.is_reviewed && (
-              <View style={styles.reviewedSection}>
-                <Ionicons name="checkmark-circle" size={p(15)} color={COLORS.green} />
-                <Text style={styles.reviewedText}>Review submitted</Text>
-              </View>
-            )}
           </View>
         )}
       </TouchableOpacity>
@@ -349,14 +374,37 @@ const MyOrdersScreen = ({ navigation }) => {
       >
         {orders.length > 0 ? (
           <>
-            <View style={styles.headerSection}>
-              <Text style={styles.sectionTitle}>Order history</Text>
-              <Text style={styles.sectionSubtitle}>
-                {orders.length} order{orders.length !== 1 ? 's' : ''} · Tap an order to track it
-              </Text>
+            {/* All / On the way / Past */}
+            <View style={styles.tabsRow}>
+              {[
+                ['all', 'All'],
+                ['active', 'On the way'],
+                ['past', 'Past'],
+              ].map(([key, label]) => {
+                const active = activeTab === key;
+                return (
+                  <TouchableOpacity
+                    key={key}
+                    style={[styles.tab, active && styles.tabActive]}
+                    onPress={() => setActiveTab(key)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
+                    <View style={[styles.tabCount, active && styles.tabCountActive]}>
+                      <Text style={[styles.tabCountText, active && styles.tabCountTextActive]}>{tabCounts[key]}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            {orders.map(renderOrderCard)}
+            {visibleOrders.length > 0 ? (
+              visibleOrders.map(renderOrderCard)
+            ) : (
+              <Text style={styles.tabEmpty}>
+                {activeTab === 'active' ? 'No orders on the way right now.' : 'No past orders yet.'}
+              </Text>
+            )}
           </>
         ) : (
           <View style={styles.emptyState}>
@@ -451,8 +499,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   orderInfo: { flex: 1 },
-  orderNumber: { fontSize: p(14), color: COLORS.text, fontFamily: 'Poppins-SemiBold' },
-  orderDate: { fontSize: p(11), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', marginTop: p(1) },
+  orderNumber: { fontSize: p(16), lineHeight: p(22), color: COLORS.greenDark, fontFamily: 'Poppins-Bold' },
+  orderDate: { fontSize: p(12), lineHeight: p(17), color: COLORS.textMuted, fontFamily: 'Poppins-Regular', marginTop: p(2) },
   orderTotal: { flexDirection: 'row', alignItems: 'center', gap: p(2) },
   totalAmount: { fontSize: p(15), color: COLORS.text, fontFamily: 'Poppins-Bold' },
 
@@ -555,6 +603,58 @@ const styles = StyleSheet.create({
   // Skeleton
   skeletonLine: { marginBottom: p(6) },
   skeletonGap: { marginTop: p(12) },
+  // Tabs
+  tabsRow: { flexDirection: 'row', gap: p(8), marginTop: p(14), marginBottom: p(12) },
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: p(6),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+    borderRadius: p(20),
+    paddingHorizontal: p(12),
+    paddingVertical: p(6),
+  },
+  tabActive: { backgroundColor: COLORS.greenDark, borderColor: COLORS.greenDark },
+  tabText: { fontSize: p(12.5), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  tabTextActive: { color: COLORS.white },
+  tabCount: { minWidth: p(20), height: p(20), borderRadius: p(10), backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: p(5) },
+  tabCountActive: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  tabCountText: { fontSize: p(10.5), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  tabCountTextActive: { color: COLORS.white },
+  tabEmpty: { textAlign: 'center', fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(30) },
+
+  // Web-style card
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: p(8) },
+  thumbRow: { flexDirection: 'row', gap: p(8), marginTop: p(12) },
+  thumb: {
+    width: p(46),
+    height: p(46),
+    borderRadius: p(10),
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: '#F7F7F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  thumbImage: { width: '100%', height: '100%' },
+  thumbMore: { backgroundColor: COLORS.bg },
+  thumbMoreText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.textMuted },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    marginTop: p(12),
+    paddingTop: p(10),
+  },
+  amountLabel: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
+  amountValue: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  viewDetails: { flexDirection: 'row', alignItems: 'center', gap: p(2) },
+  viewDetailsText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.greenDark },
 });
 
 export default MyOrdersScreen;
