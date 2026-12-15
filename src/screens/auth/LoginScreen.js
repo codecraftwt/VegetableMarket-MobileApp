@@ -18,6 +18,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../utils/Responsive';
 import { COLORS } from '../../utils/theme';
 import StatusBarColor from '../../components/StatusBarColor';
+import useSmsOtp from '../../hooks/useSmsOtp';
 import {
   loginUser,
   clearError,
@@ -147,6 +148,9 @@ const LoginScreen = () => {
     if (errors.otp) setFieldError('otp', null);
     if (code.length === 6) handleVerifyLoginCode(code);
   };
+
+  // Android: auto-read the OTP SMS (user taps Allow) and verify
+  useSmsOtp(otpStep === 'code' ? challenge : null, handleOtpChange);
 
   const handleCompleteSignup = async () => {
     const name = signupName.trim();

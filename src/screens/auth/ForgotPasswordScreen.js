@@ -12,6 +12,7 @@ import {
   Image,
 } from 'react-native';
 import StatusBarColor from '../../components/StatusBarColor';
+import useSmsOtp from '../../hooks/useSmsOtp';
 import { COLORS } from '../../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -167,6 +168,9 @@ const ForgotPasswordScreen = () => {
     if (errors.otp) setFieldError('otp', null);
     if (code.length === OTP_LENGTH) handleVerifyCode(code);
   };
+
+  // Android: auto-read the OTP SMS (user taps Allow) and verify
+  useSmsOtp(step === 'code' ? challenge : null, handleOtpChange, OTP_LENGTH);
 
   const handleSavePassword = async () => {
     const e = {};

@@ -20,6 +20,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../utils/Responsive';
 import { COLORS } from '../../utils/theme';
 import StatusBarColor from '../../components/StatusBarColor';
+import useSmsOtp from '../../hooks/useSmsOtp';
 import ErrorModal from '../../components/ErrorModal';
 
 // Role cards, in display order. `role` values match ROLES names (mapped to role_id in registerUser)
@@ -168,6 +169,9 @@ const RegisterScreen = () => {
     if (errors.otp) setErrors(prev => ({ ...prev, otp: null }));
     if (code.length === OTP_LENGTH) handleVerifyCode(code);
   };
+
+  // Android: auto-read the OTP SMS (user taps Allow) and verify
+  useSmsOtp(!verification ? challenge : null, handleOtpChange, OTP_LENGTH);
 
   // ---- Submit ----
   const validateForm = () => {
