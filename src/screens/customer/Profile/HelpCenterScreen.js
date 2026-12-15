@@ -13,7 +13,7 @@ import { SuccessModal, ErrorModal } from '../../../components';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
-import LinearGradient from 'react-native-linear-gradient';
+import GradientBox from '../../../components/GradientBox';
 import { fontSizes } from '../../../utils/fonts';
 
 const HelpCenterScreen = ({ navigation }) => {
@@ -123,7 +123,7 @@ const HelpCenterScreen = ({ navigation }) => {
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Welcome banner */}
-        <LinearGradient
+        <GradientBox
           colors={['#0F9D2B', COLORS.greenDark]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
@@ -144,7 +144,7 @@ const HelpCenterScreen = ({ navigation }) => {
           <View style={styles.welcomeIcon}>
             <Icon name="life-ring" size={34} color={COLORS.white} />
           </View>
-        </LinearGradient>
+        </GradientBox>
 
         {/* Contact Methods */}
         <HelpSection title="Contact Support">
