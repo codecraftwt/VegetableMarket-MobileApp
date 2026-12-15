@@ -376,33 +376,42 @@ const LoginScreen = () => {
     return (
       <>
         <Text style={styles.inputLabel}>Mobile number</Text>
-        <View style={styles.phoneRow}>
-          <View style={styles.countryCode}>
+        <View
+          style={[
+            styles.unifiedPhoneWrap,
+            isFocused.phone && styles.inputFocused,
+            errors.phone && styles.inputError,
+          ]}
+        >
+          <View style={styles.countryCodePrefix}>
             <Text style={styles.countryCodeText}>+91</Text>
           </View>
-          <View style={[styles.inputWrap, styles.flex1, isFocused.phone && styles.inputFocused, errors.phone && styles.inputError]}>
-            <TextInput
-              style={styles.input}
-              placeholder="10-digit mobile number"
-              placeholderTextColor={COLORS.textLight}
-              value={phone}
-              onChangeText={t => {
-                setPhone(t.replace(/[^0-9]/g, '').slice(0, 10));
-                setFieldError('phone', null);
-                // Editing the number cancels the code sent for the old one
-                if (codeStep) resetOtpFlow();
-              }}
-              onFocus={() => handleFocus('phone')}
-              onBlur={() => handleBlur('phone')}
-              keyboardType="number-pad"
-              maxLength={10}
-              textContentType="telephoneNumber"
-              editable={!otpBusy}
-              onSubmitEditing={codeStep ? undefined : handleSendLoginCode}
-            />
-          </View>
+          <View style={styles.prefixDivider} />
+          <TextInput
+            style={styles.input}
+            placeholder="10-digit mobile number"
+            placeholderTextColor={COLORS.textLight}
+            value={phone}
+            onChangeText={t => {
+              setPhone(t.replace(/[^0-9]/g, '').slice(0, 10));
+              setFieldError('phone', null);
+              // Editing the number cancels the code sent for the old one
+              if (codeStep) resetOtpFlow();
+            }}
+            onFocus={() => handleFocus('phone')}
+            onBlur={() => handleBlur('phone')}
+            keyboardType="number-pad"
+            maxLength={10}
+            textContentType="telephoneNumber"
+            editable={!otpBusy}
+            onSubmitEditing={codeStep ? undefined : handleSendLoginCode}
+          />
         </View>
-        {errors.phone ? <Text style={styles.errorText}>{errors.phone}</Text> : null}
+        {errors.phone ? (
+          <Text style={styles.errorText}>{errors.phone}</Text>
+        ) : !codeStep ? (
+          <Text style={styles.fieldHint}>We'll send a 6-digit verification code via SMS.</Text>
+        ) : null}
 
         {codeStep && (
           <>
@@ -447,12 +456,11 @@ const LoginScreen = () => {
           ) : (
             <>
               <Text style={styles.buttonText}>{codeStep ? 'Verify & sign in' : 'Continue'}</Text>
-              <Ionicons name="arrow-forward" size={p(18)} color={COLORS.white} />
+              <Ionicons name="arrow-forward-circle-outline" size={p(20)} color={COLORS.white} />
             </>
           )}
         </TouchableOpacity>
 
-        {!codeStep && <Text style={styles.smsNote}>We'll send you a 6-digit code by SMS.</Text>}
       </>
     );
   };
@@ -468,158 +476,176 @@ const LoginScreen = () => {
       <View style={styles.container}>
         <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: Math.max(insets.bottom + p(20), p(28)) },
+            ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
-            {/* Mint-green brand area */}
+            <View style={[styles.blob, styles.blobTop]} />
+            <View style={[styles.blob, styles.blobLeft]} />
+
+            {/* Brand header above card */}
             <View style={styles.hero}>
-              <View style={[styles.blob, styles.blobTop]} />
-              <View style={[styles.blob, styles.blobLeft]} />
-
-              <View style={styles.topBar}>
-                <View style={styles.brandRow}>
-                  <View style={styles.topBadge}>
-                    <Text style={styles.topBadgeText}>K</Text>
-                  </View>
-                  <Text style={styles.brandName}>Kisan Cart</Text>
-                </View>
-              </View>
-
               <View style={styles.heroBannerRow}>
                 <View style={styles.logoCard}>
                   <Image source={require('../../assets/logo_color.png')} style={styles.logoImage} resizeMode="contain" />
                 </View>
                 <View style={styles.heroTextCol}>
-                  <Text style={styles.heroEyebrow}>FRESH. FAST. LOCAL.</Text>
-                  <Text style={styles.heroHeadline}>Groceries made simple.</Text>
+                  <Text style={styles.heroHeadline}>Kisan Cart</Text>
+                  <Text style={styles.heroTagline}>Farm-fresh groceries, delivered.</Text>
                 </View>
               </View>
             </View>
 
-            {/* Form sheet */}
-            <View style={styles.sheet}>
-              <View style={styles.welcomeBadge}>
-                <Text style={styles.welcomeBadgeText}>WELCOME BACK</Text>
-              </View>
-              <Text style={styles.title}>{otpStep === 'details' ? 'Almost done!' : 'Welcome back!'}</Text>
-              <Text style={styles.subtitle}>
-                {otpStep === 'details' ? 'Tell us your name to create your account' : 'Enter your details to continue shopping'}
-              </Text>
+            {/* Centered floating card */}
+            <View style={styles.card}>
+              <View style={styles.formSection}>
+                <Text style={styles.title}>{otpStep === 'details' ? 'Almost done!' : 'Welcome back'}</Text>
+                <Text style={styles.subtitle}>
+                  {otpStep === 'details'
+                    ? 'Tell us your name to create your account'
+                    : mode === 'password'
+                      ? 'Sign in with your mobile number or email'
+                      : 'Sign in quickly with your mobile number'}
+                </Text>
 
-              {mode === 'otp' && renderOtpLogin()}
-
-              {mode === 'password' && (
-              <>
-              <Text style={styles.inputLabel}>Mobile number or email</Text>
-              <View
-                style={[
-                  styles.inputWrap,
-                  isFocused.email && styles.inputFocused,
-                  errors.email && styles.inputError,
-                ]}
-              >
-                <Ionicons name="person-outline" size={p(18)} color={isFocused.email ? COLORS.green : COLORS.textMuted} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="10-digit mobile number or email"
-                  placeholderTextColor={COLORS.textLight}
-                  value={email}
-                  onChangeText={handleEmailChange}
-                  onFocus={() => handleFocus('email')}
-                  onBlur={() => handleBlur('email')}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  editable={!loading}
-                />
-              </View>
-              {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
-
-              <Text style={[styles.inputLabel, styles.mtField]}>Password</Text>
-              <View
-                style={[
-                  styles.inputWrap,
-                  isFocused.password && styles.inputFocused,
-                  errors.password && styles.inputError,
-                ]}
-              >
-                <Ionicons name="lock-closed-outline" size={p(18)} color={isFocused.password ? COLORS.green : COLORS.textMuted} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter your password"
-                  placeholderTextColor={COLORS.textLight}
-                  value={password}
-                  onChangeText={handlePasswordChange}
-                  onFocus={() => handleFocus('password')}
-                  onBlur={() => handleBlur('password')}
-                  secureTextEntry={!showPassword}
-                  editable={!loading}
-                  onSubmitEditing={handleLogin}
-                />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} activeOpacity={0.7} hitSlop={8}>
-                  <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={p(19)} color={COLORS.textMuted} />
-                </TouchableOpacity>
-              </View>
-              {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
-
-              <TouchableOpacity style={styles.forgotPassword} onPress={handleForgotPassword} activeOpacity={0.7}>
-                <Text style={styles.linkText}>Forgot password?</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.loginButton, loading && styles.loginButtonDisabled]}
-                onPress={handleLogin}
-                activeOpacity={0.85}
-                disabled={loading}
-              >
-                {loading ? (
-                  <ActivityIndicator color={COLORS.white} size="small" />
-                ) : (
-                  <>
-                    <Text style={styles.buttonText}>Sign in</Text>
-                    <Ionicons name="arrow-forward" size={p(18)} color={COLORS.white} />
-                  </>
+                {/* Clean segmented mode switcher */}
+                {otpStep !== 'details' && (
+                  <View style={styles.modeTabs}>
+                    <TouchableOpacity
+                      style={[styles.modeTab, mode === 'otp' && styles.modeTabActive]}
+                      onPress={() => mode !== 'otp' && switchMode('otp')}
+                      activeOpacity={0.8}
+                      disabled={loading || otpBusy}
+                    >
+                      <Ionicons
+                        name="chatbubble-ellipses-outline"
+                        size={p(15)}
+                        color={mode === 'otp' ? COLORS.green : COLORS.textMuted}
+                      />
+                      <Text style={[styles.modeTabText, mode === 'otp' && styles.modeTabTextActive]}>
+                        Mobile OTP
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.modeTab, mode === 'password' && styles.modeTabActive]}
+                      onPress={() => mode !== 'password' && switchMode('password')}
+                      activeOpacity={0.8}
+                      disabled={loading || otpBusy}
+                    >
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={p(15)}
+                        color={mode === 'password' ? COLORS.green : COLORS.textMuted}
+                      />
+                      <Text style={[styles.modeTabText, mode === 'password' && styles.modeTabTextActive]}>
+                        Password
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
-              </TouchableOpacity>
 
-              </>
-              )}
+                {mode === 'otp' && renderOtpLogin()}
 
-              {/* Switch between OTP and password login */}
-              {otpStep !== 'details' && (
-                <TouchableOpacity
-                  style={styles.switchModeBtn}
-                  onPress={() => switchMode(mode === 'otp' ? 'password' : 'otp')}
-                  activeOpacity={0.7}
-                  disabled={loading || otpBusy}
+                {mode === 'password' && (
+                <>
+                <Text style={styles.inputLabel}>Mobile number or email</Text>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    isFocused.email && styles.inputFocused,
+                    errors.email && styles.inputError,
+                  ]}
                 >
-                  <Text style={styles.switchModeText}>
-                    {mode === 'otp' ? 'Log in with password instead' : 'Log in with mobile OTP instead'}
-                  </Text>
-                </TouchableOpacity>
-              )}
+                  <Ionicons name="person-outline" size={p(18)} color={isFocused.email ? COLORS.green : COLORS.textMuted} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="10-digit mobile number or email"
+                    placeholderTextColor={COLORS.textLight}
+                    value={email}
+                    onChangeText={handleEmailChange}
+                    onFocus={() => handleFocus('email')}
+                    onBlur={() => handleBlur('email')}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!loading}
+                  />
+                </View>
+                {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
 
-              <View style={styles.signupContainer}>
-                <Text style={styles.signupText}>New to Kisan Cart?</Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate('Register')}>
-                  <Text style={styles.signupLink}> Create account</Text>
+                <Text style={[styles.inputLabel, styles.mtField]}>Password</Text>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    isFocused.password && styles.inputFocused,
+                    errors.password && styles.inputError,
+                  ]}
+                >
+                  <Ionicons name="lock-closed-outline" size={p(18)} color={isFocused.password ? COLORS.green : COLORS.textMuted} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter your password"
+                    placeholderTextColor={COLORS.textLight}
+                    value={password}
+                    onChangeText={handlePasswordChange}
+                    onFocus={() => handleFocus('password')}
+                    onBlur={() => handleBlur('password')}
+                    secureTextEntry={!showPassword}
+                    editable={!loading}
+                    onSubmitEditing={handleLogin}
+                  />
+                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)} activeOpacity={0.7} hitSlop={8}>
+                    <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={p(19)} color={COLORS.textMuted} />
+                  </TouchableOpacity>
+                </View>
+                {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
+
+                <TouchableOpacity style={styles.forgotPassword} onPress={handleForgotPassword} activeOpacity={0.7}>
+                  <Text style={styles.linkText}>Forgot password?</Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+                  onPress={handleLogin}
+                  activeOpacity={0.85}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={COLORS.white} size="small" />
+                  ) : (
+                    <>
+                      <Text style={styles.buttonText}>Sign in</Text>
+                      <Ionicons name="arrow-forward-circle-outline" size={p(20)} color={COLORS.white} />
+                    </>
+                  )}
+                </TouchableOpacity>
+                </>
+                )}
               </View>
 
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or</Text>
-                <View style={styles.dividerLine} />
+              <View style={styles.bottomSection}>
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>or</Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                <TouchableOpacity style={styles.guestButton} onPress={handleSkip} activeOpacity={0.8}>
+                  <Ionicons name="basket-outline" size={p(18)} color={COLORS.text} />
+                  <Text style={styles.guestButtonText}>Continue as guest</Text>
+                </TouchableOpacity>
+
+                <View style={styles.signupContainer}>
+                  <Text style={styles.signupText}>New to Kisan Cart?</Text>
+                  <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate('Register')}>
+                    <Text style={styles.signupLink}> Create account</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-
-              <TouchableOpacity style={styles.guestButton} onPress={handleSkip} activeOpacity={0.8}>
-                <Ionicons name="basket-outline" size={p(18)} color={COLORS.text} />
-                <Text style={styles.guestButtonText}>Continue as guest</Text>
-              </TouchableOpacity>
-
-              <Text style={styles.footerTagline}>Fresh groceries. Fair prices. Fast delivery.</Text>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -641,106 +667,166 @@ const LoginScreen = () => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.customerHeader },
   flex1: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: p(18),
+    paddingTop: p(20),
+    overflow: 'hidden',
+  },
 
   // Hero
   hero: {
-    paddingHorizontal: p(20),
-    paddingTop: p(16),
-    paddingBottom: p(26),
-    overflow: 'hidden',
+    paddingHorizontal: p(6),
+    marginBottom: p(20),
   },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.35)' },
-  blobTop: { width: p(220), height: p(220), top: -p(80), right: -p(70) },
-  blobLeft: { width: p(160), height: p(160), bottom: -p(40), left: -p(60) },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: p(22),
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  topBadge: {
-    width: p(26),
-    height: p(26),
-    borderRadius: p(7),
-    backgroundColor: COLORS.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: p(8),
-  },
-  topBadgeText: { color: COLORS.white, fontSize: p(14), lineHeight: p(18), fontFamily: 'Poppins-Bold' },
-  brandName: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.45)' },
+  blobTop: { width: p(240), height: p(240), top: -p(70), right: -p(80) },
+  blobLeft: { width: p(200), height: p(200), bottom: -p(60), left: -p(80) },
   heroBannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   logoCard: {
-    width: p(64),
-    height: p(64),
-    borderRadius: p(18),
+    width: p(56),
+    height: p(56),
+    borderRadius: p(16),
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: p(14),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    borderWidth: 1,
+    borderColor: 'rgba(12, 131, 31, 0.08)',
+    shadowColor: '#0C831F',
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.08,
-    shadowRadius: 10,
+    shadowRadius: 12,
     elevation: 4,
   },
-  logoImage: { width: p(46), height: p(46) },
+  logoImage: { width: p(38), height: p(38) },
   heroTextCol: { flex: 1 },
-  heroEyebrow: { fontSize: p(10), letterSpacing: 1, fontFamily: 'Poppins-Bold', color: COLORS.green },
-  heroHeadline: { fontSize: p(19), lineHeight: p(25), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
+  heroHeadline: {
+    fontSize: p(22),
+    lineHeight: p(28),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
+    letterSpacing: -0.3,
+  },
 
-  // Sheet
-  sheet: {
-    flex: 1,
+  // Centered Card
+  card: {
     backgroundColor: COLORS.white,
-    borderTopLeftRadius: p(28),
-    borderTopRightRadius: p(28),
-    paddingHorizontal: p(22),
-    paddingTop: p(24),
-    paddingBottom: p(28),
+    borderRadius: p(24),
+    paddingHorizontal: p(20),
+    paddingVertical: p(24),
+    borderWidth: 1,
+    borderColor: 'rgba(12, 131, 31, 0.08)',
+    shadowColor: '#0C831F',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.09,
+    shadowRadius: 20,
+    elevation: 6,
   },
-  welcomeBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.customerHeader,
-    borderRadius: p(6),
-    paddingHorizontal: p(10),
-    paddingVertical: p(4),
-    marginBottom: p(10),
+  formSection: {
+    width: '100%',
   },
-  welcomeBadgeText: { fontSize: p(10), letterSpacing: 0.8, fontFamily: 'Poppins-Bold', color: COLORS.green },
-  title: { fontSize: p(24), fontFamily: 'Poppins-Bold', color: COLORS.text },
-  subtitle: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginBottom: p(22) },
-  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
-  mtField: { marginTop: p(14) },
+  bottomSection: {
+    width: '100%',
+    marginTop: p(24),
+  },
+  title: {
+    fontSize: p(24),
+    lineHeight: p(30),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
+    letterSpacing: -0.3,
+    marginBottom: p(4),
+  },
+  subtitle: {
+    fontSize: p(13.5),
+    lineHeight: p(20),
+    fontFamily: 'Poppins-Regular',
+    color: COLORS.textMuted,
+    marginBottom: p(20),
+  },
+  modeTabs: {
+    flexDirection: 'row',
+    backgroundColor: '#F2F4F3',
+    borderRadius: p(12),
+    padding: p(4),
+    marginBottom: p(22),
+  },
+  modeTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: p(6),
+    height: p(40),
+    borderRadius: p(9),
+  },
+  modeTabActive: {
+    backgroundColor: COLORS.white,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  modeTabText: {
+    fontSize: p(13),
+    fontFamily: 'Poppins-SemiBold',
+    color: COLORS.textMuted,
+  },
+  modeTabTextActive: {
+    color: COLORS.text,
+  },
+  inputLabel: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(8) },
+  mtField: { marginTop: p(16) },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(10),
-    height: p(52),
+    height: p(54),
     borderWidth: 1.5,
     borderColor: COLORS.border,
     borderRadius: p(14),
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#F8F9FA',
     paddingHorizontal: p(14),
+  },
+  unifiedPhoneWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: p(54),
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: p(14),
+    backgroundColor: '#F8F9FA',
+    paddingRight: p(14),
+  },
+  countryCodePrefix: {
+    paddingHorizontal: p(16),
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countryCodeText: { fontSize: p(14.5), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  prefixDivider: {
+    width: 1,
+    height: p(24),
+    backgroundColor: COLORS.border,
+    marginRight: p(12),
   },
   inputFocused: { borderColor: COLORS.green, backgroundColor: COLORS.white },
   inputError: { borderColor: COLORS.red, backgroundColor: '#FFF7F8' },
   input: {
     flex: 1,
-    fontSize: p(14),
+    fontSize: p(14.5),
     fontFamily: 'Poppins-Regular',
     color: COLORS.text,
     paddingVertical: 0,
   },
-  errorText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.red, marginTop: p(4) },
+  errorText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.red, marginTop: p(6) },
   forgotPassword: { alignSelf: 'flex-end', marginTop: p(10), marginBottom: p(18) },
   linkText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
   loginButton: {
@@ -748,18 +834,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: p(8),
-    height: p(52),
+    height: p(54),
     borderRadius: p(14),
     backgroundColor: COLORS.green,
+    shadowColor: COLORS.green,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  loginButtonDisabled: { opacity: 0.7 },
-  buttonText: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  loginButtonDisabled: { opacity: 0.7, elevation: 0, shadowOpacity: 0 },
+  buttonText: {
+    fontSize: p(15.5),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.white,
+    includeFontPadding: false,
+  },
   signupContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: p(18) },
   signupText: { fontSize: p(13), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
   signupLink: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.green },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: p(18) },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: p(18) },
   dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
-  dividerText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textLight, marginHorizontal: p(12) },
+  dividerText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textLight, marginHorizontal: p(14) },
   guestButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -773,31 +869,11 @@ const styles = StyleSheet.create({
   },
   guestButtonText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
   // OTP login
-  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
-  countryCode: {
-    height: p(52),
-    paddingHorizontal: p(14),
-    borderRadius: p(14),
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countryCodeText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  codeHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: p(14) },
-  resendText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green, marginBottom: p(6) },
+  codeHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: p(16) },
+  resendText: { fontSize: p(12.5), fontFamily: 'Poppins-SemiBold', color: COLORS.green, marginBottom: p(8) },
   resendTextDisabled: { color: COLORS.textLight },
   otpInput: { letterSpacing: p(6), fontFamily: 'Poppins-SemiBold' },
-  mtButton: { marginTop: p(16) },
-  smsNote: {
-    fontSize: p(11.5),
-    lineHeight: p(17),
-    fontFamily: 'Poppins-Regular',
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    marginTop: p(10),
-  },
+  mtButton: { marginTop: p(20) },
   verifiedRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -810,15 +886,10 @@ const styles = StyleSheet.create({
     marginBottom: p(14),
   },
   verifiedRowText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
-  switchModeBtn: { alignSelf: 'center', marginTop: p(14), paddingVertical: p(4) },
+  switchModeBtn: { alignSelf: 'center', marginTop: p(16), paddingVertical: p(4) },
   switchModeText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
-  footerTagline: {
-    fontSize: p(11),
-    fontFamily: 'Poppins-Regular',
-    color: COLORS.textLight,
-    textAlign: 'center',
-    marginTop: p(22),
-  },
+  heroTagline: { fontSize: p(13), lineHeight: p(18), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(2) },
+  fieldHint: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(8) },
 });
 
 export default LoginScreen;

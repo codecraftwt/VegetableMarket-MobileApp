@@ -265,21 +265,32 @@ const RegisterScreen = () => {
     return (
       <View style={styles.fieldBlock}>
         <Text style={styles.inputLabel}>Mobile number</Text>
-        <View style={styles.phoneRow}>
-          <View style={styles.countryCode}>
+        <View
+          style={[
+            styles.unifiedPhoneWrap,
+            focused === 'phone' && styles.inputFocused,
+            errors.phone && styles.inputError,
+          ]}
+        >
+          <View style={styles.countryCodePrefix}>
             <Text style={styles.countryCodeText}>+91</Text>
           </View>
-          {renderInput({
-            field: 'phone',
-            placeholder: '10-digit mobile number',
-            keyboardType: 'number-pad',
-            maxLength: 10,
-            style: styles.flex1,
-            editable: !loading && !phoneVerified && !sendingOtp,
-          })}
+          <View style={styles.prefixDivider} />
+          <TextInput
+            style={styles.input}
+            placeholder="10-digit mobile number"
+            placeholderTextColor={COLORS.textLight}
+            value={formData.phone}
+            onChangeText={t => setField('phone', t)}
+            onFocus={() => setFocused('phone')}
+            onBlur={() => setFocused(null)}
+            keyboardType="number-pad"
+            maxLength={10}
+            editable={!loading && !phoneVerified && !sendingOtp}
+          />
           {phoneVerified ? (
             <View style={styles.verifiedBadge}>
-              <Ionicons name="checkmark-circle" size={p(16)} color={COLORS.green} />
+              <Ionicons name="checkmark-circle" size={p(15)} color={COLORS.green} />
               <Text style={styles.verifiedText}>Verified</Text>
             </View>
           ) : (
@@ -360,36 +371,27 @@ const RegisterScreen = () => {
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
+            <View style={[styles.blob, styles.blobTop]} />
+            <View style={[styles.blob, styles.blobLeft]} />
+
             {/* Mint-green brand area (matches LoginScreen) */}
             <View style={styles.hero}>
-              <View style={[styles.blob, styles.blobTop]} />
-              <View style={[styles.blob, styles.blobLeft]} />
-
-              <View style={styles.topBar}>
-                <View style={styles.brandRow}>
-                  <View style={styles.topBadge}>
-                    <Text style={styles.topBadgeText}>K</Text>
-                  </View>
-                  <Text style={styles.brandName}>Kisan Cart</Text>
-                </View>
-                <TouchableOpacity style={styles.signInPill} onPress={() => navigation.navigate('Login')} activeOpacity={0.8}>
-                  <Text style={styles.signInPillText}>Sign in</Text>
-                </TouchableOpacity>
-              </View>
-
               <View style={styles.heroBannerRow}>
                 <View style={styles.logoCard}>
                   <Image source={require('../../assets/logo_color.png')} style={styles.logoImage} resizeMode="contain" />
                 </View>
                 <View style={styles.heroTextCol}>
                   <Text style={styles.heroEyebrow}>JOINING IS FREE</Text>
-                  <Text style={styles.heroHeadline}>Create your KisanCart account</Text>
+                  <Text style={styles.heroHeadline}>Create account</Text>
                 </View>
+                <TouchableOpacity style={styles.signInPill} onPress={() => navigation.navigate('Login')} activeOpacity={0.8}>
+                  <Text style={styles.signInPillText}>Sign in</Text>
+                </TouchableOpacity>
               </View>
             </View>
 
-            {/* Form sheet */}
-            <View style={styles.sheet}>
+            {/* Centered floating card */}
+            <View style={styles.card}>
               {/* Role */}
               <Text style={styles.inputLabel}>I want to join as</Text>
               <View style={styles.roleRow}>
@@ -404,7 +406,7 @@ const RegisterScreen = () => {
                       disabled={loading}
                     >
                       <Ionicons name={opt.icon} size={p(18)} color={selected ? COLORS.green : COLORS.textMuted} />
-                      <Text style={[styles.roleTitle, selected && styles.roleTitleSelected]} numberOfLines={1}>
+                      <Text style={[styles.roleTitle, selected && styles.roleTitleSelected]} numberOfLines={2}>
                         {opt.title}
                       </Text>
                       <Text style={styles.roleSub} numberOfLines={2}>{opt.sub}</Text>
@@ -479,7 +481,10 @@ const RegisterScreen = () => {
                 {loading ? (
                   <ActivityIndicator color={COLORS.white} size="small" />
                 ) : (
-                  <Text style={styles.buttonText}>Create my account</Text>
+                  <>
+                    <Text style={styles.buttonText}>Create my account</Text>
+                    <Ionicons name="arrow-forward-circle-outline" size={p(20)} color={COLORS.white} />
+                  </>
                 )}
               </TouchableOpacity>
 
@@ -512,114 +517,121 @@ const RegisterScreen = () => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.customerHeader },
   flex1: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: p(18),
+    paddingTop: p(18),
+    paddingBottom: p(32),
+    overflow: 'hidden',
+  },
 
   // Hero (matches LoginScreen)
   hero: {
-    paddingHorizontal: p(20),
-    paddingTop: p(16),
-    paddingBottom: p(26),
-    overflow: 'hidden',
+    paddingHorizontal: p(6),
+    marginBottom: p(18),
   },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.35)' },
-  blobTop: { width: p(220), height: p(220), top: -p(80), right: -p(70) },
-  blobLeft: { width: p(160), height: p(160), bottom: -p(40), left: -p(60) },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: p(20),
-  },
-  brandRow: { flexDirection: 'row', alignItems: 'center' },
-  topBadge: {
-    width: p(26),
-    height: p(26),
-    borderRadius: p(7),
-    backgroundColor: COLORS.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: p(8),
-  },
-  topBadgeText: { color: COLORS.white, fontSize: p(14), lineHeight: p(18), fontFamily: 'Poppins-Bold' },
-  brandName: { fontSize: p(17), fontFamily: 'Poppins-Bold', color: COLORS.text },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.45)' },
+  blobTop: { width: p(240), height: p(240), top: -p(70), right: -p(80) },
+  blobLeft: { width: p(200), height: p(200), bottom: -p(60), left: -p(80) },
   signInPill: {
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: COLORS.white,
     paddingHorizontal: p(16),
-    paddingVertical: p(6),
-    borderRadius: p(18),
+    paddingVertical: p(7),
+    borderRadius: p(20),
+    borderWidth: 1,
+    borderColor: 'rgba(12, 131, 31, 0.12)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  signInPillText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  signInPillText: { fontSize: p(12.5), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
   heroBannerRow: { flexDirection: 'row', alignItems: 'center' },
   logoCard: {
-    width: p(64),
-    height: p(64),
-    borderRadius: p(18),
+    width: p(56),
+    height: p(56),
+    borderRadius: p(16),
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: p(14),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    borderWidth: 1,
+    borderColor: 'rgba(12, 131, 31, 0.08)',
+    shadowColor: '#0C831F',
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.08,
-    shadowRadius: 10,
+    shadowRadius: 12,
     elevation: 4,
   },
-  logoImage: { width: p(46), height: p(46) },
-  heroTextCol: { flex: 1 },
+  logoImage: { width: p(38), height: p(38) },
+  heroTextCol: { flex: 1, marginRight: p(8) },
   heroEyebrow: { fontSize: p(10), letterSpacing: 1, fontFamily: 'Poppins-Bold', color: COLORS.green },
-  heroHeadline: { fontSize: p(18), lineHeight: p(24), fontFamily: 'Poppins-Bold', color: COLORS.text, marginTop: p(2) },
-
-  // Sheet
-  sheet: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: p(28),
-    borderTopRightRadius: p(28),
-    paddingHorizontal: p(20),
-    paddingTop: p(22),
-    paddingBottom: p(36),
+  heroHeadline: {
+    fontSize: p(21),
+    lineHeight: p(27),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.text,
+    letterSpacing: -0.3,
+    marginTop: p(1),
   },
-  fieldBlock: { marginBottom: p(14) },
-  inputLabel: { fontSize: p(13), lineHeight: p(18), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(6) },
+
+  // Centered Card
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: p(24),
+    paddingHorizontal: p(20),
+    paddingVertical: p(24),
+    borderWidth: 1,
+    borderColor: 'rgba(12, 131, 31, 0.08)',
+    shadowColor: '#0C831F',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.09,
+    shadowRadius: 20,
+    elevation: 6,
+  },
+  fieldBlock: { marginBottom: p(16) },
+  inputLabel: { fontSize: p(13), lineHeight: p(18), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginBottom: p(8) },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(10),
-    height: p(50),
+    height: p(54),
     borderWidth: 1.5,
     borderColor: COLORS.border,
-    borderRadius: p(12),
-    backgroundColor: '#FAFAFA',
-    paddingHorizontal: p(12),
+    borderRadius: p(14),
+    backgroundColor: '#F8F9FA',
+    paddingHorizontal: p(14),
   },
   inputFocused: { borderColor: COLORS.green, backgroundColor: COLORS.white },
   inputError: { borderColor: COLORS.red, backgroundColor: '#FFF7F8' },
-  input: { flex: 1, fontSize: p(14), fontFamily: 'Poppins-Regular', color: COLORS.text, paddingVertical: 0 },
-  errorText: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.red, marginTop: p(4) },
-  hint: { fontSize: p(11.5), lineHeight: p(16), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(5) },
+  input: { flex: 1, fontSize: p(14.5), fontFamily: 'Poppins-Regular', color: COLORS.text, paddingVertical: 0 },
+  errorText: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.red, marginTop: p(6) },
+  hint: { fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(6) },
   linkText: { fontFamily: 'Poppins-SemiBold', color: COLORS.green },
 
   // Roles
-  roleRow: { flexDirection: 'row', gap: p(8) },
+  roleRow: { flexDirection: 'row', gap: p(10) },
   roleCard: {
     flex: 1,
     minWidth: 0,
     borderWidth: 1.5,
     borderColor: COLORS.border,
-    borderRadius: p(12),
-    backgroundColor: COLORS.white,
+    borderRadius: p(14),
+    backgroundColor: '#FAFAFA',
     padding: p(10),
   },
   roleCardSelected: { borderColor: COLORS.green, backgroundColor: COLORS.greenLight },
-  roleTitle: { fontSize: p(12.5), lineHeight: p(17), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginTop: p(6) },
+  roleTitle: { fontSize: p(12), lineHeight: p(16), fontFamily: 'Poppins-SemiBold', color: COLORS.text, marginTop: p(6) },
   roleTitleSelected: { color: COLORS.greenDark },
-  roleSub: { fontSize: p(10.5), lineHeight: p(14), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(1) },
+  roleSub: { fontSize: p(10.5), lineHeight: p(14), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginTop: p(3) },
   roleCheck: {
     position: 'absolute',
-    top: p(7),
-    right: p(7),
-    width: p(15),
-    height: p(15),
+    top: p(8),
+    right: p(8),
+    width: p(16),
+    height: p(16),
     borderRadius: p(8),
     backgroundColor: COLORS.green,
     alignItems: 'center',
@@ -630,85 +642,111 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: p(8),
     backgroundColor: COLORS.greenLight,
-    borderRadius: p(10),
-    padding: p(10),
-    marginTop: p(10),
-    marginBottom: p(16),
+    borderWidth: 1,
+    borderColor: 'rgba(12, 131, 31, 0.12)',
+    borderRadius: p(12),
+    padding: p(12),
+    marginTop: p(12),
+    marginBottom: p(20),
   },
   roleNoteText: { flex: 1, fontSize: p(12), lineHeight: p(17), fontFamily: 'Poppins-Regular', color: COLORS.text },
 
   // Phone + OTP
-  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: p(8) },
-  countryCode: {
-    height: p(50),
-    paddingHorizontal: p(12),
-    borderRadius: p(12),
+  unifiedPhoneWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: p(54),
     borderWidth: 1.5,
     borderColor: COLORS.border,
+    borderRadius: p(14),
+    backgroundColor: '#F8F9FA',
+    paddingRight: p(6),
+  },
+  countryCodePrefix: {
+    paddingHorizontal: p(14),
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countryCodeText: { fontSize: p(14.5), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
+  prefixDivider: {
+    width: 1,
+    height: p(24),
+    backgroundColor: COLORS.border,
+    marginRight: p(10),
+  },
+  sendCodeBtn: {
+    height: p(38),
+    paddingHorizontal: p(12),
+    borderRadius: p(10),
     backgroundColor: COLORS.greenLight,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: p(6),
   },
-  countryCodeText: { fontSize: p(14), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
-  sendCodeBtn: {
-    height: p(50),
-    minWidth: p(92),
-    paddingHorizontal: p(12),
-    borderRadius: p(12),
-    borderWidth: 1.5,
-    borderColor: COLORS.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendCodeText: { fontSize: p(13), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
+  sendCodeText: { fontSize: p(12.5), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
   verifiedBadge: {
-    height: p(50),
+    height: p(36),
     flexDirection: 'row',
     alignItems: 'center',
     gap: p(4),
     paddingHorizontal: p(10),
-    borderRadius: p(12),
+    borderRadius: p(10),
     backgroundColor: COLORS.greenLight,
+    marginLeft: p(6),
   },
   verifiedText: { fontSize: p(12), fontFamily: 'Poppins-SemiBold', color: COLORS.green },
   otpRow: { flexDirection: 'row', alignItems: 'center', gap: p(8), marginTop: p(10) },
   otpInput: { letterSpacing: p(4), fontFamily: 'Poppins-SemiBold' },
   verifyBtn: {
-    height: p(50),
+    height: p(54),
     minWidth: p(92),
-    paddingHorizontal: p(14),
-    borderRadius: p(12),
+    paddingHorizontal: p(16),
+    borderRadius: p(14),
     backgroundColor: COLORS.green,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  verifyText: { fontSize: p(13), fontFamily: 'Poppins-Bold', color: COLORS.white },
+  verifyText: { fontSize: p(13.5), fontFamily: 'Poppins-Bold', color: COLORS.white },
   btnDisabled: { opacity: 0.5 },
 
   // Actions
-  terms: { fontSize: p(12), lineHeight: p(18), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginBottom: p(14) },
+  terms: { fontSize: p(12), lineHeight: p(18), fontFamily: 'Poppins-Regular', color: COLORS.textMuted, marginBottom: p(16) },
   termsBold: { fontFamily: 'Poppins-SemiBold', color: COLORS.text },
   registerButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: p(50),
-    borderRadius: p(12),
-    backgroundColor: COLORS.greenDark,
+    gap: p(8),
+    height: p(54),
+    borderRadius: p(14),
+    backgroundColor: COLORS.green,
+    shadowColor: COLORS.green,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  registerButtonDisabled: { opacity: 0.6 },
-  buttonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.white },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: p(10), marginVertical: p(16) },
+  registerButtonDisabled: { opacity: 0.6, elevation: 0, shadowOpacity: 0 },
+  buttonText: {
+    fontSize: p(15.5),
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.white,
+    includeFontPadding: false,
+  },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: p(12), marginVertical: p(18) },
   dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
   dividerText: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.textMuted },
   loginButton: {
     alignItems: 'center',
     justifyContent: 'center',
     height: p(50),
-    borderRadius: p(12),
+    borderRadius: p(14),
     borderWidth: 1.5,
-    borderColor: COLORS.greenDark,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
   },
-  loginButtonText: { fontSize: p(15), fontFamily: 'Poppins-Bold', color: COLORS.greenDark },
+  loginButtonText: { fontSize: p(14.5), fontFamily: 'Poppins-SemiBold', color: COLORS.text },
 });
 
 export default RegisterScreen;
