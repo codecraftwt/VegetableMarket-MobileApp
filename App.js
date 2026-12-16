@@ -7,6 +7,7 @@ import { Provider } from 'react-redux';
 import { store } from './src/redux/store';
 import NotificationInitializer from './src/components/NotificationInitializer';
 import { AppAlertHost } from './src/components/AppAlert';
+import AppUpdateChecker from './src/components/AppUpdateChecker';
 import { StatusBar, StyleSheet, View, Text, Platform } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -73,6 +74,7 @@ const App = () => {
             <StatusBar backgroundColor="#DFF6E6" barStyle="dark-content" />
             <ConditionalSafeArea>
               <AppNavigator />
+              <AppUpdateChecker />
               <AppAlertHost />
             </ConditionalSafeArea>
           {/* </PersistGate> */}

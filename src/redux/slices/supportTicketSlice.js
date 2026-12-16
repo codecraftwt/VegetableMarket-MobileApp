@@ -2,6 +2,19 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../api/axiosInstance';
 import { getApiErrorMessage } from './authSlice';
 
+// GET /support-ticket/options: topics, recent orders (customers only), statuses, message + attachment limits
+export const fetchSupportTicketOptions = createAsyncThunk(
+  'supportTicket/fetchOptions',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.get('/support-ticket/options');
+      return response.data?.data || null;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to load support options'));
+    }
+  }
+);
+
 // Async thunk to create a new support ticket
 export const createSupportTicket = createAsyncThunk(
   'supportTicket/createSupportTicket',
@@ -10,6 +23,8 @@ export const createSupportTicket = createAsyncThunk(
       const formData = new FormData();
       formData.append('subject', ticketData.subject);
       formData.append('message', ticketData.message);
+      if (ticketData.topic) formData.append('topic', ticketData.topic);
+      if (ticketData.order_id) formData.append('order_id', String(ticketData.order_id));
       
       if (ticketData.attachment) {
         formData.append('attachment', {
@@ -126,6 +141,8 @@ const supportTicketSlice = createSlice({
     error: null,
     success: false,
     message: null,
+    options: null,
+    optionsLoading: false,
   },
   reducers: {
     clearSupportTicketError: (state) => {
@@ -147,6 +164,16 @@ const supportTicketSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(fetchSupportTicketOptions.pending, (state) => {
+        state.optionsLoading = true;
+      })
+      .addCase(fetchSupportTicketOptions.fulfilled, (state, action) => {
+        state.optionsLoading = false;
+        state.options = action.payload;
+      })
+      .addCase(fetchSupportTicketOptions.rejected, (state) => {
+        state.optionsLoading = false;
+      })
       // Create ticket reducers
       .addCase(createSupportTicket.pending, (state) => {
         state.creating = true;

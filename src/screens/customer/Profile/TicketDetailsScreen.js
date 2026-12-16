@@ -30,6 +30,7 @@ import {
   clearSupportTicketSuccess 
 } from '../../../redux/slices/supportTicketSlice';
 import { showAlert } from '../../../components/AppAlert';
+import { htmlToText } from '../../../utils/htmlText';
 
 const TicketDetailsScreen = ({ navigation, route }) => {
   const { ticketId } = route.params;
@@ -160,7 +161,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
     <View style={[styles.messageContainer, isUser ? styles.userMessageContainer : styles.supportMessageContainer]}>
       <View style={[styles.messageBubble, isUser ? styles.userMessage : styles.supportMessage]}>
         <Text style={[styles.messageText, isUser ? styles.userMessageText : styles.supportMessageText]}>
-          {message.message}
+          {htmlToText(message.message)}
         </Text>
         <Text style={[styles.messageTime, isUser ? styles.userMessageTime : styles.supportMessageTime]}>
           {formatTime(message.created_at)}
@@ -291,7 +292,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           </View>
           <View style={styles.messageContainer}>
-            <Text style={styles.ticketMessage}>{ticket.message}</Text>
+            <Text style={styles.ticketMessage}>{htmlToText(ticket.message)}</Text>
           </View>
           <View style={styles.ticketMeta}>
             <View style={styles.metaItem}>

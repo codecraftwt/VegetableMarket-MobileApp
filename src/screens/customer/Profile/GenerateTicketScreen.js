@@ -17,56 +17,56 @@ import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
-import { createSupportTicket, clearSupportTicketError, clearSupportTicketSuccess } from '../../../redux/slices/supportTicketSlice';
+import {
+  createSupportTicket,
+  clearSupportTicketError,
+  clearSupportTicketSuccess,
+  fetchSupportTicketOptions,
+} from '../../../redux/slices/supportTicketSlice';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
-import { fetchMyOrders } from '../../../redux/slices/ordersSlice';
 import { Modal } from 'react-native';
 import { showAlert } from '../../../components/AppAlert';
 
-// Same topics as the website's "What is it about?"
-const TOPICS = [
-  'Problem with an order',
-  'Delivery',
-  'Payment or refund',
-  'Quality of produce',
-  'My account',
-  'Something else',
+// Fallbacks until GET /support-ticket/options answers (same lists as the website)
+const FALLBACK_TOPICS = [
+  { value: 'order', label: 'Problem with an order' },
+  { value: 'delivery', label: 'Delivery' },
+  { value: 'payment', label: 'Payment or refund' },
+  { value: 'quality', label: 'Quality of produce' },
+  { value: 'account', label: 'My account' },
+  { value: 'other', label: 'Something else' },
 ];
-const MESSAGE_MAX = 255;
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-
-// "#135 · 14 Dec · ₹180"
-const orderLabel = order => {
-  const date = order.created_at
-    ? new Date(order.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
-    : null;
-  const amount = Number(order.final_amount ?? order.total_amount);
-  return [`#${order.order_id ?? order.id}`, date, Number.isFinite(amount) ? `₹${Number.isInteger(amount) ? amount : amount.toFixed(2)}` : null]
-    .filter(Boolean)
-    .join(' · ');
-};
+const SUBJECT_MAX = 255;
+const DEFAULT_MESSAGE = { min: 10, max: 255 };
+const DEFAULT_MAX_KB = 5120;
 
 const GenerateTicketScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
-  const { creating, success,  error } = useSelector((state) => state.supportTicket);
+  const { creating, success, error, options } = useSelector(state => state.supportTicket);
+  const topics = options?.topics?.length ? options.topics : FALLBACK_TOPICS;
+  const orderOptions = options?.orders || [];
+  const MESSAGE_MIN = Number(options?.message?.min) || DEFAULT_MESSAGE.min;
+  const MESSAGE_MAX = Number(options?.message?.max) || DEFAULT_MESSAGE.max;
+  const MAX_KB = Number(options?.attachment?.max_kb) || DEFAULT_MAX_KB;
+  const MAX_FILE_BYTES = MAX_KB * 1024;
 
   // "What is it about?" topic + optional order; sent to the API as the ticket subject
-  const [topic, setTopic] = useState(TOPICS[0]);
+  const [topicValue, setTopicValue] = useState(null);
+  const topic = topics.find(t => t.value === topicValue) || topics[0];
   // Opened from an order's "Need help with this order?" → that order is preselected
   const [orderId, setOrderId] = useState(route?.params?.orderId ?? null);
   const [picker, setPicker] = useState(null); // 'topic' | 'order' | null
-  const { orders = [] } = useSelector(state => state.orders);
+  // Delivery partners and farmers get the website's form: free subject + message (no topics/orders)
+  const roleId = Number(useSelector(state => state.auth.user?.role_id));
+  const isCustomer = roleId !== 2 && roleId !== 4;
+  const [subject, setSubject] = useState('');
 
+  // Topics, the customer's recent orders and the limits come from the API
   useEffect(() => {
-    dispatch(fetchMyOrders());
+    dispatch(fetchSupportTicketOptions());
   }, [dispatch]);
 
-  // Newest orders first
-  const orderOptions = useMemo(
-    () => [...orders].sort((a, b) => (b.order_id ?? b.id) - (a.order_id ?? a.id)),
-    [orders],
-  );
-  const selectedOrder = orderOptions.find(o => (o.order_id ?? o.id) === orderId) || null;
+  const selectedOrder = orderOptions.find(o => Number(o.id) === Number(orderId)) || null;
   const [message, setMessage] = useState('');
   const [attachment, setAttachment] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -235,21 +235,34 @@ const GenerateTicketScreen = ({ navigation, route }) => {
   };
 
   const handleSubmit = () => {
+    if (!isCustomer && !subject.trim()) {
+      showAlert('Subject required', 'Please enter a short subject for your ticket.');
+      return;
+    }
     if (!message.trim()) {
-      showAlert('Error', 'Please tell us what happened');
+      showAlert('Message required', isCustomer ? 'Please tell us what happened.' : 'Please describe your issue.');
+      return;
+    }
+    if (message.trim().length < MESSAGE_MIN) {
+      showAlert('Message too short', `Please write at least ${MESSAGE_MIN} characters.`);
       return;
     }
 
     const size = attachment?.fileSize ?? attachment?.size;
     if (size && size > MAX_FILE_BYTES) {
-      showAlert('File too large', 'Please choose a photo up to 5 MB.');
+      showAlert('File too large', `Please choose a photo up to ${Math.round(MAX_KB / 1024)} MB.`);
       return;
     }
 
     // POST /support-ticket { subject, message, attachment }:
     // subject = topic, plus the order when one is chosen (e.g. "Problem with an order · Order #135")
     const ticketData = {
-      subject: selectedOrder ? `${topic} · Order #${selectedOrder.order_id ?? selectedOrder.id}` : topic,
+      subject: !isCustomer
+        ? subject.trim()
+        : selectedOrder
+          ? `${topic.label} · Order #${selectedOrder.id}`
+          : topic.label,
+      ...(isCustomer ? { topic: topic.value, order_id: selectedOrder?.id } : {}),
       message: message.trim(),
       attachment: attachment,
     };
@@ -275,8 +288,9 @@ const GenerateTicketScreen = ({ navigation, route }) => {
   const handleSuccessModalClose = () => {
     setShowSuccessModal(false);
     // Reset form
-    setTopic(TOPICS[0]);
+    setTopicValue(null);
     setOrderId(null);
+    setSubject('');
     setMessage('');
     setAttachment(null);
     // Navigate back to help center
@@ -313,30 +327,48 @@ const GenerateTicketScreen = ({ navigation, route }) => {
 
         {/* Form Section */}
         <View style={styles.formSection}>
-          {/* What is it about? */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>What is it about? *</Text>
-            <TouchableOpacity style={styles.selectBox} onPress={() => setPicker('topic')} activeOpacity={0.7}>
-              <Text style={styles.selectText}>{topic}</Text>
-              <Icon name="chevron-down" size={12} color={COLORS.textMuted} />
-            </TouchableOpacity>
-          </View>
+          {isCustomer ? (
+            <>
+            {/* What is it about? */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>What is it about? *</Text>
+              <TouchableOpacity style={styles.selectBox} onPress={() => setPicker('topic')} activeOpacity={0.7}>
+                <Text style={styles.selectText}>{topic.label}</Text>
+                <Icon name="chevron-down" size={12} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
 
-          {/* Order (optional) */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Order</Text>
-            <TouchableOpacity style={styles.selectBox} onPress={() => setPicker('order')} activeOpacity={0.7}>
-              <Text style={styles.selectText}>{selectedOrder ? orderLabel(selectedOrder) : 'Not about an order'}</Text>
-              <Icon name="chevron-down" size={12} color={COLORS.textMuted} />
-            </TouchableOpacity>
-          </View>
+            {/* Order (optional) */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Order</Text>
+              <TouchableOpacity style={styles.selectBox} onPress={() => setPicker('order')} activeOpacity={0.7}>
+                <Text style={styles.selectText}>{selectedOrder ? selectedOrder.label : 'Not about an order'}</Text>
+                <Icon name="chevron-down" size={12} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            </>
+          ) : (
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Ticket subject *</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Enter a short subject"
+                placeholderTextColor={COLORS.textLight}
+                value={subject}
+                onChangeText={setSubject}
+                maxLength={SUBJECT_MAX}
+                returnKeyType="next"
+              />
+            </View>
+          )}
 
           {/* Tell us what happened */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Tell us what happened *</Text>
+            <Text style={styles.inputLabel}>{isCustomer ? 'Tell us what happened *' : 'Message *'}</Text>
             <TextInput
               style={[styles.textInput, styles.messageInput]}
-              placeholder="For example: one bag of tomatoes was missing."
+              placeholder={isCustomer ? 'For example: one bag of tomatoes was missing.' : 'Describe your issue in detail...'}
               placeholderTextColor={COLORS.textLight}
               value={message}
               onChangeText={setMessage}
@@ -350,9 +382,9 @@ const GenerateTicketScreen = ({ navigation, route }) => {
 
           {/* Attachment Section */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Photo (optional)</Text>
+            <Text style={styles.inputLabel}>{isCustomer ? 'Photo (optional)' : 'Attachment (optional)'}</Text>
             <Text style={styles.inputSubLabel}>
-              A photo helps with damaged or wrong items. Up to 5 MB.
+              {isCustomer ? 'A photo helps with damaged or wrong items. Up to 5 MB.' : 'Allowed: JPG, PNG (Max 5 MB)'}
             </Text>
             
             {attachment ? (
@@ -390,22 +422,6 @@ const GenerateTicketScreen = ({ navigation, route }) => {
             )}
           </TouchableOpacity>
         </View>
-
-        {/* Help Text */}
-        <View style={styles.helpSection}>
-          <View style={styles.helpItem}>
-            <Icon name="info-circle" size={16} color={COLORS.green} />
-            <Text style={styles.helpText}>
-              We typically respond to support tickets within 24 hours
-            </Text>
-          </View>
-          <View style={styles.helpItem}>
-            <Icon name="clock-o" size={16} color={COLORS.green} />
-            <Text style={styles.helpText}>
-              Business hours: Monday-Friday 9 AM - 9 PM
-            </Text>
-          </View>
-        </View>
       </ScrollView>
 
       {/* Success Modal */}
@@ -416,17 +432,17 @@ const GenerateTicketScreen = ({ navigation, route }) => {
             <Text style={styles.pickerTitle}>{picker === 'order' ? 'Order' : 'What is it about?'}</Text>
             <ScrollView style={styles.pickerList}>
               {(picker === 'order'
-                ? [{ key: null, label: 'Not about an order' }, ...orderOptions.map(o => ({ key: o.order_id ?? o.id, label: orderLabel(o) }))]
-                : TOPICS.map(t => ({ key: t, label: t }))
+                ? [{ key: null, label: 'Not about an order' }, ...orderOptions.map(o => ({ key: o.id, label: o.label }))]
+                : topics.map(t => ({ key: t.value, label: t.label }))
               ).map(opt => {
-                const selected = picker === 'order' ? opt.key === orderId : opt.key === topic;
+                const selected = picker === 'order' ? (opt.key === null ? !selectedOrder : Number(opt.key) === Number(orderId)) : opt.key === topic.value;
                 return (
                   <TouchableOpacity
                     key={String(opt.key)}
                     style={[styles.pickerOption, selected && styles.pickerOptionSelected]}
                     onPress={() => {
                       if (picker === 'order') setOrderId(opt.key);
-                      else setTopic(opt.key);
+                      else setTopicValue(opt.key);
                       setPicker(null);
                     }}
                   >
