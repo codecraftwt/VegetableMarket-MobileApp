@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerUser, clearError, ROLES, sendOtp, verifyOtp } from '../../redux/slices/authSlice';
 import { syncGuestCartToServer } from '../../redux/slices/cartSlice';
 import { syncGuestWishlistToServer } from '../../redux/slices/wishlistSlice';
@@ -42,6 +43,7 @@ const RegisterScreen = () => {
   const navigation = useNavigation();
   const route = useRoute();
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const { loading, error } = useSelector(state => state.auth);
 
   // Login's "Register as a partner" opens this with { role: 'Farmer' }
@@ -368,12 +370,16 @@ const RegisterScreen = () => {
     <>
       <StatusBarColor color={COLORS.customerHeader} barStyle="dark-content" />
       <View style={styles.container}>
-        <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex1}>
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: Math.max(insets.bottom + p(20), p(32)) },
+            ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            bounces={false}
+            keyboardDismissMode="interactive"
+            automaticallyAdjustKeyboardInsets
           >
             <View style={[styles.blob, styles.blobTop]} />
             <View style={[styles.blob, styles.blobLeft]} />

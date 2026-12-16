@@ -478,7 +478,7 @@ const LoginScreen = () => {
     <>
       <StatusBarColor color={COLORS.customerHeader} barStyle="dark-content" />
       <View style={styles.container}>
-        <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex1}>
           <ScrollView
             contentContainerStyle={[
               styles.scrollContent,
@@ -486,7 +486,8 @@ const LoginScreen = () => {
             ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            bounces={false}
+            keyboardDismissMode="interactive"
+            automaticallyAdjustKeyboardInsets
           >
             <View style={[styles.blob, styles.blobTop]} />
             <View style={[styles.blob, styles.blobLeft]} />
