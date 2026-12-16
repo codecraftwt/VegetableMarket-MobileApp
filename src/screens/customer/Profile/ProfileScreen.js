@@ -481,7 +481,7 @@ const ProfileScreen = ({ navigation }) => {
           onCameraPress={handleCameraPress}
           sections={[
             [
-              { icon: 'user', title: 'Profile', subtitle: 'Edit details, password or delete account', onPress: handleEditPress },
+              { icon: 'user', title: 'Profile', subtitle: 'Edit details and password', onPress: handleEditPress },
               { icon: 'shopping-bag', title: 'My Orders', subtitle: 'View order history', onPress: handleMyOrdersPress },
               { icon: 'heart', title: 'Wishlist', subtitle: favouritesSubtitle, onPress: handleFavoritesPress },
               { icon: 'map-marker', title: 'Addresses', subtitle: addressSubtitle, onPress: () => navigation.navigate('AllAddresses') },

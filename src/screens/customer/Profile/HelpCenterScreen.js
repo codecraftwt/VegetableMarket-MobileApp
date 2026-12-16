@@ -31,7 +31,7 @@ const HelpCenterScreen = ({ navigation }) => {
   };
 
   const handleCallSupport = () => {
-    const phoneNumber = '+919623448771';
+    const phoneNumber = '+919665784568';
     const phoneUrl = `tel:${phoneNumber}`;
     
     Linking.canOpenURL(phoneUrl)
@@ -49,7 +49,7 @@ const HelpCenterScreen = ({ navigation }) => {
   };
 
   const handleEmailSupport = () => {
-    const email = 'info@kisancart.in'; // same address shown on the Email Support row
+    const email = 'sales@kisancart.in'; // same address shown on the Email Support row
     const subject = 'Support Request - KisanCart App';
     const body = 'Hi,\n\nI need help with:\n\n';
     const emailUrl = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -151,14 +151,14 @@ const HelpCenterScreen = ({ navigation }) => {
           <ContactMethod
             icon="phone"
             title="Call Support"
-            subtitle="+91 9623448771 (9 AM - 9 PM)"
+            subtitle="+91 96657 84568 (9 AM - 9 PM)"
             onPress={handleCallSupport}
             color="#019a34"
           />
           <ContactMethod
             icon="envelope"
             title="Email Support"
-            subtitle="info@kisancart.in"
+            subtitle="sales@kisancart.in"
             onPress={handleEmailSupport}
             color="#2196F3"
           />

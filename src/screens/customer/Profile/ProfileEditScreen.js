@@ -1282,7 +1282,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
                   </TouchableOpacity>
                 </View>
 
-                {/* Delete my account (collapsible, like the website) */}
+                {/* Delete my account (collapsible, like the website) - disabled for now
                 <View style={styles.deleteCard}>
                   <TouchableOpacity style={styles.deleteHeader} onPress={() => setShowDeleteSection(v => !v)} activeOpacity={0.7}>
                     <Ionicons name={showDeleteSection ? 'caret-down' : 'caret-forward'} size={p(14)} color={COLORS.red} />
@@ -1309,6 +1309,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
                     </>
                   )}
                 </View>
+                */}
                 </>
               ) : AddressTab}
             </ScrollView>
@@ -1387,7 +1388,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         onButtonPress={() => setShowErrorModal(false)}
       />
 
-      {/* Confirm account deletion */}
+      {/* Confirm account deletion - disabled for now
       <ConfirmationModal
         visible={showConfirmDelete}
         onClose={() => setShowConfirmDelete(false)}
@@ -1399,6 +1400,7 @@ const ProfileEditScreen = ({ navigation, route }) => {
         onCancel={() => setShowConfirmDelete(false)}
         type="danger"
       />
+      */}
 
       {/* Confirm Profile Save Modal */}
       <ConfirmationModal
