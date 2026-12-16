@@ -5,6 +5,7 @@ import GradientBox from './GradientBox';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../utils/Responsive';
 import { COLORS } from '../utils/theme';
+import NotificationBadge from './NotificationBadge';
 import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from './StatusBarSpacer';
 
 const HEADER_TOP_COLOR = '#D7F3E0';
@@ -66,6 +67,7 @@ const FarmerHeader = ({
           activeOpacity={0.75}
         >
           <Ionicons name="notifications-outline" size={p(20)} color={COLORS.text} />
+          <NotificationBadge />
         </TouchableOpacity>
       ) : null}
     </GradientBox>

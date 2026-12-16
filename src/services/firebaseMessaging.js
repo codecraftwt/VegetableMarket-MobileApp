@@ -1,221 +1,95 @@
 import messaging from '@react-native-firebase/messaging';
 import { Platform, PermissionsAndroid } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import api from '../api/axiosInstance';
+
+const FCM_TOKEN_KEY = 'fcm_token';
 
 class FirebaseMessagingService {
-  constructor() {
-    this.fcmToken = null;
-    this.initialized = false;
-  }
-
-  // Initialize FCM service
-  async initialize() {
-    try {
-      if (this.initialized) return;
-
-      // Request permission for notifications
-      await this.requestPermission();
-
-      // Get FCM token
-      await this.getFCMToken();
-
-      this.initialized = true;
-    } catch (error) {
-      console.error('Error initializing Firebase Messaging:', error);
-    }
-  }
-
-  // Request notification permission
   async requestPermission() {
     try {
-      if (Platform.OS === 'android') {
-        // Request Android notification permission
+      if (Platform.OS === 'android' && Platform.Version >= 33) {
         const granted = await PermissionsAndroid.request(
           PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-          {
-            title: 'Notification Permission',
-            message: 'This app needs notification permission to send you updates about your orders and promotions.',
-            buttonNeutral: 'Ask Me Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          }
         );
-
         if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
           return false;
         }
       }
-
-      // Request iOS permission
-      const authStatus = await messaging().requestPermission();
-      const enabled =
-        authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
-        authStatus === messaging.AuthorizationStatus.PROVISIONAL;
-
-      if (!enabled) {
-        return false;
-      }
-
-      return true;
+      const status = await messaging().requestPermission();
+      return (
+        status === messaging.AuthorizationStatus.AUTHORIZED ||
+        status === messaging.AuthorizationStatus.PROVISIONAL
+      );
     } catch (error) {
-      console.error('Error requesting notification permission:', error);
       return false;
     }
   }
 
-  // Get FCM token
-  async getFCMToken() {
+  async getToken() {
     try {
       const token = await messaging().getToken();
-      this.fcmToken = token;
-
-      // Store token in AsyncStorage
-      await AsyncStorage.setItem('fcm_token', token);
-
-      // Send token to your backend
-      await this.sendTokenToBackend(token);
-
+      if (token) {
+        await AsyncStorage.setItem(FCM_TOKEN_KEY, token);
+      }
       return token;
     } catch (error) {
-      console.error('Error getting FCM token:', error);
       return null;
     }
   }
 
-  // Send FCM token to backend
-  async sendTokenToBackend(token) {
+  async getStoredToken() {
     try {
-      // Get user info from AsyncStorage or Redux store
-      const userInfo = await AsyncStorage.getItem('user_info');
-
-      if (userInfo) {
-        const user = JSON.parse(userInfo);
-
-        // Use the correct API endpoint
-        // const response = await fetch('https://kisancart.in/api/fcm-token', { // Live
-        const response = await fetch('http://10.0.3.87:8003/api/fcm-token', { // Local
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${user.token}`,
-          },
-          body: JSON.stringify({
-            fcm_token: token,
-            user_id: user.id,
-            platform: Platform.OS,
-            app_version: '1.0.0',
-          }),
-        });
-
-        if (response.ok) {
-          console.log('✅ FCM token sent to backend successfully');
-        } else {
-          console.log('❌ Failed to send FCM token to backend:', response.status);
-        }
-      } else {
-        console.log('⚠️ No user info found, cannot send FCM token');
-      }
+      return await AsyncStorage.getItem(FCM_TOKEN_KEY);
     } catch (error) {
-      console.error('❌ Error sending FCM token to backend:', error);
+      return null;
     }
   }
 
-  // Set up message handlers with Redux integration
-  setupMessageHandlers(dispatch) {
-    // Handle background messages
-    messaging().setBackgroundMessageHandler(async remoteMessage => {
-      // Add notification to Redux store even in background
-      if (dispatch && remoteMessage.data) {
-        const notificationData = {
-          id: remoteMessage.messageId || Date.now(),
-          title: remoteMessage.notification?.title || 'New Notification',
-          message: remoteMessage.notification?.body || remoteMessage.data.message || '',
-          type: remoteMessage.data.type || 'general',
-          is_read: false,
-          created_at: new Date().toISOString(),
-          ...remoteMessage.data
-        };
-        dispatch({ type: 'notification/addNotification', payload: notificationData });
-      }
+  // POST /device-token. Safe to call repeatedly.
+  async registerToken(token, config) {
+    if (!token) return;
+    await api.post(
+      'device-token',
+      { token, device_type: Platform.OS === 'ios' ? 'ios' : 'android' },
+      config,
+    );
+  }
+
+  // DELETE /device-token
+  async unregisterToken(token) {
+    if (!token) return;
+    await api.delete('device-token', { data: { token } });
+  }
+
+  // Calls onToken with each new token Firebase issues. Returns unsubscribe.
+  onTokenRefresh(onToken) {
+    return messaging().onTokenRefresh(async token => {
+      await AsyncStorage.setItem(FCM_TOKEN_KEY, token).catch(() => {});
+      onToken(token);
     });
+  }
 
-    // Handle foreground messages
-    messaging().onMessage(async remoteMessage => {
+  // onMessage: push received while app is open. onOpen: user tapped a push.
+  // Returns unsubscribe.
+  setupMessageHandlers({ onMessage, onOpen }) {
+    const unsubMessage = messaging().onMessage(remoteMessage => onMessage?.(remoteMessage));
+    const unsubOpened = messaging().onNotificationOpenedApp(remoteMessage => onOpen?.(remoteMessage));
 
-
-      // Add notification to Redux store for real-time updates
-      if (dispatch && remoteMessage.data) {
-        const notificationData = {
-          id: remoteMessage.messageId || Date.now(),
-          title: remoteMessage.notification?.title || 'New Notification',
-          message: remoteMessage.notification?.body || remoteMessage.data.message || '',
-          type: remoteMessage.data.type || 'general',
-          is_read: false,
-          created_at: new Date().toISOString(),
-          ...remoteMessage.data
-        };
-        dispatch({ type: 'notification/addNotification', payload: notificationData });
-      }
-
-      // Show local notification for foreground messages
-      if (remoteMessage.notification) {
-        console.log('📱 Showing local notification:', remoteMessage.notification.title);
-      }
-    });
-
-    // Handle notification tap when app is in background/quit
-    messaging().onNotificationOpenedApp(remoteMessage => {
-      this.handleNotificationTap(remoteMessage);
-    });
-
-    // Handle notification tap when app is quit
     messaging()
       .getInitialNotification()
       .then(remoteMessage => {
-        if (remoteMessage) {
-          this.handleNotificationTap(remoteMessage);
-        }
-      });
-  }
+        if (remoteMessage) onOpen?.(remoteMessage);
+      })
+      .catch(() => {});
 
-  // Handle notification tap
-  handleNotificationTap(remoteMessage) {
-    // You can add navigation logic here based on notification type
-    const data = remoteMessage.data || {};
-
-    if (data.type === 'otp') {
-      console.log('📱 OTP notification tapped - order:', data.order_id);
-      // Navigate to order details or OTP screen
-    } else if (data.type === 'order') {
-      console.log('📱 Order notification tapped - order:', data.order_id);
-      // Navigate to order details
-    } else if (data.type === 'delivery') {
-      console.log('📱 Delivery notification tapped - order:', data.order_id);
-      // Navigate to order details
-    }
-  }
-
-  // Get current FCM token
-  getCurrentToken() {
-    return this.fcmToken;
-  }
-
-  // Refresh FCM token
-  async refreshToken() {
-    try {
-      const token = await messaging().getToken();
-      this.fcmToken = token;
-      await AsyncStorage.setItem('fcm_token', token);
-      await this.sendTokenToBackend(token);
-      return token;
-    } catch (error) {
-      console.error('Error refreshing FCM token:', error);
-      return null;
-    }
+    return () => {
+      unsubMessage();
+      unsubOpened();
+    };
   }
 }
 
-// Create singleton instance
 const firebaseMessagingService = new FirebaseMessagingService();
 
 export default firebaseMessagingService;

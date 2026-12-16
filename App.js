@@ -5,6 +5,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import { Provider } from 'react-redux';
 // import { PersistGate } from 'redux-persist/integration/react';
 import { store } from './src/redux/store';
+import NotificationInitializer from './src/components/NotificationInitializer';
 import { StatusBar, StyleSheet, View, Text, Platform } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -67,6 +68,7 @@ const App = () => {
       <ErrorBoundary>
         <Provider store={store}>
           {/* <PersistGate loading={<LoadingComponent />} persistor={persistor}> */}
+            <NotificationInitializer />
             <StatusBar backgroundColor="#DFF6E6" barStyle="dark-content" />
             <ConditionalSafeArea>
               <AppNavigator />

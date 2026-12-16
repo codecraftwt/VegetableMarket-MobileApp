@@ -104,9 +104,13 @@ export const changePhoneNumber = createAsyncThunk(
 
 // Log out on the server (this device's token stops working), then clear the local session.
 // Local logout always happens, even if the request fails (offline / token already invalid).
-export const logoutUser = createAsyncThunk('auth/logoutUser', async (_, { dispatch }) => {
+// Sending device_token also stops push notifications on this phone.
+export const logoutUser = createAsyncThunk('auth/logoutUser', async (_, { dispatch, getState }) => {
   try {
-    await api.post('logout', null, { timeout: 5000 });
+    const AsyncStorage = await import('@react-native-async-storage/async-storage');
+    const deviceToken =
+      getState().notification?.fcmToken || (await AsyncStorage.default.getItem('fcm_token'));
+    await api.post('logout', deviceToken ? { device_token: deviceToken } : null, { timeout: 5000 });
   } catch (error) {
     // ignore
   }

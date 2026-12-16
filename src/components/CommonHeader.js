@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../utils/Responsive';
 import { fontSizes } from '../utils/fonts';
+import NotificationBadge from './NotificationBadge';
 import { handleBackNavigation, getFallbackRoute } from '../utils/navigationUtils';
 
 const CommonHeader = ({
@@ -59,6 +60,7 @@ const CommonHeader = ({
             }}
           >
             <Icon name="bell-o" size={16} color="#fff" />
+            <NotificationBadge />
           </TouchableOpacity>
         ) : (
           <View style={styles.placeholder} />

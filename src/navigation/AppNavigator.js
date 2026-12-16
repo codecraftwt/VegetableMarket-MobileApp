@@ -48,6 +48,7 @@ import TodaysTaskDetailsScreen from '../screens/delivery/TodaysTaskDetails/Today
 import AdvertisementManagementScreen from '../screens/farmer/Advertisement/AdvertisementManagementScreen';
 import CreateAdvertisementScreen from '../screens/farmer/Advertisement/CreateAdvertisementScreen';
 import EditAdvertisementScreen from '../screens/farmer/Advertisement/EditAdvertisementScreen';
+import { navigationRef } from '../utils/navigationRef';
 import OnboardingScreen from '../screens/onbording/onbordingScreen';
 
 const Stack = createStackNavigator();
@@ -165,7 +166,7 @@ const AppNavigator = () => {
   };
 
   return (
-    <NavigationContainer linking={linking}>
+    <NavigationContainer ref={navigationRef} linking={linking}>
       <StatusBar backgroundColor={DEFAULT_STATUS_BAR_COLOR} barStyle="dark-content" />
       <StatusBarSpacer />
       <Stack.Navigator

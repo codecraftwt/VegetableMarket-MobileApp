@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { p } from '../utils/Responsive';
 import { COLORS, IMAGE_BASE_URL } from '../utils/theme';
 import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from './StatusBarSpacer';
+import NotificationBadge from './NotificationBadge';
 
 // How many screens using this header are currently focused (tab switches can fire
 // the new focus before the old blur)
@@ -76,6 +77,7 @@ const BlinkitHeader = ({ navigation, showSearch = true }) => {
         </TouchableOpacity>
         <TouchableOpacity style={styles.bellButton} onPress={openNotifications} activeOpacity={0.8}>
           <Icon name="notifications-outline" size={p(20)} color={COLORS.text} />
+          <NotificationBadge />
         </TouchableOpacity>
         <TouchableOpacity style={styles.avatar} onPress={openAccount} activeOpacity={0.8}>
           {isLoggedIn && profile?.profile_picture ? (

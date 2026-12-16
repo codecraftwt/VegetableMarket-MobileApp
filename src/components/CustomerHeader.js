@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/FontAwesome';
 import { p } from '../utils/Responsive';
 import { COLORS } from '../utils/theme';
 import { handleBackNavigation, getFallbackRoute } from '../utils/navigationUtils';
+import NotificationBadge from './NotificationBadge';
 import { setStatusBarSpacerColor, clearStatusBarSpacerColor } from './StatusBarSpacer';
 
 let focusedCustomerHeaders = 0;
@@ -95,6 +96,7 @@ const CustomerHeader = ({
             }}
           >
             <Icon name="bell-o" size={p(17)} color={COLORS.text} />
+            <NotificationBadge />
           </TouchableOpacity>
         ) : (
           <View style={styles.placeholder} />

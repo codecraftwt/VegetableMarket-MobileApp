@@ -1,110 +1,125 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import firebaseMessagingService from '../../services/firebaseMessaging';
-import axiosInstance from '../../api/axiosInstance';
+import api from '../../api/axiosInstance';
+import { getApiErrorMessage } from './authSlice';
 
-// Async thunk to initialize FCM
-export const initializeFCM = createAsyncThunk(
-  'notification/initializeFCM',
-  async (_, { rejectWithValue }) => {
+// Redux has the token before AsyncStorage does (axios reads it from there), so send it explicitly
+const authConfig = getState => {
+  const token = getState().auth?.token;
+  return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+};
+
+// Ask permission, get the FCM token and register it for the logged-in user.
+export const registerDeviceToken = createAsyncThunk(
+  'notification/registerDeviceToken',
+  async (_, { getState, rejectWithValue }) => {
     try {
-      const token = await firebaseMessagingService.initialize();
-      return { token, initialized: true };
+      const permissionGranted = await firebaseMessagingService.requestPermission();
+      const token = await firebaseMessagingService.getToken();
+      if (token) {
+        await firebaseMessagingService.registerToken(token, authConfig(getState));
+      }
+      return { token, permissionGranted };
     } catch (error) {
-      return rejectWithValue(error.message);
+      return rejectWithValue(getApiErrorMessage(error, 'Could not register for notifications'));
     }
-  }
+  },
 );
 
-// Async thunk to get FCM token
-export const getFCMToken = createAsyncThunk(
-  'notification/getFCMToken',
-  async (_, { rejectWithValue }) => {
+// Re-register when Firebase issues a new token (onTokenRefresh)
+export const updateDeviceToken = createAsyncThunk(
+  'notification/updateDeviceToken',
+  async (token, { getState, rejectWithValue }) => {
     try {
-      const token = await firebaseMessagingService.getCurrentToken();
-      if (!token) {
-        const newToken = await firebaseMessagingService.refreshToken();
-        return newToken;
-      }
+      await firebaseMessagingService.registerToken(token, authConfig(getState));
       return token;
     } catch (error) {
-      return rejectWithValue(error.message);
+      return rejectWithValue(getApiErrorMessage(error));
     }
-  }
+  },
 );
 
-// Async thunk to fetch notifications
+// DELETE /device-token: stop pushes on this phone
+export const removeDeviceToken = createAsyncThunk(
+  'notification/removeDeviceToken',
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      const token = getState().notification.fcmToken || (await firebaseMessagingService.getStoredToken());
+      await firebaseMessagingService.unregisterToken(token);
+      return true;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error));
+    }
+  },
+);
+
+// GET /notifications. params: { category: 'all'|'updates'|'news', unread, page, per_page }
 export const fetchNotifications = createAsyncThunk(
   'notification/fetchNotifications',
-  async (_, { rejectWithValue }) => {
+  async ({ category = 'all', unread, page = 1, per_page = 20 } = {}, { rejectWithValue }) => {
     try {
-      const response = await axiosInstance.get('/notifications');
-      return response.data;
+      const params = { category, page, per_page };
+      if (unread) params.unread = 1;
+      const response = await api.get('notifications', { params });
+      return { ...response.data?.data, category, page };
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || error.message);
+      return rejectWithValue(getApiErrorMessage(error, 'Could not load notifications'));
     }
-  }
+  },
 );
 
-// Async thunk to mark notification as read
+// GET /notifications/unread-count
+export const fetchUnreadCount = createAsyncThunk(
+  'notification/fetchUnreadCount',
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      const response = await api.get('notifications/unread-count', authConfig(getState));
+      return response.data?.data;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error));
+    }
+  },
+);
+
+// POST /notifications/{id}/read
 export const markNotificationAsRead = createAsyncThunk(
   'notification/markNotificationAsRead',
   async (notificationId, { rejectWithValue }) => {
     try {
-      const response = await axiosInstance.put(`/notifications/${notificationId}/read`);
-      return { notificationId, ...response.data };
+      const response = await api.post(`notifications/${notificationId}/read`);
+      return { notificationId, unread_count: response.data?.data?.unread_count };
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || error.message);
+      return rejectWithValue(getApiErrorMessage(error));
     }
-  }
+  },
 );
 
-// Async thunk to mark all notifications as read
+// POST /notifications/read-all
 export const markAllNotificationsAsRead = createAsyncThunk(
   'notification/markAllNotificationsAsRead',
-  async (_, { rejectWithValue }) => {
+  async (category = 'all', { rejectWithValue }) => {
     try {
-      const response = await axiosInstance.put('/notifications/mark-all-read');
-      return response.data;
+      const response = await api.post('notifications/read-all', { category });
+      return { category, unread_count: response.data?.data?.unread_count };
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || error.message);
+      return rejectWithValue(getApiErrorMessage(error));
     }
-  }
-);
-
-// Async thunk to send test notification (for testing purposes)
-export const sendTestNotification = createAsyncThunk(
-  'notification/sendTestNotification',
-  async (notificationData, { rejectWithValue }) => {
-    try {      
-      // For now, we'll just add it to local state
-      // In a real app, this would send to your backend which would then send FCM
-      const testNotification = {
-        id: Date.now(),
-        title: notificationData.title || 'Test Notification',
-        message: notificationData.message || 'This is a test notification',
-        type: notificationData.type || 'test',
-        is_read: false,
-        created_at: new Date().toISOString(),
-        ...notificationData
-      };
-      
-      return testNotification;
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+  },
 );
 
 const initialState = {
   fcmToken: null,
   isInitialized: false,
-  isLoading: false,
-  error: null,
   permissionGranted: false,
   notifications: [],
+  category: 'all',
+  pagination: { current_page: 1, last_page: 1, per_page: 20, total: 0 },
+  unreadCount: 0,
+  updatesUnread: 0,
+  newsUnread: 0,
   notificationsLoading: false,
+  loadingMore: false,
   notificationsError: null,
-  markAsReadLoading: false,
   markAllAsReadLoading: false,
 };
 
@@ -112,151 +127,106 @@ const notificationSlice = createSlice({
   name: 'notification',
   initialState,
   reducers: {
-    // Set permission status
-    setPermissionStatus: (state, action) => {
-      state.permissionGranted = action.payload;
-    },
-
-    // Set FCM token
     setFCMToken: (state, action) => {
       state.fcmToken = action.payload;
     },
-
-    // Clear error
-    clearError: (state) => {
-      state.error = null;
-    },
-
-    // Clear notifications error
-    clearNotificationsError: (state) => {
+    clearNotificationsError: state => {
       state.notificationsError = null;
     },
-
-    // Add new notification (for real-time updates)
+    // Local notification (e.g. OTP shown on the delivery screen)
     addNotification: (state, action) => {
-      state.notifications.unshift(action.payload);
-    },
-
-    // Update notification (for real-time updates)
-    updateNotification: (state, action) => {
-      const { id, ...updates } = action.payload;
-      const index = state.notifications.findIndex(notification => notification.id === id);
-      if (index !== -1) {
-        state.notifications[index] = { ...state.notifications[index], ...updates };
-      }
-    },
-
-    // Mark notification as read locally
-    markNotificationAsReadLocal: (state, action) => {
-      const notificationId = action.payload;
-      const notification = state.notifications.find(n => n.id === notificationId);
-      if (notification) {
-        notification.is_read = true;
-      }
-    },
-
-    // Mark all notifications as read locally
-    markAllNotificationsAsReadLocal: (state) => {
-      state.notifications.forEach(notification => {
-        notification.is_read = true;
-      });
+      const n = action.payload;
+      const read = n.read ?? !!n.is_read;
+      state.notifications.unshift({ data: {}, ...n, read });
+      if (!read) state.unreadCount += 1;
     },
   },
-  extraReducers: (builder) => {
+  extraReducers: builder => {
     builder
-      // Initialize FCM
-      .addCase(initializeFCM.pending, (state) => {
-        state.isLoading = true;
-        state.error = null;
-      })
-      .addCase(initializeFCM.fulfilled, (state, action) => {
-        state.isLoading = false;
+      .addCase(registerDeviceToken.fulfilled, (state, action) => {
         state.isInitialized = true;
         state.fcmToken = action.payload.token;
-        state.permissionGranted = true;
+        state.permissionGranted = action.payload.permissionGranted;
       })
-      .addCase(initializeFCM.rejected, (state, action) => {
-        state.isLoading = false;
-        state.error = action.payload;
-        state.permissionGranted = false;
-      })
-
-      // Get FCM Token
-      .addCase(getFCMToken.pending, (state) => {
-        state.isLoading = true;
-        state.error = null;
-      })
-      .addCase(getFCMToken.fulfilled, (state, action) => {
-        state.isLoading = false;
+      .addCase(updateDeviceToken.fulfilled, (state, action) => {
         state.fcmToken = action.payload;
       })
-      .addCase(getFCMToken.rejected, (state, action) => {
-        state.isLoading = false;
-        state.error = action.payload;
-      })
 
-      // Fetch Notifications
-      .addCase(fetchNotifications.pending, (state) => {
-        state.notificationsLoading = true;
+      .addCase(fetchNotifications.pending, (state, action) => {
+        const page = action.meta.arg?.page || 1;
+        if (page > 1) state.loadingMore = true;
+        else state.notificationsLoading = true;
         state.notificationsError = null;
       })
       .addCase(fetchNotifications.fulfilled, (state, action) => {
+        const { notifications = [], pagination, unread_count, category, page } = action.payload;
         state.notificationsLoading = false;
-        state.notifications = action.payload.data || action.payload || [];
+        state.loadingMore = false;
+        state.category = category;
+        if (page > 1) {
+          const ids = new Set(state.notifications.map(n => n.id));
+          state.notifications.push(...notifications.filter(n => !ids.has(n.id)));
+        } else {
+          state.notifications = notifications;
+        }
+        if (pagination) state.pagination = pagination;
+        // unread_count is for the requested category; only trust it as the total for "all"
+        if (category === 'all' && typeof unread_count === 'number') state.unreadCount = unread_count;
       })
       .addCase(fetchNotifications.rejected, (state, action) => {
         state.notificationsLoading = false;
+        state.loadingMore = false;
         state.notificationsError = action.payload;
       })
 
-      // Mark Notification As Read
-      .addCase(markNotificationAsRead.pending, (state) => {
-        state.markAsReadLoading = true;
+      .addCase(fetchUnreadCount.fulfilled, (state, action) => {
+        state.unreadCount = action.payload?.unread_count ?? state.unreadCount;
+        state.updatesUnread = action.payload?.updates ?? state.updatesUnread;
+        state.newsUnread = action.payload?.news ?? state.newsUnread;
       })
-      .addCase(markNotificationAsRead.fulfilled, (state, action) => {
-        state.markAsReadLoading = false;
-        const { notificationId } = action.payload;
-        const notification = state.notifications.find(n => n.id === notificationId);
-        if (notification) {
-          notification.is_read = true;
+
+      // Optimistic: mark locally right away
+      .addCase(markNotificationAsRead.pending, (state, action) => {
+        const n = state.notifications.find(x => x.id === action.meta.arg);
+        if (n && !n.read) {
+          n.read = true;
+          n.read_at = new Date().toISOString();
+          state.unreadCount = Math.max(0, state.unreadCount - 1);
         }
       })
-      .addCase(markNotificationAsRead.rejected, (state, action) => {
-        state.markAsReadLoading = false;
-        state.notificationsError = action.payload;
+      .addCase(markNotificationAsRead.fulfilled, (state, action) => {
+        if (typeof action.payload.unread_count === 'number') {
+          state.unreadCount = action.payload.unread_count;
+        }
       })
 
-      // Mark All Notifications As Read
-      .addCase(markAllNotificationsAsRead.pending, (state) => {
+      .addCase(markAllNotificationsAsRead.pending, state => {
         state.markAllAsReadLoading = true;
       })
-      .addCase(markAllNotificationsAsRead.fulfilled, (state) => {
+      .addCase(markAllNotificationsAsRead.fulfilled, (state, action) => {
+        const { category, unread_count } = action.payload;
         state.markAllAsReadLoading = false;
-        state.notifications.forEach(notification => {
-          notification.is_read = true;
-        });
+        const now = new Date().toISOString();
+        // The loaded list holds only state.category, so 'all' or the same tab covers it
+        if (category === 'all' || category === state.category) {
+          state.notifications.forEach(n => {
+            if (!n.read) {
+              n.read = true;
+              n.read_at = now;
+            }
+          });
+        }
+        if (category === 'all' || category === 'updates') state.updatesUnread = 0;
+        if (category === 'all' || category === 'news') state.newsUnread = 0;
+        if (typeof unread_count === 'number') state.unreadCount = unread_count;
       })
       .addCase(markAllNotificationsAsRead.rejected, (state, action) => {
         state.markAllAsReadLoading = false;
         state.notificationsError = action.payload;
-      })
-
-      // Send Test Notification
-      .addCase(sendTestNotification.fulfilled, (state, action) => {
-        state.notifications.unshift(action.payload);
       });
   },
 });
 
-export const {
-  setPermissionStatus,
-  setFCMToken,
-  clearError,
-  clearNotificationsError,
-  addNotification,
-  updateNotification,
-  markNotificationAsReadLocal,
-  markAllNotificationsAsReadLocal,
-} = notificationSlice.actions;
+export const { setFCMToken, clearNotificationsError, addNotification } = notificationSlice.actions;
 
 export default notificationSlice.reducer;
