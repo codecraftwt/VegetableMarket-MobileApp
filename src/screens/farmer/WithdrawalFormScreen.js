@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Alert,
   RefreshControl,
   KeyboardAvoidingView,
   Platform,
@@ -31,6 +30,7 @@ import {
   selectSubmitSuccess
 } from '../../redux/slices/walletSlice';
 import SkeletonLoader from '../../components/SkeletonLoader';
+import { showAlert } from '../../components/AppAlert';
 
 // Defined outside the screen so TextInputs inside keep focus between renders
 const Field = ({ label, children }) => (
@@ -137,40 +137,40 @@ const WithdrawalFormScreen = ({ navigation }) => {
 
   const validateForm = () => {
     if (!withdrawalAmount || parseFloat(withdrawalAmount) <= 0) {
-      Alert.alert('Error', 'Please enter a valid withdrawal amount');
+      showAlert('Error', 'Please enter a valid withdrawal amount');
       return false;
     }
 
     if (parseFloat(withdrawalAmount) > walletData.availableBalance) {
-      Alert.alert('Error', 'Withdrawal amount cannot exceed available balance');
+      showAlert('Error', 'Withdrawal amount cannot exceed available balance');
       return false;
     }
 
     if (useNewAccount) {
       if (!accountHolderName.trim()) {
-        Alert.alert('Error', 'Please enter account holder name');
+        showAlert('Error', 'Please enter account holder name');
         return false;
       }
 
       if (accountType === 'vpa') {
         if (!vpa.trim()) {
-          Alert.alert('Error', 'Please enter VPA address');
+          showAlert('Error', 'Please enter VPA address');
           return false;
         }
       } else {
         if (!accountNumber.trim()) {
-          Alert.alert('Error', 'Please enter account number');
+          showAlert('Error', 'Please enter account number');
           return false;
         }
         if (!ifsc.trim()) {
-          Alert.alert('Error', 'Please enter IFSC code');
+          showAlert('Error', 'Please enter IFSC code');
           return false;
         }
       }
     } else {
       // For existing account, we need to have selected an account
       if (!selectedAccountId) {
-        Alert.alert('Error', 'Please select an existing account');
+        showAlert('Error', 'Please select an existing account');
         return false;
       }
     }

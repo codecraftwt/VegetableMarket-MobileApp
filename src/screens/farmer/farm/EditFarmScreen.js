@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
-  Alert,
   Platform,
   Modal,
   KeyboardAvoidingView,
@@ -36,6 +35,7 @@ import {
 } from '../../../redux/slices/farmsSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
+import { showAlert } from '../../../components/AppAlert';
 
 const EditFarmScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
@@ -111,7 +111,7 @@ const EditFarmScreen = ({ navigation, route }) => {
   const handleTakePhoto = async () => {
     const hasPermission = await requestCameraPermissionAndroid();
     if (!hasPermission) {
-      Alert.alert('Permission Denied', 'Camera permission is required to take photos');
+      showAlert('Permission Denied', 'Camera permission is required to take photos');
       return;
     }
 
@@ -148,7 +148,7 @@ const EditFarmScreen = ({ navigation, route }) => {
         if (androidVersion < 33) {
           const hasStoragePermission = await requestStoragePermissionAndroid();
           if (!hasStoragePermission) {
-            Alert.alert('Permission Denied', 'Photo access permission is required to select images from your gallery.');
+            showAlert('Permission Denied', 'Photo access permission is required to select images from your gallery.');
             return;
           }
         }
@@ -188,7 +188,7 @@ const EditFarmScreen = ({ navigation, route }) => {
           errorMsg += response.errorMessage || 'Please try again.';
         }
         
-        Alert.alert('Gallery Error', errorMsg);
+        showAlert('Gallery Error', errorMsg);
         return;
       }
 
@@ -201,7 +201,7 @@ const EditFarmScreen = ({ navigation, route }) => {
         setImages(prev => [...prev, ...newImages]);
       } else {
         console.error('No assets in gallery response');
-        Alert.alert('Error', 'No image selected. Please try again.');
+        showAlert('Error', 'No image selected. Please try again.');
       }
     } catch (error) {
       console.error('Gallery error:', error);
@@ -220,7 +220,7 @@ const EditFarmScreen = ({ navigation, route }) => {
         errorMsg += error.message || 'Please try again.';
       }
       
-      Alert.alert('Gallery Error', errorMsg);
+      showAlert('Gallery Error', errorMsg);
     }
   };
 
@@ -248,7 +248,7 @@ const EditFarmScreen = ({ navigation, route }) => {
       }
 
       if (response.errorCode) {
-        Alert.alert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
+        showAlert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
         return;
       }
 
@@ -261,11 +261,11 @@ const EditFarmScreen = ({ navigation, route }) => {
         setImages(prev => [...prev, ...newImages]);
       } else {
         console.error('No assets in alternative gallery response');
-        Alert.alert('Error', 'No image selected. Please try again.');
+        showAlert('Error', 'No image selected. Please try again.');
       }
     } catch (error) {
       console.error('Alternative gallery error:', error);
-      Alert.alert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
+      showAlert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
     }
   };
 
@@ -312,17 +312,17 @@ const EditFarmScreen = ({ navigation, route }) => {
   const handleSubmit = () => {
     // Validation
     if (!formData.name.trim()) {
-      Alert.alert('Validation Error', 'Please enter farm name');
+      showAlert('Validation Error', 'Please enter farm name');
       return;
     }
 
     if (!formData.description.trim()) {
-      Alert.alert('Validation Error', 'Please enter farm description');
+      showAlert('Validation Error', 'Please enter farm description');
       return;
     }
 
     if (images.length === 0 && existingImages.length === 0) {
-      Alert.alert('Validation Error', 'Please add at least one image');
+      showAlert('Validation Error', 'Please add at least one image');
       return;
     }
 

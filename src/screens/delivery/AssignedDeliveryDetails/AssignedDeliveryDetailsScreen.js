@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Linking,
-  Alert,
   Platform,
   ActivityIndicator,
 } from 'react-native';
@@ -24,7 +23,6 @@ import {
 } from '../../../redux/slices/deliverySlice';
 import { updateOrderStatus, updateAssignmentStatus, updatePaymentStatus, clearTodaysTaskSuccess } from '../../../redux/slices/todaysTaskSlice';
 import { generateOTP, verifyOTP, getOTPStatus, clearOTPError, clearOTPSuccess, setOTPGenerated, setOTPVerified } from '../../../redux/slices/otpSlice';
-import { addNotification } from '../../../redux/slices/notificationSlice';
 import ErrorModal from '../../../components/ErrorModal';
 import SuccessModal from '../../../components/SuccessModal';
 import OTPModal from '../../../components/OTPModal';
@@ -61,6 +59,9 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showOTPModal, setShowOTPModal] = useState(false);
+  const [otpModalError, setOtpModalError] = useState(null);
+  const [otpInfo, setOtpInfo] = useState(null);
+  const [errorText, setErrorText] = useState(null);
 
   // Local state to track current order and payment status for immediate UI updates
   const [currentDeliveryStatus, setCurrentDeliveryStatus] = useState(null);
@@ -145,61 +146,38 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
     }
   }, [updatePaymentStatusSuccess, updatePaymentStatusMessage]);
 
-  // OTP related useEffect hooks
+  // OTP errors: shown inside the OTP modal when it is open, else in the error modal
   useEffect(() => {
-    if (otpError && !otpError.includes('OTP has already been sent and is still valid')) {
-      setShowErrorModal(true);
-      dispatch(clearOTPError());
-    }
-  }, [otpError]);
-
-  useEffect(() => {
-    if (otpSuccess && otpMessage) {
-      if (otpMessage.includes('generated')) {
-        setShowSuccessModal(true);
-        setShowOTPModal(true);
-
-        // Add OTP notification to the notification list
-        const otpNotification = {
-          id: Date.now(),
-          title: 'OTP Generated',
-          message: `Your OTP for order #${assignedDeliveryDetails?.order?.id} is : ${actualOTP || otpStatus?.otp || 'Generated'}`,
-          type: 'otp',
-          is_read: false,
-          created_at: new Date().toISOString(),
-          order_id: assignedDeliveryDetails?.order?.id
-        };
-        dispatch(addNotification(otpNotification));
-
-      } else if (otpMessage.includes('verified')) {
-        setShowOTPModal(false);
-        setShowSuccessModal(true);
-        // After OTP verification, allow marking complete
-        dispatch(setOTPVerified(true));
-      }
-    }
-  }, [otpSuccess, otpMessage, otpStatus, actualOTP, assignedDeliveryDetails, dispatch]);
-
-  // Handle OTP already exists scenario
-  useEffect(() => {
-    if (otpError && otpError.includes('OTP has already been sent and is still valid')) {
+    if (!otpError) return;
+    const text = typeof otpError === 'string' ? otpError : otpError?.message || 'Something went wrong';
+    if (text.includes('OTP has already been sent and is still valid')) {
+      dispatch(setOTPGenerated(true));
+      setOtpModalError(null);
+      setOtpInfo('An OTP was already sent to the customer and is still valid.');
       setShowOTPModal(true);
-      dispatch(setOTPGenerated(true)); // Mark as generated so button doesn't show
-      dispatch(clearOTPError()); // Clear the error
-
-      // Add notification for existing OTP
-      const existingOTPNotification = {
-        id: Date.now(),
-        title: 'OTP Already Generated',
-        message: `Your OTP for order #${assignedDeliveryDetails?.order?.id} is already active`,
-        type: 'otp',
-        is_read: false,
-        created_at: new Date().toISOString(),
-        order_id: assignedDeliveryDetails?.order?.id
-      };
-      dispatch(addNotification(existingOTPNotification));
+    } else if (showOTPModal) {
+      setOtpModalError(text);
+    } else {
+      setErrorText(text);
+      setShowErrorModal(true);
     }
-  }, [otpError, assignedDeliveryDetails, dispatch]);
+    dispatch(clearOTPError());
+  }, [otpError, showOTPModal, dispatch]);
+
+  useEffect(() => {
+    if (!otpSuccess || !otpMessage) return;
+    if (otpMessage.includes('generated')) {
+      // Straight to the OTP entry, no extra success popup
+      setOtpModalError(null);
+      setOtpInfo('OTP sent to the customer.');
+      setShowOTPModal(true);
+      dispatch(clearOTPSuccess());
+    } else if (otpMessage.includes('verified')) {
+      setShowOTPModal(false);
+      setShowSuccessModal(true);
+      dispatch(setOTPVerified(true));
+    }
+  }, [otpSuccess, otpMessage, dispatch]);
 
   // Handle OTP status received - automatically show modal if OTP exists and is not verified
   useEffect(() => {
@@ -214,17 +192,7 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
         setShowOTPModal(true);
         dispatch(setOTPGenerated(true)); // Mark as generated so button doesn't show
 
-        // Add notification for existing valid OTP
-        const existingValidOTPNotification = {
-          id: Date.now(),
-          title: 'OTP Found',
-          message: `Your OTP for order #${assignedDeliveryDetails?.order?.id} is still valid`,
-          type: 'otp',
-          is_read: false,
-          created_at: new Date().toISOString(),
-          order_id: assignedDeliveryDetails?.order?.id
-        };
-        dispatch(addNotification(existingValidOTPNotification));
+        setOtpInfo('An OTP was already sent to the customer and is still valid.');
       } else {
         console.log('⏰ OTP is expired, will show Generate OTP button');
       }
@@ -245,7 +213,8 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
 
   const handleOpenAddressInMaps = (address, coordinates = null) => {
     if (!address && !coordinates) {
-      Alert.alert('Error', 'No address or coordinates available to open in maps');
+      setErrorText('No address or coordinates available to open in maps');
+      setShowErrorModal(true);
       return;
     }
 
@@ -289,7 +258,8 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
 
       Linking.openURL(fallbackUrl).catch(fallbackErr => {
         console.error('Failed to open fallback maps:', fallbackErr);
-        Alert.alert('Error', 'Unable to open maps. Please check your device settings.');
+        setErrorText('Unable to open maps. Please check your device settings.');
+      setShowErrorModal(true);
       });
     });
   };
@@ -341,6 +311,7 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
 
   const handleVerifyOTP = async (otp) => {
     if (assignedDeliveryDetails?.order?.id) {
+      setOtpModalError(null);
       try {
         await dispatch(verifyOTP({ orderId: assignedDeliveryDetails.order.id, otp })).unwrap();
       } catch (error) {
@@ -360,11 +331,14 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
   };
 
   const handleResendOTP = () => {
+    setOtpModalError(null);
+    setOtpInfo(null);
     handleGenerateOTP();
   };
 
   const handleOTPModalClose = () => {
     setShowOTPModal(false);
+    setOtpModalError(null);
     dispatch(clearOTPSuccess());
   };
 
@@ -525,7 +499,8 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
     const handleOpenQRUrl = () => {
       Linking.openURL(qrUrl).catch(err => {
         console.error('Failed to open QR URL:', err);
-        Alert.alert('Error', 'Failed to open payment link');
+        setErrorText('Failed to open payment link');
+      setShowErrorModal(true);
       });
     };
 
@@ -644,6 +619,8 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
         <>
           {/* Step 3: Generate OTP button when out for delivery and payment is paid */}
           {!otpGenerated && button(handleGenerateOTP, generateOTPLoading, 'key-outline', 'Generate OTP', 'Generating…')}
+          {/* Reopen the OTP entry if it was closed before verifying */}
+          {otpGenerated && !otpVerified && button(() => { setOtpInfo(null); setShowOTPModal(true); }, false, 'keypad-outline', 'Enter OTP', 'Enter OTP')}
           {/* Step 4: Mark Complete button when OTP is verified */}
           {otpVerified && button(handleMarkComplete, updateOrderStatusLoading, 'checkmark-circle-outline', 'Mark complete', 'Completing…')}
         </>
@@ -726,11 +703,11 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
       {/* Error Modal */}
       <ErrorModal
         visible={showErrorModal}
-        onClose={() => setShowErrorModal(false)}
+        onClose={() => { setShowErrorModal(false); setErrorText(null); }}
         title="Error"
-        message={error || updateOrderStatusError || updatePaymentStatusError || otpError || "Failed to load delivery details. Please try again."}
+        message={errorText || error || updateOrderStatusError || updatePaymentStatusError || otpError || "Failed to load delivery details. Please try again."}
         buttonText="OK"
-        onButtonPress={() => setShowErrorModal(false)}
+        onButtonPress={() => { setShowErrorModal(false); setErrorText(null); }}
       />
 
       {/* OTP Modal */}
@@ -740,7 +717,9 @@ const AssignedDeliveryDetailsScreen = ({ navigation, route }) => {
         onVerifyOTP={handleVerifyOTP}
         onResendOTP={handleResendOTP}
         loading={verifyOTPLoading}
-        error={otpError}
+        resendLoading={generateOTPLoading}
+        error={otpModalError}
+        info={otpInfo}
         orderId={assignedDeliveryDetails?.order?.id}
       />
     </View>

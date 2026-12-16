@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -34,6 +33,7 @@ const ReviewModal = ({ visible, onClose, onSubmit, order, loading = false }) => 
   const [farmerComments, setFarmerComments] = useState({});
   const [kisancartRating, setKisancartRating] = useState(0);
   const [kisancartComment, setKisancartComment] = useState('');
+  const [ratingError, setRatingError] = useState(false);
 
   // Sellers in this order: each farmer once (with their items), plus KisanCart for warehouse items
   const { farmers, kisancartItems } = useMemo(() => {
@@ -60,12 +60,13 @@ const ReviewModal = ({ visible, onClose, onSubmit, order, loading = false }) => 
       setFarmerComments({});
       setKisancartRating(0);
       setKisancartComment('');
+      setRatingError(false);
     }
   }, [visible]);
 
   const handleSubmit = () => {
     if (deliveryRating === 0) {
-      Alert.alert('Rate the delivery', 'Please give the delivery a star rating.');
+      setRatingError(true);
       return;
     }
 
@@ -131,7 +132,11 @@ const ReviewModal = ({ visible, onClose, onSubmit, order, loading = false }) => 
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
             {/* Delivery */}
             <Text style={styles.sectionTitle}>Delivery</Text>
-            {renderStars(deliveryRating, setDeliveryRating)}
+            {renderStars(deliveryRating, value => {
+              setDeliveryRating(value);
+              setRatingError(false);
+            })}
+            {ratingError && <Text style={styles.ratingError}>Please give the delivery a star rating.</Text>}
             {renderComment(deliveryComment, setDeliveryComment, 'Anything to add? (optional)')}
 
             {/* Each farmer */}
@@ -184,6 +189,7 @@ const ReviewModal = ({ visible, onClose, onSubmit, order, loading = false }) => 
 };
 
 const styles = StyleSheet.create({
+  ratingError: { fontSize: p(12), fontFamily: 'Poppins-Regular', color: COLORS.red, marginTop: p(4) },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

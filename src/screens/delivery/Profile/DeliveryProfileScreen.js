@@ -19,14 +19,14 @@ import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, logoutUser, ROLES } from '../../../redux/slices/authSlice';
-import { fetchProfile, deleteProfile, updateProfile } from '../../../redux/slices/profileSlice';
+import { fetchProfile, updateProfile } from '../../../redux/slices/profileSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
 
 const DeliveryProfileScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const profileState = useSelector(state => state.profile);
-  const { user, address, profile, loading, deleteProfileLoading, deleteProfileError } = profileState;
+  const { user, address, profile, loading } = profileState;
   const [showPhotoModal, setShowPhotoModal] = useState(false);
 
   // Modal states
@@ -36,7 +36,6 @@ const DeliveryProfileScreen = ({ navigation }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isProcessingImage, setIsProcessingImage] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
 
   useEffect(() => {
@@ -53,38 +52,6 @@ const DeliveryProfileScreen = ({ navigation }) => {
 
   const handleHelpCenterPress = () => {
     navigation.navigate('HelpCenter');
-  };
-
-  //soft delete account
-  const handleDeleteAccount = () => {
-    setShowDeleteModal(true);
-  };
-
-  const handleConfirmDelete = async () => {
-    setShowDeleteModal(false);
-
-    try {
-      const result = await dispatch(deleteProfile()).unwrap();
-
-      if (result.success) {
-        // Show success message
-        setSuccessMessage(result.message || 'Your profile has been deleted successfully.');
-        setShowSuccessModal(true);
-
-        // Navigate to customer dashboard (guest mode) after successful deletion
-        setTimeout(async () => {
-          // Deactivation doesn't revoke the token: POST /logout, then clear the session
-          await dispatch(logoutUser());
-          navigation.reset({
-            index: 0,
-            routes: [{ name: 'App' }],
-          });
-        }, 2000);
-      }
-    } catch (error) {
-      // Error is handled in the useEffect above
-      console.error('Delete profile error:', error);
-    }
   };
 
   const handleLogout = () => {
@@ -355,8 +322,6 @@ const DeliveryProfileScreen = ({ navigation }) => {
           ],
         ]}
         onLogout={handleLogout}
-        onDelete={handleDeleteAccount}
-        deleteLoading={deleteProfileLoading}
       />
 
       <CustomModal
@@ -398,20 +363,6 @@ const DeliveryProfileScreen = ({ navigation }) => {
         onCancel={() => setShowLogoutModal(false)}
         type="danger"
         icon="logout"
-      />
-
-      {/* Delete Account Confirmation Modal */}
-      <ConfirmationModal
-        visible={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
-        title="Delete account?"
-        message="Your account and data will be permanently removed. This cannot be undone."
-        confirmText={deleteProfileLoading ? "Deleting…" : "Delete"}
-        cancelText="Cancel"
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setShowDeleteModal(false)}
-        type="danger"
-        confirmDisabled={deleteProfileLoading}
       />
     </View>
   );

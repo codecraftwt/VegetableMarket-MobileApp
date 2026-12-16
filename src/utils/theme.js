@@ -16,8 +16,8 @@ export const COLORS = {
   red: '#E23744',
 };
 
-// export const IMAGE_BASE_URL = 'https://kisancart.in/storage/'; // Live
-export const IMAGE_BASE_URL = 'http://10.0.3.87:8003/storage/'; // Local
+export const IMAGE_BASE_URL = 'https://kisancart.in/storage/'; // Live
+//export const IMAGE_BASE_URL = 'http://10.0.3.87:8003/storage/'; // Local
 
 // Category visuals: uses API image when available, else a tinted icon tile
 const CATEGORY_STYLES = [

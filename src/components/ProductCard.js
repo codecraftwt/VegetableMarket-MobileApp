@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/FontAwesome';
@@ -18,6 +17,7 @@ import { COLORS, IMAGE_BASE_URL } from '../utils/theme';
 import { addToCart } from '../redux/slices/cartSlice';
 import { toggleWishlistItem } from '../redux/slices/wishlistSlice';
 import { getUnitInfo, formatMoney } from '../utils/unitPricing';
+import { showAlert } from './AppAlert';
 
 // Constants
 const DEFAULT_IMAGE = require('../assets/vegebg.png');
@@ -143,7 +143,7 @@ const ProductCard = ({
     e?.stopPropagation?.();
 
     if (isOutOfStock) {
-      Alert.alert(
+      showAlert(
         ALERT_TITLES.PRODUCT_UNAVAILABLE,
         'This product is currently out of stock. Please check back later.',
         [{ text: 'OK', style: 'default' }]
@@ -169,7 +169,7 @@ const ProductCard = ({
         setShowSuccessModal(true);
       } catch (error) {
         console.error('ProductCard: Add to cart error:', error);
-        Alert.alert(
+        showAlert(
           ALERT_TITLES.ADD_TO_CART_FAILED,
           extractErrorMessage(error),
           [{ text: 'OK', style: 'default' }]

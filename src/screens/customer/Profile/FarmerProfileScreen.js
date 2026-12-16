@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  Alert,
   Linking,
 } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
@@ -17,6 +16,7 @@ import { fontSizes } from '../../../utils/fonts';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchFarmerProfile, clearFarmerProfile } from '../../../redux/slices/vegetablesSlice';
 import SkeletonLoader from '../../../components/SkeletonLoader';
+import { showAlert } from '../../../components/AppAlert';
 
 const FarmerProfileScreen = ({ navigation, route }) => {
   const { farmerId } = route.params;
@@ -35,7 +35,7 @@ const FarmerProfileScreen = ({ navigation, route }) => {
 
   useEffect(() => {
     if (farmerProfileError) {
-      Alert.alert('Error', farmerProfileError.message || 'Failed to fetch farmer profile');
+      showAlert('Error', farmerProfileError.message || 'Failed to fetch farmer profile');
     }
   }, [farmerProfileError]);
 
@@ -55,12 +55,12 @@ const FarmerProfileScreen = ({ navigation, route }) => {
           if (supported) {
             return Linking.openURL(phoneNumber);
           } else {
-            Alert.alert('Error', 'Phone dialer not available on this device');
+            showAlert('Error', 'Phone dialer not available on this device');
           }
         })
         .catch((err) => {
           console.error('Error opening phone dialer:', err);
-          Alert.alert('Error', 'Failed to open phone dialer');
+          showAlert('Error', 'Failed to open phone dialer');
         });
     }
   };

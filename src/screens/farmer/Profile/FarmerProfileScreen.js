@@ -19,7 +19,7 @@ import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, logoutUser, ROLES } from '../../../redux/slices/authSlice';
-import { fetchProfile, updateProfile, deleteProfile } from '../../../redux/slices/profileSlice';
+import { fetchProfile, updateProfile } from '../../../redux/slices/profileSlice';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
 
@@ -27,7 +27,7 @@ const FarmerProfileScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { user } = useSelector(state => state.auth);
   const profileState = useSelector(state => state.profile);
-  const { address, profile, loading, deleteProfileLoading, deleteProfileError } = profileState;
+  const { address, profile, loading } = profileState;
   const [showPhotoModal, setShowPhotoModal] = useState(false);
 
   // Modal states
@@ -37,7 +37,6 @@ const FarmerProfileScreen = ({ navigation }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isProcessingImage, setIsProcessingImage] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
     dispatch(fetchProfile());
@@ -53,38 +52,6 @@ const FarmerProfileScreen = ({ navigation }) => {
 
   const handleLogout = () => {
     setShowLogoutModal(true);
-  };
-
-  //soft delete account
-  const handleDeleteAccount = () => {
-    setShowDeleteModal(true);
-  };
-
-  const handleConfirmDelete = async () => {
-    setShowDeleteModal(false);
-
-    try {
-      const result = await dispatch(deleteProfile()).unwrap();
-
-      if (result.success) {
-        // Show success message
-        setSuccessMessage(result.message || 'Your profile has been deleted successfully.');
-        setShowSuccessModal(true);
-
-        // Navigate to customer dashboard (guest mode) after successful deletion
-        setTimeout(async () => {
-          // Deactivation doesn't revoke the token: POST /logout, then clear the session
-          await dispatch(logoutUser());
-          navigation.reset({
-            index: 0,
-            routes: [{ name: 'App' }],
-          });
-        }, 2000);
-      }
-    } catch (error) {
-      // Error is handled in the useEffect above
-      console.error('Delete profile error:', error);
-    }
   };
 
   const handleConfirmLogout = async () => {
@@ -404,27 +371,12 @@ const FarmerProfileScreen = ({ navigation }) => {
 
       <View style={styles.dangerCard}>
         <TouchableOpacity
-          style={[styles.centerRow, styles.menuRowBorder]}
+          style={styles.centerRow}
           onPress={handleLogout}
           activeOpacity={0.7}
         >
           <Ionicons name="log-out-outline" size={p(18)} color={COLORS.red} />
           <Text style={styles.centerRowText}>Log out</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.centerRow}
-          onPress={handleDeleteAccount}
-          disabled={deleteProfileLoading}
-          activeOpacity={0.7}
-        >
-          {deleteProfileLoading ? (
-            <SkeletonLoader type="category" width={16} height={16} borderRadius={8} />
-          ) : (
-            <Ionicons name="trash-outline" size={p(17)} color={COLORS.red} />
-          )}
-          <Text style={styles.centerRowText}>
-            {deleteProfileLoading ? 'Deleting account…' : 'Delete account'}
-          </Text>
         </TouchableOpacity>
       </View>
 
@@ -525,19 +477,6 @@ const FarmerProfileScreen = ({ navigation }) => {
         type="danger"
         icon="logout"
       />
-
-      <ConfirmationModal
-        visible={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
-        title="Delete account?"
-        message="Your account and data will be permanently removed. This cannot be undone."
-        confirmText={deleteProfileLoading ? "Deleting…" : "Delete"}
-        cancelText="Cancel"
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setShowDeleteModal(false)}
-        type="danger"
-        confirmDisabled={deleteProfileLoading}
-      />
     </View>
   );
 };
@@ -623,7 +562,7 @@ const styles = StyleSheet.create({
     marginBottom: p(14),
     overflow: 'hidden',
   },
-  // Centered Log out / Delete account rows
+  // Centered Log out row
   centerRow: {
     flexDirection: 'row',
     alignItems: 'center',

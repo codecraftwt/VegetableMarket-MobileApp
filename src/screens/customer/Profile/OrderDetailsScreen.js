@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   Linking,
   Image,
   RefreshControl,
@@ -33,6 +32,7 @@ import { getOTPStatus, clearOTPError } from '../../../redux/slices/otpSlice';
 import { ReviewModal, ConfirmationModal, SuccessModal, ErrorModal } from '../../../components';
 import RNFS from 'react-native-fs';
 import Share from 'react-native-share';
+import { showAlert } from '../../../components/AppAlert';
 
 const OrderDetailsScreen = ({ navigation, route }) => {
   const { order: initialOrder } = route.params;
@@ -70,21 +70,21 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
   useEffect(() => {
     if (cancelOrderError) {
-      Alert.alert('Error', cancelOrderError);
+      showAlert('Error', cancelOrderError);
       dispatch(clearCancelOrderError());
     }
   }, [cancelOrderError, dispatch]);
 
   useEffect(() => {
     if (acceptPartialError) {
-      Alert.alert('Error', acceptPartialError);
+      showAlert('Error', acceptPartialError);
       dispatch(clearAcceptPartialError());
     }
   }, [acceptPartialError, dispatch]);
 
   useEffect(() => {
     if (submitReviewError) {
-      Alert.alert('Error', submitReviewError);
+      showAlert('Error', submitReviewError);
       dispatch(clearSubmitReviewError());
     }
   }, [submitReviewError, dispatch]);
@@ -99,7 +99,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
   useEffect(() => {
     if (otpError) {
-      Alert.alert('Error', otpError);
+      showAlert('Error', otpError);
       dispatch(clearOTPError());
     }
   }, [otpError, dispatch]);
@@ -167,7 +167,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
   const handleAcceptPartialOrder = () => {
     if (!canAcceptPartialOrder()) {
-      Alert.alert('Error', 'This order is not eligible for partial acceptance.');
+      showAlert('Error', 'This order is not eligible for partial acceptance.');
       return;
     }
 
@@ -204,7 +204,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
 
   const handleCopyUPILink = () => {
     // You can add clipboard functionality here if needed
-    Alert.alert('Info', 'UPI Link copied to clipboard');
+    showAlert('Info', 'UPI Link copied to clipboard');
   };
 
   // "Need help with this order?" → new support ticket with this order preselected
@@ -219,7 +219,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
   const handleSubmitReview = async (reviewData) => {
     try {
       await dispatch(submitReview({ orderId: order.order_id, reviewData })).unwrap();
-      Alert.alert('Success', 'Review submitted successfully!');
+      showAlert('Success', 'Review submitted successfully!');
       setShowReviewModal(false);
       // Update local order state
       setOrder(prevOrder => ({
@@ -452,7 +452,7 @@ const OrderDetailsScreen = ({ navigation, route }) => {
       // Check if file exists
       const fileExists = await RNFS.exists(filePath);
       if (!fileExists) {
-        Alert.alert('Error', 'File not found. Please try generating the invoice again.');
+        showAlert('Error', 'File not found. Please try generating the invoice again.');
         return;
       }
 
@@ -464,14 +464,14 @@ const OrderDetailsScreen = ({ navigation, route }) => {
       };
       await Share.open(shareOptions);
     } catch (error) {
-      Alert.alert('Share Error', 'Failed to share the file. Please try again.');
+      showAlert('Share Error', 'Failed to share the file. Please try again.');
     }
   };
 
   // Handle invoice download
   const handleDownloadInvoice = async () => {
     if (!isEligibleForInvoice()) {
-      Alert.alert('Invoice Not Available', 'Invoice can only be downloaded for delivered or cancelled orders.');
+      showAlert('Invoice Not Available', 'Invoice can only be downloaded for delivered or cancelled orders.');
       return;
     }
 

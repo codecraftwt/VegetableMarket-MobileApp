@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   ActivityIndicator,
@@ -27,6 +26,7 @@ import ErrorModal from '../../../components/ErrorModal';
 import { CustomModal } from '../../../components';
 import { addVegetable, clearFarmerVegetablesError, clearFarmerVegetablesSuccess } from '../../../redux/slices/farmerVegetablesSlice';
 import { fetchVegetableCategories } from '../../../redux/slices/vegetablesSlice';
+import { showAlert } from '../../../components/AppAlert';
 
 const AddVegetableScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -109,7 +109,7 @@ const AddVegetableScreen = ({ navigation }) => {
   const openCamera = async () => {
     const hasPermission = await requestCameraPermissionAndroid();
     if (!hasPermission) {
-      Alert.alert('Permission denied', 'Camera permission is required to take photos');
+      showAlert('Permission denied', 'Camera permission is required to take photos');
       return;
     }
 
@@ -146,7 +146,7 @@ const AddVegetableScreen = ({ navigation }) => {
         if (androidVersion < 33) {
           const hasStoragePermission = await requestStoragePermissionAndroid();
           if (!hasStoragePermission) {
-            Alert.alert('Permission Denied', 'Photo access permission is required to select images from your gallery.');
+            showAlert('Permission Denied', 'Photo access permission is required to select images from your gallery.');
             return;
           }
         }
@@ -193,7 +193,7 @@ const AddVegetableScreen = ({ navigation }) => {
           errorMsg += response.errorMessage || 'Please try again.';
         }
         
-        Alert.alert('Gallery Error', errorMsg);
+        showAlert('Gallery Error', errorMsg);
         return;
       }
 
@@ -201,7 +201,7 @@ const AddVegetableScreen = ({ navigation }) => {
         setSelectedImages(prev => [...prev, ...response.assets]);
       } else {
         console.error('No assets in gallery response');
-        Alert.alert('Error', 'No image selected. Please try again.');
+        showAlert('Error', 'No image selected. Please try again.');
       }
     } catch (error) {
       console.error('Gallery error:', error);
@@ -220,7 +220,7 @@ const AddVegetableScreen = ({ navigation }) => {
         errorMsg += error.message || 'Please try again.';
       }
       
-      Alert.alert('Gallery Error', errorMsg);
+      showAlert('Gallery Error', errorMsg);
     }
   };
 
@@ -248,7 +248,7 @@ const AddVegetableScreen = ({ navigation }) => {
       }
 
       if (response.errorCode) {
-        Alert.alert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
+        showAlert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
         return;
       }
 
@@ -256,11 +256,11 @@ const AddVegetableScreen = ({ navigation }) => {
         setSelectedImages(prev => [...prev, ...response.assets]);
       } else {
         console.error('No assets in alternative gallery response');
-        Alert.alert('Error', 'No image selected. Please try again.');
+        showAlert('Error', 'No image selected. Please try again.');
       }
     } catch (error) {
       console.error('Alternative gallery error:', error);
-      Alert.alert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
+      showAlert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
     }
   };
 
@@ -295,31 +295,31 @@ const AddVegetableScreen = ({ navigation }) => {
 
   const validateForm = () => {
     if (!formData.name.trim()) {
-      Alert.alert('Validation Error', 'Please enter vegetable name');
+      showAlert('Validation Error', 'Please enter vegetable name');
       return false;
     }
     if (!formData.description.trim()) {
-      Alert.alert('Validation Error', 'Please enter description');
+      showAlert('Validation Error', 'Please enter description');
       return false;
     }
     if (!formData.category_id) {
-      Alert.alert('Validation Error', 'Please select a category');
+      showAlert('Validation Error', 'Please select a category');
       return false;
     }
     if (!formData.price.trim()) {
-      Alert.alert('Validation Error', 'Please enter price');
+      showAlert('Validation Error', 'Please enter price');
       return false;
     }
     if (!formData.stock.trim()) {
-      Alert.alert('Validation Error', 'Please enter stock quantity');
+      showAlert('Validation Error', 'Please enter stock quantity');
       return false;
     }
     if (!formData.availablestock.trim()) {
-      Alert.alert('Validation Error', 'Please enter available stock');
+      showAlert('Validation Error', 'Please enter available stock');
       return false;
     }
     if (selectedImages.length === 0) {
-      Alert.alert('Validation Error', 'Please select at least one image');
+      showAlert('Validation Error', 'Please select at least one image');
       return false;
     }
     return true;

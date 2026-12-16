@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
-  Alert,
   Linking,
   KeyboardAvoidingView,
   Platform,
@@ -30,6 +29,7 @@ import {
   clearSupportTicketError, 
   clearSupportTicketSuccess 
 } from '../../../redux/slices/supportTicketSlice';
+import { showAlert } from '../../../components/AppAlert';
 
 const TicketDetailsScreen = ({ navigation, route }) => {
   const { ticketId } = route.params;
@@ -106,7 +106,7 @@ const TicketDetailsScreen = ({ navigation, route }) => {
 
   const handleSendReply = () => {
     if (!replyMessage.trim()) {
-      Alert.alert('Error', 'Please enter a message');
+      showAlert('Error', 'Please enter a message');
       return;
     }
     setIsSendingReply(true);

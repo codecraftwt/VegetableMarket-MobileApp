@@ -45,11 +45,6 @@ const TodaysTaskScreen = ({ navigation }) => {
     navigation.navigate('Notification');
   };
 
-  const handleTaskPress = (task) => {
-    // Navigate to task details screen
-    navigation.navigate('TodaysTaskDetails', { taskData: task });
-  };
-
   const normalizeDeliveryStatus = (status) => {
     const normalizedStatus = status?.toString().toLowerCase() || '';
 
@@ -143,7 +138,7 @@ const TodaysTaskScreen = ({ navigation }) => {
     const expanded = !!expandedTasks[task.id];
 
     return (
-      <TouchableOpacity key={task.id} style={styles.taskCard} onPress={() => handleTaskPress(task)} activeOpacity={0.9}>
+      <View key={task.id} style={styles.taskCard}>
         <View style={[styles.accentBar, { backgroundColor: color }]} />
 
         {/* Header: icon + order + date | total */}
@@ -266,7 +261,7 @@ const TodaysTaskScreen = ({ navigation }) => {
             </View>
           )}
         </View>
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -348,7 +343,7 @@ const TodaysTaskScreen = ({ navigation }) => {
           {/* Tasks */}
           <View style={styles.sectionRow}>
             <Text style={styles.sectionTitle}>Today's deliveries</Text>
-            {tasks?.length > 0 && <Text style={styles.countBadge}>{tasks.length} orders</Text>}
+            {tasks?.length > 0 && <Text style={styles.ordersBadge}>{tasks.length} {tasks.length === 1 ? 'order' : 'orders'}</Text>}
           </View>
           {tasks && tasks.length > 0 ? (
             tasks.map(renderTaskCard)
@@ -403,13 +398,13 @@ const styles = StyleSheet.create({
   // Section
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: p(4) },
   sectionTitle: { fontSize: p(16), fontFamily: 'Poppins-Bold', color: COLORS.text },
-  countBadge: {
+  ordersBadge: {
     fontSize: p(11),
     fontFamily: 'Poppins-SemiBold',
-    color: COLORS.textMuted,
+    color: COLORS.green,
     backgroundColor: COLORS.white,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.green,
     borderRadius: p(12),
     paddingHorizontal: p(10),
     paddingVertical: p(2),

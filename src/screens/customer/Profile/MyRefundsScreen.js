@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView, 
-  TouchableOpacity, 
-  Alert, 
-  RefreshControl 
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
 } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import Icon from 'react-native-vector-icons/FontAwesome';
@@ -17,6 +16,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { fetchMyRefunds, clearRefundsError } from '../../../redux/slices/ordersSlice';
 import SkeletonLoader from '../../../components/SkeletonLoader';
 import { createBackPressHandler } from '../../../utils/navigationUtils';
+import { showAlert } from '../../../components/AppAlert';
 
 const MyRefundsScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -29,7 +29,7 @@ const MyRefundsScreen = ({ navigation }) => {
 
   useEffect(() => {
     if (refundsError) {
-      Alert.alert('Error', refundsError);
+      showAlert('Error', refundsError);
       dispatch(clearRefundsError());
     }
   }, [refundsError, dispatch]);

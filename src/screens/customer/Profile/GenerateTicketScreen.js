@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Alert,
   Image,
   Platform,
 } from 'react-native';
@@ -22,6 +21,7 @@ import { createSupportTicket, clearSupportTicketError, clearSupportTicketSuccess
 import { requestCameraPermissionAndroid, requestStoragePermissionAndroid } from '../../../utils/permissions';
 import { fetchMyOrders } from '../../../redux/slices/ordersSlice';
 import { Modal } from 'react-native';
+import { showAlert } from '../../../components/AppAlert';
 
 // Same topics as the website's "What is it about?"
 const TOPICS = [
@@ -124,7 +124,7 @@ const GenerateTicketScreen = ({ navigation, route }) => {
       if (Platform.OS === 'android') {
         const hasCameraPermission = await requestCameraPermissionAndroid();
         if (!hasCameraPermission) {
-          Alert.alert('Permission required', 'Camera permission is required to take photos.');
+          showAlert('Permission required', 'Camera permission is required to take photos.');
           return;
         }
       }
@@ -144,7 +144,7 @@ const GenerateTicketScreen = ({ navigation, route }) => {
       const response = await launchCamera(options);
       if (response.didCancel) return;
       if (response.errorCode) {
-        Alert.alert('Error', response.errorMessage || 'Failed to capture image');
+        showAlert('Error', response.errorMessage || 'Failed to capture image');
         return;
       }
       if (response.assets && response.assets.length > 0) {
@@ -159,7 +159,7 @@ const GenerateTicketScreen = ({ navigation, route }) => {
       }
     } catch (error) {
       console.error('Camera error:', error);
-      Alert.alert('Error', 'Failed to capture image');
+      showAlert('Error', 'Failed to capture image');
     }
   };
 
@@ -168,7 +168,7 @@ const GenerateTicketScreen = ({ navigation, route }) => {
       if (Platform.OS === 'android') {
         const hasStoragePermission = await requestStoragePermissionAndroid({ useMediaImages: true });
         if (!hasStoragePermission) {
-          Alert.alert('Permission required', 'Please grant photo access permission.');
+          showAlert('Permission required', 'Please grant photo access permission.');
           return;
         }
       }
@@ -192,7 +192,7 @@ const GenerateTicketScreen = ({ navigation, route }) => {
           await tryAlternativeGallery();
           return;
         }
-        Alert.alert('Error', response.errorMessage || 'Failed to pick image');
+        showAlert('Error', response.errorMessage || 'Failed to pick image');
         return;
       }
 
@@ -204,11 +204,11 @@ const GenerateTicketScreen = ({ navigation, route }) => {
           name: asset.fileName || `attachment_${Date.now()}.jpg`,
         });
       } else {
-        Alert.alert('Error', 'No image selected. Please try again.');
+        showAlert('Error', 'No image selected. Please try again.');
       }
     } catch (error) {
       console.error('ImagePicker error:', error);
-      Alert.alert('Error', 'Failed to pick image');
+      showAlert('Error', 'Failed to pick image');
     }
   };
 
@@ -236,13 +236,13 @@ const GenerateTicketScreen = ({ navigation, route }) => {
 
   const handleSubmit = () => {
     if (!message.trim()) {
-      Alert.alert('Error', 'Please tell us what happened');
+      showAlert('Error', 'Please tell us what happened');
       return;
     }
 
     const size = attachment?.fileSize ?? attachment?.size;
     if (size && size > MAX_FILE_BYTES) {
-      Alert.alert('File too large', 'Please choose a photo up to 5 MB.');
+      showAlert('File too large', 'Please choose a photo up to 5 MB.');
       return;
     }
 

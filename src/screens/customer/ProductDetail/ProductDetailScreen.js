@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Image,
   Linking,
-  Alert,
   Platform,
 } from 'react-native';
 import SkeletonLoader from '../../../components/SkeletonLoader';
@@ -24,6 +23,7 @@ import { addToCart, addItemToCart } from '../../../redux/slices/cartSlice';
 import { toggleWishlistItem, fetchWishlist } from '../../../redux/slices/wishlistSlice';
 import SuccessModal from '../../../components/SuccessModal';
 import ErrorModal from '../../../components/ErrorModal';
+import { showAlert } from '../../../components/AppAlert';
 
 const ProductDetailScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
@@ -120,7 +120,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
   const handleAddToCart = async () => {
     // Check if the product is out of stock
     if (isOutOfStock()) {
-      Alert.alert(
+      showAlert(
         'Product Unavailable',
         'This product is out of stock. Please check back later.',
         [{ text: 'OK', style: 'default' }]
@@ -231,7 +231,7 @@ const ProductDetailScreen = ({ navigation, route }) => {
       );
 
       if (isOutOfStock) {
-        Alert.alert(
+        showAlert(
           'Product Unavailable',
           'This product is out of stock. Please check back later.',
           [{ text: 'OK', style: 'default' }]
@@ -348,12 +348,12 @@ const ProductDetailScreen = ({ navigation, route }) => {
           if (supported) {
             return Linking.openURL(phoneNumber);
           } else {
-            Alert.alert('Error', 'Phone dialer not available on this device');
+            showAlert('Error', 'Phone dialer not available on this device');
           }
         })
         .catch((err) => {
           console.error('Error opening phone dialer:', err);
-          Alert.alert('Error', 'Failed to open phone dialer');
+          showAlert('Error', 'Failed to open phone dialer');
         });
     }
   };

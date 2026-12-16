@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   ActivityIndicator,
@@ -32,6 +31,7 @@ import {
   clearFarmerVegetablesSuccess,
 } from '../../../redux/slices/farmerVegetablesSlice';
 import { fetchVegetableCategories } from '../../../redux/slices/vegetablesSlice';
+import { showAlert } from '../../../components/AppAlert';
 
 const EditVegetableScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
@@ -206,7 +206,7 @@ const EditVegetableScreen = ({ navigation, route }) => {
         if (androidVersion < 33) {
           const hasStoragePermission = await requestStoragePermissionAndroid();
           if (!hasStoragePermission) {
-            Alert.alert('Permission Denied', 'Photo access permission is required to select images from your gallery.');
+            showAlert('Permission Denied', 'Photo access permission is required to select images from your gallery.');
             return;
           }
         }
@@ -253,7 +253,7 @@ const EditVegetableScreen = ({ navigation, route }) => {
           errorMsg += response.errorMessage || 'Please try again.';
         }
         
-        Alert.alert('Gallery Error', errorMsg);
+        showAlert('Gallery Error', errorMsg);
         return;
       }
 
@@ -266,7 +266,7 @@ const EditVegetableScreen = ({ navigation, route }) => {
         setSelectedImages(prev => [...prev, ...newImages]);
       } else {
         console.error('No assets in gallery response');
-        Alert.alert('Error', 'No image selected. Please try again.');
+        showAlert('Error', 'No image selected. Please try again.');
       }
     } catch (error) {
       console.error('Gallery error:', error);
@@ -285,7 +285,7 @@ const EditVegetableScreen = ({ navigation, route }) => {
         errorMsg += error.message || 'Please try again.';
       }
       
-      Alert.alert('Gallery Error', errorMsg);
+      showAlert('Gallery Error', errorMsg);
     }
   };
 
@@ -312,7 +312,7 @@ const EditVegetableScreen = ({ navigation, route }) => {
       }
 
       if (response.errorCode) {
-        Alert.alert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
+        showAlert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
         return;
       }
 
@@ -325,11 +325,11 @@ const EditVegetableScreen = ({ navigation, route }) => {
         setSelectedImages(prev => [...prev, ...newImages]);
       } else {
         console.error('No assets in alternative gallery response');
-        Alert.alert('Error', 'No image selected. Please try again.');
+        showAlert('Error', 'No image selected. Please try again.');
       }
     } catch (error) {
       console.error('Alternative gallery error:', error);
-      Alert.alert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
+      showAlert('Gallery Error', 'No gallery app found on your device. Please install a gallery app or use the camera instead.');
     }
   };
 
@@ -357,31 +357,31 @@ const EditVegetableScreen = ({ navigation, route }) => {
 
   const validateForm = () => {
     if (!formData.name.trim()) {
-      Alert.alert('Error', 'Please enter vegetable name');
+      showAlert('Error', 'Please enter vegetable name');
       return false;
     }
     if (!formData.description.trim()) {
-      Alert.alert('Error', 'Please enter description');
+      showAlert('Error', 'Please enter description');
       return false;
     }
     if (!formData.category_id) {
-      Alert.alert('Error', 'Please select category');
+      showAlert('Error', 'Please select category');
       return false;
     }
     if (!formData.price || parseFloat(formData.price) <= 0) {
-      Alert.alert('Error', 'Please enter valid price');
+      showAlert('Error', 'Please enter valid price');
       return false;
     }
     if (!formData.stock || parseFloat(formData.stock) <= 0) {
-      Alert.alert('Error', 'Please enter valid stock');
+      showAlert('Error', 'Please enter valid stock');
       return false;
     }
     if (!formData.availablestock || parseFloat(formData.availablestock) <= 0) {
-      Alert.alert('Error', 'Please enter valid available stock');
+      showAlert('Error', 'Please enter valid available stock');
       return false;
     }
     if (!formData.harvest_date) {
-      Alert.alert('Error', 'Please select harvest date');
+      showAlert('Error', 'Please select harvest date');
       return false;
     }
     return true;

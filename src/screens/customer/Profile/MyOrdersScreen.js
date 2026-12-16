@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Image } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { p } from '../../../utils/Responsive';
@@ -10,6 +10,7 @@ import { fetchMyOrders, clearOrdersError, cancelOrder, clearCancelOrderError, su
 import { ReviewModal, ConfirmationModal } from '../../../components';
 import SkeletonLoader from '../../../components/SkeletonLoader';
 import { createBackPressHandler } from '../../../utils/navigationUtils';
+import { showAlert } from '../../../components/AppAlert';
 
 const MyOrdersScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -38,21 +39,21 @@ const MyOrdersScreen = ({ navigation }) => {
 
   useEffect(() => {
     if (error) {
-      Alert.alert('Error', error);
+      showAlert('Error', error);
       dispatch(clearOrdersError());
     }
   }, [error, dispatch]);
 
   useEffect(() => {
     if (cancelOrderError) {
-      Alert.alert('Error', cancelOrderError);
+      showAlert('Error', cancelOrderError);
       dispatch(clearCancelOrderError());
     }
   }, [cancelOrderError, dispatch]);
 
   useEffect(() => {
     if (submitReviewError) {
-      Alert.alert('Error', submitReviewError);
+      showAlert('Error', submitReviewError);
       dispatch(clearSubmitReviewError());
     }
   }, [submitReviewError, dispatch]);
@@ -122,14 +123,14 @@ const MyOrdersScreen = ({ navigation }) => {
   const handleSubmitReview = async (reviewData) => {
     try {
       await dispatch(submitReview({ orderId: selectedOrder.order_id, reviewData })).unwrap();
-      Alert.alert('Success', 'Review submitted successfully!');
+      showAlert('Success', 'Review submitted successfully!');
       setShowReviewModal(false);
       setSelectedOrder(null);
       // Refresh orders to get updated review status
       dispatch(fetchMyOrders());
     } catch (error) {
       // e.g. "You have already submitted a review for this order."
-      Alert.alert('Error', typeof error === 'string' ? error : error?.message || 'Failed to submit review');
+      showAlert('Error', typeof error === 'string' ? error : error?.message || 'Failed to submit review');
     }
   };
 

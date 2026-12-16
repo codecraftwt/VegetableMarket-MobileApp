@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Linking,
   Image,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -17,6 +16,7 @@ import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import { fontSizes } from '../../../utils/fonts';
 import { updateTaskStatus, updatePaymentStatus } from '../../../redux/slices/todaysTaskSlice';
+import { showAlert } from '../../../components/AppAlert';
 
 const TodaysTaskDetailsScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
@@ -32,7 +32,7 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
   };
 
   const handleStatusChange = (taskId, newStatus) => {
-    Alert.alert(
+    showAlert(
       'Confirm Action',
       `Are you sure you want to mark this delivery as ${newStatus}?`,
       [
@@ -49,7 +49,7 @@ const TodaysTaskDetailsScreen = ({ navigation, route }) => {
   };
 
   const handlePaymentStatusChange = (orderId, paymentStatus) => {
-    Alert.alert(
+    showAlert(
       'Confirm Payment',
       `Are you sure you want to mark payment as ${paymentStatus}?`,
       [

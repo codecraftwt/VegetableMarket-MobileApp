@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Linking,
-  Alert,
 } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal } from '../../../components';
@@ -15,6 +14,7 @@ import { p } from '../../../utils/Responsive';
 import { COLORS } from '../../../utils/theme';
 import GradientBox from '../../../components/GradientBox';
 import { fontSizes } from '../../../utils/fonts';
+import { showAlert } from '../../../components/AppAlert';
 
 const HelpCenterScreen = ({ navigation }) => {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -39,12 +39,12 @@ const HelpCenterScreen = ({ navigation }) => {
         if (supported) {
           return Linking.openURL(phoneUrl);
         } else {
-          Alert.alert('Error', 'Phone dialer not available on this device');
+          showAlert('Error', 'Phone dialer not available on this device');
         }
       })
       .catch((err) => {
         console.error('Error opening phone dialer:', err);
-        Alert.alert('Error', 'Failed to open phone dialer');
+        showAlert('Error', 'Failed to open phone dialer');
       });
   };
 
@@ -59,12 +59,12 @@ const HelpCenterScreen = ({ navigation }) => {
         if (supported) {
           return Linking.openURL(emailUrl);
         } else {
-          Alert.alert('Error', 'Email client not available on this device');
+          showAlert('Error', 'Email client not available on this device');
         }
       })
       .catch((err) => {
         console.error('Error opening email client:', err);
-        Alert.alert('Error', 'Failed to open email client');
+        showAlert('Error', 'Failed to open email client');
       });
   };
 

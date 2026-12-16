@@ -1,8 +1,8 @@
 import axios from 'axios';
 
 const api = axios.create({
-  // baseURL: 'https://kisancart.in/api/', // Live
-  baseURL: 'http://10.0.3.87:8003/api/', // Local
+  baseURL: 'https://kisancart.in/api/', // Live
+  //baseURL: 'http://10.0.3.87:8003/api/', // Local
   headers: {
     'Content-Type': 'application/json',  
   },

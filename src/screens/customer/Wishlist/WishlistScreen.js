@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import CustomerHeader from '../../../components/CustomerHeader';
 import { SuccessModal, ErrorModal, ConfirmationModal } from '../../../components';
 import ProductCard from '../../../components/ProductCard';
@@ -13,6 +13,7 @@ import { fetchWishlist, removeWishlistItem } from '../../../redux/slices/wishlis
 import { addToCart, addItemToCart, clearCartErrors, fetchCart } from '../../../redux/slices/cartSlice';
 import { fetchVegetables } from '../../../redux/slices/vegetablesSlice';
 import { getUnitInfo } from '../../../utils/unitPricing';
+import { showAlert } from '../../../components/AppAlert';
 
 const WishlistScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -178,7 +179,7 @@ const WishlistScreen = ({ navigation }) => {
       dispatch(clearCartErrors());
       
       // Show alert instead of modal for out of stock errors
-      Alert.alert(
+      showAlert(
         'The product is out of stock.',
         errorMsg,
         [{ text: 'OK', style: 'default' }]

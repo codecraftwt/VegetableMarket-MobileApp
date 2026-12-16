@@ -8,7 +8,6 @@ import {
   Dimensions,
   Modal,
   Platform,
-  Alert,
   PermissionsAndroid,
   ActivityIndicator,
 } from 'react-native';
@@ -31,6 +30,7 @@ import RNFS from 'react-native-fs';
 import Share from 'react-native-share';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
+import { showAlert } from '../../../components/AppAlert';
 
 const SalesReportScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -510,7 +510,7 @@ const SalesReportScreen = ({ navigation }) => {
       const fileExists = await RNFS.exists(filePath);
 
       if (!fileExists) {
-        Alert.alert('Error', 'File not found. Please try generating the report again.');
+        showAlert('Error', 'File not found. Please try generating the report again.');
         return;
       }
 
@@ -522,7 +522,7 @@ const SalesReportScreen = ({ navigation }) => {
       };
       await Share.open(shareOptions);
     } catch (error) {
-      Alert.alert('Share Error', 'Failed to share the file. Please try again.');
+      showAlert('Share Error', 'Failed to share the file. Please try again.');
     }
   };
 
